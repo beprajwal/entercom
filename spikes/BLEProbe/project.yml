@@ -1,0 +1,37 @@
+name: BLEProbe
+options:
+  bundleIdPrefix: com.beprajwal
+  deploymentTarget:
+    # @Observable (Observation framework) requires iOS 17+; CoreBluetooth
+    # itself needs nothing newer than 16, but the macro forces this floor.
+    iOS: "17.0"
+packages:
+  BLEKit:
+    path: BLEKit
+targets:
+  BLEProbe:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: BLEKit
+    info:
+      path: App/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSBluetoothAlwaysUsageDescription: BLEProbe measures BLE GATT throughput between devices.
+        UIBackgroundModes:
+          - bluetooth-central
+          - bluetooth-peripheral
+    settings:
+      base:
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: GY9DN5AY64
+        SWIFT_VERSION: "6.0"
+        # xcodegen's default bundle id (bundleIdPrefix + target name,
+        # case-preserved) would be com.beprajwal.BLEProbe — pin it explicitly
+        # to match the SPIKE-01 plan doc's Task 5 deploy/launch commands,
+        # which use the lowercase com.beprajwal.bleprobe.
+        PRODUCT_BUNDLE_IDENTIFIER: com.beprajwal.bleprobe
+    scheme:
+      testTargets: []
