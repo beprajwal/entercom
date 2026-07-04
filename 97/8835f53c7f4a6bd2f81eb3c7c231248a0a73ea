@@ -1,0 +1,19 @@
+.gitignore
+  s_496a76f50c8d18::t_2e79db45ed5788 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "978835f53c7f4a6bd2f81eb3c7c231248a0a73ea",
+  "prompts": {},
+  "sessions": {
+    "s_496a76f50c8d18": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f3f58229-83ce-456b-b387-9fd05b2a849c",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
