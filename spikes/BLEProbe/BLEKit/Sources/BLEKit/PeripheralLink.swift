@@ -109,7 +109,8 @@ public final class PeripheralLink: NSObject, CBPeripheralManagerDelegate {
                     peripheral.respond(to: request, withResult: .invalidAttributeValueLength)
                 }
             case txUUID:
-                events(.chunk(value, receivedAtNanos: DispatchTime.now().uptimeNanoseconds))
+                // Defensive copy: CoreBluetooth may reuse the backing buffer after this callback returns.
+                events(.chunk(Data(value), receivedAtNanos: DispatchTime.now().uptimeNanoseconds))
             default:
                 peripheral.respond(to: request, withResult: .attributeNotFound)
             }
