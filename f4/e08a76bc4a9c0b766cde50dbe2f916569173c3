@@ -1,0 +1,23 @@
+docs/superpowers/specs/2026-07-04-entercom-v1-design.md
+  s_496a76f50c8d18::t_9af463f627d721 119
+  s_496a76f50c8d18::t_df65ebe7d118d5 146
+  s_496a76f50c8d18::t_9967087e29c1db 101-118,120-121
+docs/design/ui-design-language.md
+  s_496a76f50c8d18::t_f26a52a609bc94 49-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "f4e08a76bc4a9c0b766cde50dbe2f916569173c3",
+  "prompts": {},
+  "sessions": {
+    "s_496a76f50c8d18": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f3f58229-83ce-456b-b387-9fd05b2a849c",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
