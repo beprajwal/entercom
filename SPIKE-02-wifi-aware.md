@@ -9,6 +9,10 @@ Time-box: **1 evening. Non-blocking** — BLE backbone design proceeds regardles
 - Android Aware-4.0 pairing hardware support near-zero: Galaxy S25 yes; Pixel 9 / Xiaomi 14 / S23 Ultra no.
 - Requires Wi-Fi Aware Specification 4.0 on both ends; iOS 26+ on iPhone.
 
+## Finding (2026-07-05): paid developer account required
+
+Device deployment blocked with a free/Personal team: Xcode refuses to provision — *"Personal development teams … do not support the Wi-Fi Aware capability."* The `com.apple.developer.wifi-aware` entitlement requires the paid Apple Developer Program. No workaround (dropping the entitlement produces runtime `EntitlementMissing` failures). Probe app is code-complete and builds; device runs parked until a paid account is available. Note for DESIGN.md: this also raises the distribution floor for any Wi-Fi Aware booster in the real app — BLE backbone (SPIKE-01) has no such gate.
+
 ## Questions to answer
 
 1. **iOS↔iOS** (primary — booster value vs MultipeerConnectivity):
