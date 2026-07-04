@@ -1,0 +1,22 @@
+spikes/AwareProbe/App/ContentView.swift
+  s_889a7bd4ecc564::t_ce23f1989955aa 2-3,7-11,13-14,32-62
+  s_889a7bd4ecc564::t_c5a94b7e14d4d3 15-31
+docs/superpowers/plans/2026-07-04-spike-02-wifi-aware.md
+  s_889a7bd4ecc564::t_e4e9936bb4acf6 361,363-365,371,382-393
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "2f9a7ef6e88d6867546f785a0c2b0df91c0c320e",
+  "prompts": {},
+  "sessions": {
+    "s_889a7bd4ecc564": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4c9bca0c-6c4f-4e4e-9b99-9bb50265f30d",
+        "model": "claude-opus-4-8"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
