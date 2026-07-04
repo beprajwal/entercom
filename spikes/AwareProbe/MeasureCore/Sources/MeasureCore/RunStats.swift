@@ -27,6 +27,12 @@ public struct RunStats {
     public var lossPercent: Double {
         expected == 0 ? 0 : Double(expected - received) / Double(expected) * 100
     }
+    /// Mid-run throughput readout; `kbps` is 0 until close() sets endedAtNanos.
+    public func liveKbps(atNanos now: UInt64) -> Double {
+        let secs = now > startedAtNanos ? Double(now - startedAtNanos) / 1e9 : 0
+        return secs <= 0 ? 0 : Double(bytes) * 8 / secs / 1000
+    }
+
     public var kbps: Double {
         let secs = Double(endedAtNanos - startedAtNanos) / 1e9
         return secs <= 0 ? 0 : Double(bytes) * 8 / secs / 1000

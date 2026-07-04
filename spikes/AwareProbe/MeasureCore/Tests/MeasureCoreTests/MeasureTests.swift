@@ -41,6 +41,14 @@ import Testing
         #expect(s.meanLatencyMillis == 0)
     }
 
+    @Test func liveKbpsMidRun() {
+        var s = RunStats(startedAtNanos: 0)
+        s.record(seq: 0, bytes: 1000, sentAtNanos: 0, receivedAtNanos: 10_000_000)
+        // No close() — mid-run readout: 1000 B * 8 bits over 1 s = 8 kbps.
+        #expect(abs(s.liveKbps(atNanos: 1_000_000_000) - 8.0) <= 0.01)
+        #expect(s.liveKbps(atNanos: 0) == 0)
+    }
+
     @Test func csvLine() {
         var s = RunStats(startedAtNanos: 0)
         s.record(seq: 0, bytes: 500, sentAtNanos: 0, receivedAtNanos: 5_000_000)
