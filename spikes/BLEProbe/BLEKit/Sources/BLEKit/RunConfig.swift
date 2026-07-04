@@ -1,7 +1,7 @@
 import Foundation
 
 /// CTRL characteristic payload: test-run parameters, written by the sender before a run.
-public struct RunConfig: Equatable {
+public struct RunConfig: Equatable, Sendable {
     public static let encodedSize = 12
     public let chunkSize: Int
     public let count: Int
