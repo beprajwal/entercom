@@ -13,7 +13,10 @@ public struct RunStats {
     public mutating func record(seq: UInt32, bytes count: Int, sentAtNanos: UInt64, receivedAtNanos: UInt64) {
         received += 1
         bytes += count
-        latenciesNanos.append(receivedAtNanos - sentAtNanos)
+        // Defensive clamp: cross-device clocks are independent, so a negative
+        // delta is possible; never trap mid-run. Proper clock sync is a later task.
+        let latency = receivedAtNanos >= sentAtNanos ? receivedAtNanos - sentAtNanos : 0
+        latenciesNanos.append(latency)
     }
 
     public mutating func close(expectedCount: Int, endedAtNanos: UInt64) {
