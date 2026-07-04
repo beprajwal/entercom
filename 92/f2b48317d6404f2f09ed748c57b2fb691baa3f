@@ -1,0 +1,21 @@
+spikes/AwareProbe/App/AwareSession.swift
+  s_2a14e233a4f140::t_c8609d5a08d1d7 232-254,259,267-269,290-319,325-330,335
+  s_2a14e233a4f140::t_f56786652572fd 71-76,79-82
+  s_2a14e233a4f140::t_f1fb8d2fe44df5 201-206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "92f2b48317d6404f2f09ed748c57b2fb691baa3f",
+  "prompts": {},
+  "sessions": {
+    "s_2a14e233a4f140": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6701beef-6dea-4c00-83bf-6b0ac1bd654f",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
