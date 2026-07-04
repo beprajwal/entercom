@@ -1,0 +1,35 @@
+spikes/AwareProbe/AwareProbe.xcodeproj/project.pbxproj
+  s_2a14e233a4f140::t_357e8893d3418d 1-342
+spikes/AwareProbe/App/ContentView.swift
+  s_2a14e233a4f140::t_b878960371c58c 1-9
+spikes/AwareProbe/App/ApiSmoke.swift
+  s_2a14e233a4f140::t_a50f6222c75525 1-30
+spikes/AwareProbe/App/AwareProbe.entitlements
+  s_2a14e233a4f140::t_357e8893d3418d 1-8
+spikes/AwareProbe/App/Info.plist
+  s_2a14e233a4f140::t_357e8893d3418d 1-39
+spikes/AwareProbe/.gitignore
+  s_2a14e233a4f140::t_9b7b6487009ff3 1-3
+spikes/AwareProbe/project.yml
+  s_2a14e233a4f140::t_7da28404aa58f6 1-33
+spikes/AwareProbe/App/AwareProbeApp.swift
+  s_2a14e233a4f140::t_05bded22eb9a46 1-8
+spikes/AwareProbe/AwareProbe.xcodeproj/project.xcworkspace/contents.xcworkspacedata
+  s_2a14e233a4f140::t_357e8893d3418d 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "2d377ac12e9a566f89cf695b78e43c93b04be006",
+  "prompts": {},
+  "sessions": {
+    "s_2a14e233a4f140": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6701beef-6dea-4c00-83bf-6b0ac1bd654f",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
