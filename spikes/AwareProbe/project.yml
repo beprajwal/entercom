@@ -1,0 +1,33 @@
+name: AwareProbe
+options:
+  bundleIdPrefix: com.beprajwal
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  MeasureCore:
+    path: MeasureCore
+targets:
+  AwareProbe:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: MeasureCore
+    entitlements:
+      path: App/AwareProbe.entitlements
+      properties:
+        com.apple.developer.wifi-aware: true
+    info:
+      path: App/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSLocalNetworkUsageDescription: AwareProbe measures device-to-device Wi-Fi Aware throughput.
+        WiFiAwareServices:
+          Publishable:
+            _awareprobe._udp: {}
+          Subscribable:
+            _awareprobe._udp: {}
+    settings:
+      base:
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "6.0"
