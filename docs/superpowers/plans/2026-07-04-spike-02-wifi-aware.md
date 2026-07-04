@@ -240,7 +240,14 @@ git commit -m "spike-02: chunk protocol, run stats, CSV log with tests"
 - Create: `spikes/AwareProbe/AwareProbe/AwareSession.swift`
 - Delete: `spikes/AwareProbe/AwareProbe/ApiSmoke.swift`
 
-Symbol names below reflect Task 1 Step 4 findings — correct before coding. Structure is fixed:
+**API names verified against iPhoneOS26.5.sdk swiftinterface (Task 1 Step 4 complete):**
+- Services come from Info.plist: `WAPublishableService.allServices["_awareprobe._udp"]` / `WASubscribableService.allServices[...]` (return optionals — nil means Info.plist misdeclared)
+- Providers via static factories (no public initializers): `.wifiAware(_ action:, active: Duration? = nil)` on `ListenerProvider`/`BrowserProvider` constrained extensions
+- Publisher action: `.connecting(to: myPublishingService, from: .allPairedDevices, datapath: nil)`; subscriber action: `.connecting(to: .allPairedDevices, from: mySubscribingService)`
+- `WAEndpoint: Network.Connectable` → feed straight to `NetworkConnection(to:using:)`
+- `WAPerformanceReport`/`TransmitLatencyMetrics` exist — log them per run if cheaply reachable
+
+Corrected sketch:
 
 - [ ] **Step 1: Implement session actor**
 
@@ -267,9 +274,12 @@ final class AwareSession {
     // Publisher: listen for subscribers of our service on paired devices.
     func startPublisher() async {
         state = .discovering
+        guard let service = WAPublishableService.allServices["_awareprobe._udp"] else {
+            state = .failed("service not declared in Info.plist"); return
+        }
         do {
-            let listener = try NetworkListener(for:
-                .wifiAware(.connecting(to: .allPairedDevices, from: .service(named: "_awareprobe._udp"))),
+            let listener = try NetworkListener(
+                for: .wifiAware(.connecting(to: service, from: .allPairedDevices)),
                 using: .parameters { UDP() })
             for try await conn in listener.connections {
                 self.connection = conn
@@ -282,10 +292,13 @@ final class AwareSession {
     // Subscriber: browse for the published service, connect, send chunks.
     func startSubscriber() async {
         state = .discovering
+        guard let service = WASubscribableService.allServices["_awareprobe._udp"] else {
+            state = .failed("service not declared in Info.plist"); return
+        }
         do {
-            let browser = NetworkBrowser(for:
-                .wifiAware(.connecting(to: .service(named: "_awareprobe._udp"), from: .allPairedDevices)))
-            let endpoint = try await browser.results.first(where: { _ in true })  // first discovered peer
+            let browser = NetworkBrowser(
+                for: .wifiAware(.connecting(to: .allPairedDevices, from: service)))
+            let endpoint = try await browser.results.first(where: { _ in true })  // WAEndpoint: Connectable
             let conn = try await NetworkConnection(to: endpoint, using: .parameters { UDP() })
             self.connection = conn
             state = .connected("publisher found")
