@@ -1,0 +1,21 @@
+spikes/AwareProbe/project.yml
+  s_2a14e233a4f140::t_16e977fb90b8b3 34-35
+spikes/AwareProbe/AwareProbe.xcodeproj/xcshareddata/xcschemes/AwareProbe.xcscheme
+  s_2a14e233a4f140::t_ccff1b8bf7fc94 1-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "4ea45ea94027fe9706d7f901d89ea54172a86fd4",
+  "prompts": {},
+  "sessions": {
+    "s_2a14e233a4f140": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6701beef-6dea-4c00-83bf-6b0ac1bd654f",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
