@@ -358,32 +358,39 @@ git commit -m "spike-02: Wi-Fi Aware publisher/subscriber session layer"
 ### Task 4: One-screen UI + pairing + CSV export
 
 **Files:**
-- Modify: `spikes/AwareProbe/AwareProbe/ContentView.swift`
+- Modify: `spikes/AwareProbe/App/ContentView.swift`
 
-- [ ] **Step 1: Implement UI**
+**API correction (compile-verified against iPhoneOS26.5.sdk):** The plan-era `DevicePicker(.wifiAware(...)) { endpoint in }` call did NOT compile — three errors: `WASubscribableService` has no `.service(named:)`, and `DevicePicker`'s `Label`/`Fallback` generics couldn't be inferred. The real `DevicePicker` lives in `_DeviceDiscoveryUI_SwiftUI` (not `DeviceDiscoveryUI`) and its init is `init(_ browserProvider: some BrowserProvider, access:, onSelect:, label:, fallback:, parameters:)` — the first argument is a `BrowserProvider` directly, and `label`/`fallback` view builders are required. It reuses the exact same `WASubscriberBrowser.wifiAware(.connecting(to:from:))` provider that `AwareSession.startSubscriber` already compiles against, so no separate `.sheet` is needed — `DevicePicker` renders its own control. Code below is the corrected, compiling version.
+
+- [x] **Step 1: Implement UI**
 
 ```swift
 import SwiftUI
 import WiFiAware
 import DeviceDiscoveryUI
+import MeasureCore
 
 struct ContentView: View {
     @State private var session = AwareSession()
     @State private var role: AwareSession.Role = .publisher
-    @State private var showPicker = false
     @State private var chunkSize = 1024
     @State private var chunkCount = 500
 
     var body: some View {
         Form {
             Section("Pairing") {
-                Button("Pair device…") { showPicker = true }
-                    .sheet(isPresented: $showPicker) {
-                        // Endpoint params verified in Task 1 Step 4:
-                        DevicePicker(.wifiAware(.connecting(to: .selected([]), from: .service(named: "_awareprobe._udp")))) { endpoint in
-                            print("paired:", endpoint)
-                        }
-                    }
+                // DevicePicker is itself the pairing control; tapping its label
+                // launches the system Wi-Fi Aware pairing UI.
+                if let service = WASubscribableService.allServices["_awareprobe._udp"] {
+                    DevicePicker(
+                        WASubscriberBrowser.wifiAware(.connecting(to: .allPairedDevices, from: service)),
+                        onSelect: { endpoint in print("paired:", endpoint) },
+                        label: { Text("Pair device…") },
+                        fallback: { Text("Wi-Fi Aware unavailable") }
+                    )
+                } else {
+                    Text("Service not declared in Info.plist")
+                }
             }
             Section("Role") {
                 Picker("Role", selection: $role) {
