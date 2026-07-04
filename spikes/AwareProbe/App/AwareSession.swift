@@ -59,6 +59,26 @@ import Observation
 //    receive loop below calls it once per iteration rather than reading a
 //    byte stream: Chunk.decode expects a whole chunk per call.
 //
+// Terminator protocol (run finalization + true expected count):
+//  - seq == UInt32.max is RESERVED — never a data sequence number. A chunk
+//    with that seq is a run terminator whose sentAtNanos field is repurposed
+//    to carry the sender's true chunk count (UInt64(count)), payloadSize 0.
+//    The wire format itself is unchanged; only the field meaning differs.
+//  - Sender contract (runSendTest): after the last data chunk, send the
+//    terminator 3 times ~50 ms apart — plain UDP redundancy so at least one
+//    copy usually survives loss.
+//  - Receiver contract (receiveLoop): stamp lastDatagramNanos after every
+//    DATA chunk; on the first terminator, close the run with
+//    expectedCount = Int(terminator.sentAtNanos) and
+//    endedAtNanos = lastDatagramNanos (the run ends at the last data
+//    datagram, not at the terminator — the inter-terminator gaps must not
+//    dilute throughput), finalize (lastRun, csvLines) and leave the loop;
+//    duplicate terminators arrive after the loop has exited and are ignored.
+//  - Fallback: if the connection drops before any terminator arrives, the
+//    catch path finalizes with the old max(seq)+1 heuristic, which cannot
+//    see tail loss — the terminator's explicit count is what makes loss of
+//    the final chunks measurable.
+//
 // UDP is a datagram protocol, so payload sizes must stay under the path's
 // real MTU or the OS will fragment/drop. The UI's chunk-size picker already
 // caps at 8 KB, comfortably under Wi-Fi Aware's NAN datapath MTU — that
@@ -99,7 +119,16 @@ final class AwareSession {
     private var role: Role = .publisher
     private var connection: NetworkConnection<UDP>?
 
+    /// True while a session is already underway; start calls must be no-ops then.
+    private var isBusy: Bool {
+        switch state {
+        case .discovering, .connected: return true
+        case .idle, .failed: return false
+        }
+    }
+
     func startPublisher() async {
+        guard !isBusy else { return }
         role = .publisher
         guard let service = WAPublishableService.allServices[Self.serviceName] else {
             state = .failed("service not declared in Info.plist")
@@ -122,6 +151,7 @@ final class AwareSession {
     }
 
     func startSubscriber() async {
+        guard !isBusy else { return }
         role = .subscriber
         guard let service = WASubscribableService.allServices[Self.serviceName] else {
             state = .failed("service not declared in Info.plist")
@@ -129,17 +159,41 @@ final class AwareSession {
         }
         state = .discovering
         do {
-            let browser = NetworkBrowser(
-                for: WASubscriberBrowser.wifiAware(.connecting(to: .allPairedDevices, from: service))
-            )
-            let endpoint = try await browser.run { endpoints -> NetworkBrowser<WASubscriberBrowser>.RunResult<WAEndpoint> in
-                guard let first = endpoints.first else { return .continue }
-                return .finish(first)
+            // Loop so that after a run finalizes (receiveLoop resets state to
+            // .discovering) the subscriber browses again — the subscriber-side
+            // analog of the publisher's always-on listener for the
+            // walk-apart/walk-back field protocol.
+            while true {
+                let browser = NetworkBrowser(
+                    for: WASubscriberBrowser.wifiAware(.connecting(to: .allPairedDevices, from: service))
+                )
+                // Race discovery against a 60 s deadline: first child to
+                // finish wins, the group cancels the loser. A nil result
+                // means the deadline fired before the browser found anything.
+                let endpoint: WAEndpoint? = try await withThrowingTaskGroup(of: WAEndpoint?.self) { group in
+                    group.addTask {
+                        try await browser.run { endpoints -> NetworkBrowser<WASubscriberBrowser>.RunResult<WAEndpoint> in
+                            guard let first = endpoints.first else { return .continue }
+                            return .finish(first)
+                        }
+                    }
+                    group.addTask {
+                        try await Task.sleep(for: .seconds(60))
+                        return nil
+                    }
+                    let winner = try await group.next() ?? nil
+                    group.cancelAll()
+                    return winner
+                }
+                guard let endpoint else {
+                    state = .failed("no endpoint within 60 s")
+                    return
+                }
+                let connection = NetworkConnection(to: endpoint, using: { UDP() })
+                self.connection = connection
+                state = .connected("publisher")
+                await receiveLoop(connection)
             }
-            let connection = NetworkConnection(to: endpoint, using: { UDP() })
-            self.connection = connection
-            state = .connected("publisher")
-            await receiveLoop(connection)
         } catch {
             state = .failed(String(describing: error))
         }
@@ -154,30 +208,65 @@ final class AwareSession {
                 try await Task.sleep(nanoseconds: gapMillis * 1_000_000)
             }
         }
+        // Terminator: seq UInt32.max, sentAtNanos repurposed as the true
+        // chunk count. Sent 3x ~50 ms apart (UDP redundancy) — see the
+        // terminator-protocol section of the header comment.
+        let terminator = Chunk(seq: .max, sentAtNanos: UInt64(count), payloadSize: 0)
+        for _ in 0..<3 {
+            try await connection.send(terminator.encoded())
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
     }
 
     private func receiveLoop(_ conn: NetworkConnection<UDP>) async {
         var stats = RunStats(startedAtNanos: DispatchTime.now().uptimeNanoseconds)
-        var expected = 0
+        var maxSeqExpected = 0                          // fallback heuristic only
+        var lastDatagramNanos = stats.startedAtNanos    // stamp of last DATA chunk
+        var lastPublishNanos: UInt64 = 0                // liveKbps throttle
+        var closedByTerminator = false
         loop: while true {
             do {
                 let message = try await conn.receive()
                 guard let chunk = Chunk.decode(message.content) else { continue loop }
                 let now = DispatchTime.now().uptimeNanoseconds
-                expected = max(expected, Int(chunk.seq) + 1)
+                if chunk.seq == UInt32.max {
+                    // Terminator: sentAtNanos carries the sender's true chunk
+                    // count; the run ended at the last data datagram, not now.
+                    // Breaking here means later duplicate terminators are
+                    // never processed (ignored by construction).
+                    stats.close(expectedCount: Int(chunk.sentAtNanos), endedAtNanos: lastDatagramNanos)
+                    closedByTerminator = true
+                    break loop
+                }
+                lastDatagramNanos = now
+                maxSeqExpected = max(maxSeqExpected, Int(chunk.seq) + 1)
                 stats.record(
                     seq: chunk.seq,
                     bytes: message.content.count,
                     sentAtNanos: chunk.sentAtNanos,
                     receivedAtNanos: now
                 )
-                liveKbps = stats.liveKbps(atNanos: now)
+                // Publishing an @Observable property per datagram hammers the
+                // main actor / SwiftUI at high packet rates; throttle to 4 Hz.
+                if now &- lastPublishNanos >= 250_000_000 {
+                    liveKbps = stats.liveKbps(atNanos: now)
+                    lastPublishNanos = now
+                }
             } catch {
                 break loop
             }
         }
-        stats.close(expectedCount: expected, endedAtNanos: DispatchTime.now().uptimeNanoseconds)
+        if !closedByTerminator {
+            // Connection dropped before a terminator arrived: fall back to
+            // the max(seq)+1 heuristic, which is blind to tail loss.
+            stats.close(expectedCount: maxSeqExpected, endedAtNanos: DispatchTime.now().uptimeNanoseconds)
+        }
         lastRun = stats
+        liveKbps = stats.kbps
         csvLines.append(CSVLog.line(run: "run-\(csvLines.count)", role: role.rawValue, stats: stats))
+        // Reset for the next run: the publisher's listener keeps accepting,
+        // so .discovering matches the walk-apart/walk-back field protocol.
+        connection = nil
+        state = .discovering
     }
 }
