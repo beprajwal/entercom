@@ -1,0 +1,29 @@
+spikes/BLEProbe/BLEKit/Sources/BLEKit/RunConfig.swift
+  s_2a14e233a4f140::t_e6169d70168601 1-29
+spikes/BLEProbe/BLEKit/Package.swift
+  s_2a14e233a4f140::t_932a1ec61c3a7c 1-27
+spikes/BLEProbe/BLEKit/Tests/BLEKitTests/RunConfigTests.swift
+  s_2a14e233a4f140::t_571216dfbdc658 1-22
+spikes/BLEProbe/BLEKit/Sources/blepeer/main.swift
+  s_2a14e233a4f140::t_1feb38d8ff5037 1
+spikes/BLEProbe/BLEKit/.gitignore
+  s_2a14e233a4f140::t_878b5202b86d6e 1-2
+spikes/BLEProbe/BLEKit/Sources/BLEKit/GATTContract.swift
+  s_2a14e233a4f140::t_ac0875a9f33220 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "ee5d112808af9e70146184940abdb9196e8272a4",
+  "prompts": {},
+  "sessions": {
+    "s_2a14e233a4f140": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6701beef-6dea-4c00-83bf-6b0ac1bd654f",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
