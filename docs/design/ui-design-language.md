@@ -46,6 +46,20 @@ Top→bottom by decreasing glance-frequency, increasing thumb-reach:
 3. **C — Preset keys**: 3×2 grid (STOPPING / HAZARD / REGROUP / PUNCTURE / LEFT / RIGHT)
 4. **D — PTT plate**: ≥96 pt tall, bottom edge
 
+## Sound design (earcons)
+
+Voice-first input (wake word "entercom" + button-gated voice + on-screen) means audio feedback is part of the design language, not an accessory. Every action acknowledged by sound:
+
+| Earcon | Character | Trigger |
+|---|---|---|
+| `listen-open` | two-tone rising chirp | wake word ack + PTT open — deliberately the same sound |
+| `sent` | short high blip | message confirmed to mesh |
+| `roger` | squelch-tail beep | own clip finalized; appended after played clips |
+| `error` | low double buzz | no match / no mesh |
+| `rider-join` / `rider-lost` | subtle ticks | roster change |
+
+Character rule: earcons sound like the UI looks — square-wave, radio-squelch DNA, < 400 ms. Sourcing: in-house synthesis preferred; CC0/CC-BY acceptable with credits in Settings → About → Sound credits.
+
 ## Operating procedures (the six rules)
 
 1. **Glove-first** — 64 pt min targets, 3–4 px press travel, hittable blind through a mitt.
