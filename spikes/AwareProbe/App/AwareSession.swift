@@ -68,12 +68,18 @@ import Observation
 //    terminator 3 times ~50 ms apart — plain UDP redundancy so at least one
 //    copy usually survives loss.
 //  - Receiver contract (receiveLoop): stamp lastDatagramNanos after every
-//    DATA chunk; on the first terminator, close the run with
+//    DATA chunk; on the first terminator, enter a 200 ms grace drain — UDP
+//    can reorder, so data chunks may legitimately arrive after the first
+//    terminator. During the drain, keep receiving (each receive raced
+//    against the remaining deadline): DATA chunks are still recorded (and
+//    re-stamp lastDatagramNanos), duplicate terminators are ignored. When
+//    the deadline passes, close the run with
 //    expectedCount = Int(terminator.sentAtNanos) and
 //    endedAtNanos = lastDatagramNanos (the run ends at the last data
-//    datagram, not at the terminator — the inter-terminator gaps must not
-//    dilute throughput), finalize (lastRun, csvLines) and leave the loop;
-//    duplicate terminators arrive after the loop has exited and are ignored.
+//    datagram, not at the terminator — drain/terminator gaps must not
+//    dilute throughput), then finalize (lastRun, csvLines).
+//    Residual limit: a data chunk reordered by MORE than 200 ms past the
+//    first terminator still counts as lost.
 //  - Fallback: if the connection drops before any terminator arrives, the
 //    catch path finalizes with the old max(seq)+1 heuristic, which cannot
 //    see tail loss — the terminator's explicit count is what makes loss of
@@ -192,7 +198,12 @@ final class AwareSession {
                 let connection = NetworkConnection(to: endpoint, using: { UDP() })
                 self.connection = connection
                 state = .connected("publisher")
-                await receiveLoop(connection)
+                let received = await receiveLoop(connection)
+                if received == 0 {
+                    // Connection produced no data (e.g. instant drop) — back
+                    // off before re-browsing so this can't become a hot loop.
+                    try await Task.sleep(for: .seconds(1))
+                }
             }
         } catch {
             state = .failed(String(describing: error))
@@ -218,12 +229,34 @@ final class AwareSession {
         }
     }
 
-    private func receiveLoop(_ conn: NetworkConnection<UDP>) async {
+    /// Races one datagram receive against a deadline. Returns the datagram's
+    /// content, or nil if the deadline fired first (the losing child is
+    /// cancelled). Only the content is returned — UDP.Metadata wraps
+    /// non-Sendable NWProtocolMetadata and can't cross the task-group hop.
+    private nonisolated func receiveDatagram(
+        _ conn: NetworkConnection<UDP>, within timeoutNanos: UInt64
+    ) async throws -> Data? {
+        try await withThrowingTaskGroup(of: Data?.self) { group in
+            group.addTask { try await conn.receive().content }
+            group.addTask {
+                try await Task.sleep(nanoseconds: timeoutNanos)
+                return nil
+            }
+            let winner = try await group.next() ?? nil
+            group.cancelAll()
+            return winner
+        }
+    }
+
+    /// Returns the number of data chunks recorded, so callers can tell an
+    /// empty cycle (accept-then-nothing) from a real run.
+    @discardableResult
+    private func receiveLoop(_ conn: NetworkConnection<UDP>) async -> Int {
         var stats = RunStats(startedAtNanos: DispatchTime.now().uptimeNanoseconds)
         var maxSeqExpected = 0                          // fallback heuristic only
         var lastDatagramNanos = stats.startedAtNanos    // stamp of last DATA chunk
         var lastPublishNanos: UInt64 = 0                // liveKbps throttle
-        var closedByTerminator = false
+        var terminatorCount: Int?                       // set on first terminator
         loop: while true {
             do {
                 let message = try await conn.receive()
@@ -231,11 +264,9 @@ final class AwareSession {
                 let now = DispatchTime.now().uptimeNanoseconds
                 if chunk.seq == UInt32.max {
                     // Terminator: sentAtNanos carries the sender's true chunk
-                    // count; the run ended at the last data datagram, not now.
-                    // Breaking here means later duplicate terminators are
-                    // never processed (ignored by construction).
-                    stats.close(expectedCount: Int(chunk.sentAtNanos), endedAtNanos: lastDatagramNanos)
-                    closedByTerminator = true
+                    // count. Don't close yet — grace-drain below in case UDP
+                    // reordered data chunks behind this terminator.
+                    terminatorCount = Int(chunk.sentAtNanos)
                     break loop
                 }
                 lastDatagramNanos = now
@@ -256,17 +287,51 @@ final class AwareSession {
                 break loop
             }
         }
-        if !closedByTerminator {
+        if let terminatorCount {
+            // Grace drain: UDP can reorder, so data chunks may still arrive
+            // for 200 ms after the first terminator. Record them (and
+            // re-stamp lastDatagramNanos); ignore duplicate terminators.
+            // Anything later than the deadline still counts as lost.
+            let deadline = DispatchTime.now().uptimeNanoseconds + 200_000_000
+            drain: while true {
+                let now = DispatchTime.now().uptimeNanoseconds
+                guard now < deadline else { break drain }
+                do {
+                    guard let content = try await receiveDatagram(conn, within: deadline - now) else {
+                        break drain // deadline fired
+                    }
+                    guard let chunk = Chunk.decode(content), chunk.seq != UInt32.max else {
+                        continue drain // undecodable or duplicate terminator
+                    }
+                    let rx = DispatchTime.now().uptimeNanoseconds
+                    lastDatagramNanos = rx
+                    stats.record(
+                        seq: chunk.seq,
+                        bytes: content.count,
+                        sentAtNanos: chunk.sentAtNanos,
+                        receivedAtNanos: rx
+                    )
+                } catch {
+                    break drain // connection dropped mid-drain; close with what we have
+                }
+            }
+            stats.close(expectedCount: terminatorCount, endedAtNanos: lastDatagramNanos)
+        } else {
             // Connection dropped before a terminator arrived: fall back to
             // the max(seq)+1 heuristic, which is blind to tail loss.
             stats.close(expectedCount: maxSeqExpected, endedAtNanos: DispatchTime.now().uptimeNanoseconds)
         }
-        lastRun = stats
         liveKbps = stats.kbps
-        csvLines.append(CSVLog.line(run: "run-\(csvLines.count)", role: role.rawValue, stats: stats))
+        if stats.received > 0 {
+            // Empty cycles (connection came and went with no data) would
+            // pollute lastRun/CSV with all-zero rows; only real runs count.
+            lastRun = stats
+            csvLines.append(CSVLog.line(run: "run-\(csvLines.count)", role: role.rawValue, stats: stats))
+        }
         // Reset for the next run: the publisher's listener keeps accepting,
         // so .discovering matches the walk-apart/walk-back field protocol.
         connection = nil
         state = .discovering
+        return stats.received
     }
 }
