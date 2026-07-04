@@ -1,0 +1,21 @@
+spikes/AwareProbe/MeasureCore/Tests/MeasureCoreTests/MeasureTests.swift
+  s_496a76f50c8d18::t_5a2400af428acb 36-43
+spikes/AwareProbe/MeasureCore/Sources/MeasureCore/RunStats.swift
+  s_496a76f50c8d18::t_92d8c6a094992b 16-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "a1ca955816cb9bc8041c5a5a0f6f537abefae69b",
+  "prompts": {},
+  "sessions": {
+    "s_496a76f50c8d18": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f3f58229-83ce-456b-b387-9fd05b2a849c",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
