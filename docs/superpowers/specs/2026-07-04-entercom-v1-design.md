@@ -98,7 +98,27 @@ Platform-agnostic core (no BLE imports), identical on both platforms.
 
 **Audio routing:** whatever is connected — bone-conduction, earbud, speaker. No headset requirement.
 
-**Input v1:** on-screen PTT (mounted phone). Headset media-button PTT = stretch. Voice activation out of scope.
+**Input v1 — three tiers, all first-class:**
+
+1. **On-screen** — PTT plate + preset keys (mounted phone).
+2. **Button-gated voice** — headset/media button press (incl. AirPods stem, via remote-command/media-button events, works backgrounded) → listen-open earcon → rider says a preset word ("hazard", "stopping", …) or just talks (captured as PTT clip on silence/button-end).
+3. **Wake word** — "entercom", always-listening on-device engine (openWakeWord/Porcupine custom keyword; final engine per SPIKE-03) → same listen-open earcon → same grammar as tier 2.
+
+**Voice grammar is constrained:** the 6 preset words + free-speech fallback to PTT clip. On-device recognition only (iOS `SFSpeechRecognizer`/`SpeechAnalyzer` on-device mode; Android on-device `SpeechRecognizer` or Vosk small model). No cloud, ever.
+
+**Audio feedback (earcons) — every action acknowledged by sound:**
+
+| Earcon | Trigger |
+|---|---|
+| `listen-open` (two-tone rising chirp) | wake word recognized AND PTT opened — same sound by design |
+| `sent` (short high blip) | preset/text confirmed flooding to mesh |
+| `roger` (squelch-tail beep) | own PTT clip finalized; also appended after played clips |
+| `error` (low double buzz) | no grammar match / no mesh connectivity |
+| `rider-join` / `rider-lost` (subtle ticks) | roster change |
+
+Earcon sourcing: synthesized in-house preferred (short sine/square chirps, field-radio character, identical cross-platform). CC0 and attribution-licensed (CC-BY) clips also acceptable — e.g. Freesound — with credits listed in **Settings → About → Sound credits**. No clips with NC/ND or unclear licenses.
+
+**Risk:** wake word + speech recognition in wind/chatter is unproven on a bike → SPIKE-03 (voice-in-wind) added to roadmap; button-gated tier is the guaranteed-workable fallback and ships regardless.
 
 **Security v1:** AES-GCM per-message with group key from QR pairing. Threat model: privacy from bystanders, not targeted adversaries.
 
@@ -123,6 +143,7 @@ Live full-duplex voice, photos/GPS pins (booster-era features), LoRa hybrid, voi
 
 1. **SPIKE-01** — iOS↔Android BLE throughput (make-or-break; gates everything)
 2. **SPIKE-02** — Wi-Fi Aware exploration (time-boxed 1 evening, non-blocking)
+2b. **SPIKE-03** — voice-in-wind: "entercom" wake word + constrained-grammar recognition on a moving bike (gates wake-word tier only; button-gated voice ships regardless)
 3. Codec2 round-trip both platforms
 4. Message layer core + tests
 5. Transport: scatternet connection manager
