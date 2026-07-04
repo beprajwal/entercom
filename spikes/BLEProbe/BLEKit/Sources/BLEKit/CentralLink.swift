@@ -88,6 +88,17 @@ public final class CentralLink: NSObject, CBCentralManagerDelegate, CBPeripheral
         ctrlCharacteristic = nil
     }
 
+    /// Tears down a half-established connection when service/characteristic
+    /// discovery or notify setup fails, so the link never dead-ends silently:
+    /// emit `.disconnected`, drop the peripheral, and resume scanning
+    /// (the walk-apart/walk-back protocol depends on auto-reconnect).
+    private func failDiscovery(_ peripheral: CBPeripheral, reason: String) {
+        resetConnectionState()
+        events(.disconnected(reason: reason))
+        centralManager.cancelPeripheralConnection(peripheral)
+        startScanning()
+    }
+
     // MARK: - CBCentralManagerDelegate
 
     public func centralManagerDidUpdateState(_ central: CBCentralManager) {
@@ -131,26 +142,33 @@ public final class CentralLink: NSObject, CBCentralManagerDelegate, CBPeripheral
     // MARK: - CBPeripheralDelegate
 
     public func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
-        guard let services = peripheral.services else { return }
-        for service in services where service.uuid == serviceUUID {
-            peripheral.discoverCharacteristics([txUUID, rxUUID, ctrlUUID], for: service)
+        if let error {
+            failDiscovery(peripheral, reason: "service discovery failed: \(error.localizedDescription)")
+            return
         }
+        guard let service = peripheral.services?.first(where: { $0.uuid == serviceUUID }) else {
+            failDiscovery(peripheral, reason: "service discovery failed: SPIKE-01 service missing")
+            return
+        }
+        peripheral.discoverCharacteristics([txUUID, rxUUID, ctrlUUID], for: service)
     }
 
     public func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
-        guard let characteristics = service.characteristics else { return }
-        for characteristic in characteristics {
-            switch characteristic.uuid {
-            case txUUID:
-                txCharacteristic = characteristic
-            case rxUUID:
-                peripheral.setNotifyValue(true, for: characteristic)
-            case ctrlUUID:
-                ctrlCharacteristic = characteristic
-            default:
-                break
-            }
+        if let error {
+            failDiscovery(peripheral, reason: "characteristic discovery failed: \(error.localizedDescription)")
+            return
         }
+        let characteristics = service.characteristics ?? []
+        func find(_ uuid: CBUUID) -> CBCharacteristic? {
+            characteristics.first { $0.uuid == uuid }
+        }
+        guard let tx = find(txUUID), let rx = find(rxUUID), let ctrl = find(ctrlUUID) else {
+            failDiscovery(peripheral, reason: "characteristic discovery failed: tx/rx/ctrl missing")
+            return
+        }
+        txCharacteristic = tx
+        ctrlCharacteristic = ctrl
+        peripheral.setNotifyValue(true, for: rx)
     }
 
     public func peripheral(
@@ -158,7 +176,15 @@ public final class CentralLink: NSObject, CBCentralManagerDelegate, CBPeripheral
         didUpdateNotificationStateFor characteristic: CBCharacteristic,
         error: Error?
     ) {
-        guard characteristic.uuid == rxUUID, error == nil, characteristic.isNotifying else { return }
+        guard characteristic.uuid == rxUUID else { return }
+        if let error {
+            failDiscovery(peripheral, reason: "notify setup failed: \(error.localizedDescription)")
+            return
+        }
+        guard characteristic.isNotifying else {
+            failDiscovery(peripheral, reason: "notify setup failed: rx not notifying")
+            return
+        }
         events(.connected(
             peer: peripheral.identifier.uuidString,
             mtu: peripheral.maximumWriteValueLength(for: .withoutResponse)
@@ -167,7 +193,8 @@ public final class CentralLink: NSObject, CBCentralManagerDelegate, CBPeripheral
 
     public func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard characteristic.uuid == rxUUID, error == nil, let value = characteristic.value else { return }
-        events(.chunk(value, receivedAtNanos: DispatchTime.now().uptimeNanoseconds))
+        // Defensive copy: CoreBluetooth may reuse the backing buffer after this callback returns.
+        events(.chunk(Data(value), receivedAtNanos: DispatchTime.now().uptimeNanoseconds))
     }
 
     public func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
