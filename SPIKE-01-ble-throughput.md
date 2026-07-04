@@ -2,6 +2,10 @@
 
 Everything in DESIGN.md assumes BLE GATT can carry Codec2 voice blobs cross-platform. Validate that first, on real hardware, before building any mesh code.
 
+## Scope note (2026-07-05)
+
+No Android hardware or toolchain available — Android side **parked, primary iOS↔Android question stays open**. Interim reduction: **iPhone ↔ macOS** peer over the same GATT contract (CoreBluetooth is API-identical on macOS; Mac side needs no signing and is fully automatable). This validates protocol code, MTU negotiation, chunked throughput, and rough range (walk the phone away from the Mac). Phone↔phone radio behavior and Android numbers come later when hardware exists. iPhone on hand: 14 Pro Max (BLE background modes work on free personal team — no paid-account gate, unlike SPIKE-02).
+
 ## Question to answer
 
 Can two phones (worst case: iPhone central/peripheral ↔ Android) sustain a BLE GATT link that delivers a 3-second Codec2 PTT blob within acceptable time, at rider-realistic distances, with the apps backgrounded?
