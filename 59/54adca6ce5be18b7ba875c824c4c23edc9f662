@@ -1,0 +1,33 @@
+spikes/AwareProbe/MeasureCore/Tests/MeasureCoreTests/MeasureTests.swift
+  s_496a76f50c8d18::t_beb9b0c24f3abf 10,14
+  s_496a76f50c8d18::t_0d008f3e8eb561 1-2,5-9,13,15-16,19-20,23,25,30-33,36,41
+  s_496a76f50c8d18::t_544df0cdefb042 3-4,11-12,17-18,21-22,24,26-29,34-35,37-40,42-43
+spikes/AwareProbe/MeasureCore/Sources/MeasureCore/CSVLog.swift
+  s_496a76f50c8d18::t_22a8e2974fda3e 1-11
+spikes/AwareProbe/MeasureCore/Package.swift
+  s_496a76f50c8d18::t_d93ef8c993aea5 1-3,12-13,15-22
+  s_496a76f50c8d18::t_2ed34657cb6416 10-11,14
+  s_496a76f50c8d18::t_d15f80da55b774 4-9
+spikes/AwareProbe/MeasureCore/Sources/MeasureCore/Chunk.swift
+  s_496a76f50c8d18::t_06cc41325d3021 1-28
+spikes/AwareProbe/MeasureCore/Sources/MeasureCore/RunStats.swift
+  s_496a76f50c8d18::t_743cf0caa75d72 1-35
+spikes/AwareProbe/MeasureCore/.gitignore
+  s_496a76f50c8d18::t_4ee9ba6eb3ec3f 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "5954adca6ce5be18b7ba875c824c4c23edc9f662",
+  "prompts": {},
+  "sessions": {
+    "s_496a76f50c8d18": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f3f58229-83ce-456b-b387-9fd05b2a849c",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
