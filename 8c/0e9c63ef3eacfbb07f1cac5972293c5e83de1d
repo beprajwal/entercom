@@ -1,0 +1,37 @@
+spikes/BLEProbe/BLEProbe.xcodeproj/project.xcworkspace/contents.xcworkspacedata
+  s_2a14e233a4f140::t_2899fbf54eee37 1-7
+spikes/BLEProbe/project.yml
+  s_2a14e233a4f140::t_e490abf2eef145 5-7
+  s_2a14e233a4f140::t_276de177311486 1-4,8-37
+spikes/BLEProbe/App/ContentView.swift
+  s_2a14e233a4f140::t_62b1048b9fcfc0 1-58
+spikes/BLEProbe/BLEProbe.xcodeproj/xcshareddata/xcschemes/BLEProbe.xcscheme
+  s_2a14e233a4f140::t_2899fbf54eee37 1-95
+spikes/BLEProbe/.gitignore
+  s_2a14e233a4f140::t_20e583dddc8481 1-3
+spikes/BLEProbe/App/Info.plist
+  s_2a14e233a4f140::t_2899fbf54eee37 1-31
+spikes/BLEProbe/App/BLEProbeApp.swift
+  s_2a14e233a4f140::t_97be7221d57dd7 1-8
+spikes/BLEProbe/App/BLESession.swift
+  s_2a14e233a4f140::t_838750697180c4 1-308
+spikes/BLEProbe/BLEProbe.xcodeproj/project.pbxproj
+  s_2a14e233a4f140::t_6bd1cdbe950447 235,292
+  s_2a14e233a4f140::t_2899fbf54eee37 1-234,236-291,293-341
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "8c0e9c63ef3eacfbb07f1cac5972293c5e83de1d",
+  "prompts": {},
+  "sessions": {
+    "s_2a14e233a4f140": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6701beef-6dea-4c00-83bf-6b0ac1bd654f",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
