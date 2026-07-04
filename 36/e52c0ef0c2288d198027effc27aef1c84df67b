@@ -1,0 +1,20 @@
+docs/superpowers/plans/2026-07-04-spike-02-wifi-aware.md
+  s_2a14e233a4f140::t_a7159b9f7d2682 277-279,281-282,295-297,299-301
+  s_2a14e233a4f140::t_f365c5c5ac06ba 243-250
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "36e52c0ef0c2288d198027effc27aef1c84df67b",
+  "prompts": {},
+  "sessions": {
+    "s_2a14e233a4f140": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6701beef-6dea-4c00-83bf-6b0ac1bd654f",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
