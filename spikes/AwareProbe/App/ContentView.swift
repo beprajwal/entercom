@@ -124,6 +124,11 @@ struct ContentView: View {
 
     private var liveSection: some View {
         Section("Live") {
+            // First question on any device: does this hardware do Wi-Fi Aware at all?
+            Text(WACapabilities.supportedFeatures.isEmpty
+                 ? "Wi-Fi Aware: UNSUPPORTED on this device"
+                 : "Wi-Fi Aware: \(WACapabilities.supportedFeatures.count) features · max \(WACapabilities.maximumConnectableDevices) peers")
+                .font(.footnote)
             Text(stateDescription)
             Text(String(format: "%.1f kbps", session.liveKbps))
                 .monospacedDigit()
