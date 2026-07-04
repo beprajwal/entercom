@@ -33,6 +33,14 @@ import Testing
         #expect(abs(s.meanLatencyMillis - 20.0) <= 0.01)
     }
 
+    @Test func negativeClockDeltaClampsToZeroLatency() {
+        var s = RunStats(startedAtNanos: 0)
+        s.record(seq: 0, bytes: 100, sentAtNanos: 5_000_000, receivedAtNanos: 1_000_000)
+        s.close(expectedCount: 1, endedAtNanos: 100_000_000)
+        #expect(s.received == 1)
+        #expect(s.meanLatencyMillis == 0)
+    }
+
     @Test func csvLine() {
         var s = RunStats(startedAtNanos: 0)
         s.record(seq: 0, bytes: 500, sentAtNanos: 0, receivedAtNanos: 5_000_000)
