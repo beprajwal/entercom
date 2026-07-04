@@ -1,0 +1,21 @@
+spikes/BLEProbe/BLEKit/Sources/blepeer/main.swift
+  s_2a14e233a4f140::t_6c92bc89d06aac 1-210,213-257,260-381
+  s_2a14e233a4f140::t_4bf780921a0707 258-259
+  s_2a14e233a4f140::t_e4fc3ef994fa46 211-212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "979df33c071e5688287e4047a5fabc5dd36481e6",
+  "prompts": {},
+  "sessions": {
+    "s_2a14e233a4f140": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6701beef-6dea-4c00-83bf-6b0ac1bd654f",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
