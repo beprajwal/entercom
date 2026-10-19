@@ -197,6 +197,7 @@ import Testing
         var library = LoopLibrary()
         try library.add(Fixtures.loop, at: Self.at(0)) // v1: no starter
         #expect(library.active?.loop.starter == nil)
+        _ = library.noteNodes([StarterFixtures.node], in: Fixtures.loopId) // heard on the loop
         try library.add(StarterFixtures.memberLoop, at: Self.at(1))
         #expect(library.active?.loop.starter == StarterFixtures.starter)
         #expect(library.active?.loop.isStarter == false)
@@ -206,9 +207,18 @@ import Testing
         #expect(try library.applyEnd(end, to: Fixtures.loopId) != nil)
     }
 
+    @Test func aStarterNeverHeardOnTheLoopIsNotAdopted() throws {
+        var library = LoopLibrary()
+        try library.add(Fixtures.loop, at: Self.at(0))
+        _ = library.noteNodes([NodeID(42)], in: Fixtures.loopId)
+        try library.add(StarterFixtures.memberLoop, at: Self.at(1)) // same key, but node never heard
+        #expect(library.active?.loop.starter == nil)
+    }
+
     @Test func aStarterFromAnInviteWithAnotherKeyIsNotAdopted() throws {
         var library = LoopLibrary()
         try library.add(Fixtures.loop, at: Self.at(0))
+        _ = library.noteNodes([StarterFixtures.node], in: Fixtures.loopId)
         let forged = Loop(
             loopId: Fixtures.loopId, key: SymmetricKey(size: .bits256), config: Fixtures.config(),
             starter: StarterFixtures.starter
