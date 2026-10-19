@@ -1,0 +1,75 @@
+name: Entercom
+options:
+  bundleIdPrefix: com.beprajwal
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+packages:
+  EntercomKit:
+    path: Packages/EntercomKit
+settingGroups:
+  common:
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: GY9DN5AY64
+    SWIFT_VERSION: "6.0"
+    PRODUCT_BUNDLE_IDENTIFIER: com.beprajwal.entercom
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  # iOS and macOS share every source file under App/; the two targets differ
+  # only in Info.plist keys and (macOS) sandbox entitlements.
+  Entercom:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    dependencies: &deps
+      - package: EntercomKit
+        product: EntercomCore
+      - package: EntercomKit
+        product: EntercomBLE
+      - package: EntercomKit
+        product: EntercomMPC
+      - package: EntercomKit
+        product: EntercomVoice
+    info:
+      path: Config/Info-iOS.plist
+      properties:
+        CFBundleDisplayName: Entercom
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIAppFonts: [ChakraPetch-SemiBold.ttf, ChakraPetch-Bold.ttf, FragmentMono-Regular.ttf]
+        NSBluetoothAlwaysUsageDescription: Entercom talks to nearby riders over Bluetooth.
+        NSMicrophoneUsageDescription: Entercom records your voice while you hold the talk button.
+        NSLocalNetworkUsageDescription: Entercom finds nearby riders over the local network.
+        NSBonjourServices: [_entercom._tcp, _entercom._udp]
+        UIBackgroundModes: [bluetooth-central, bluetooth-peripheral, audio]
+    settings:
+      groups: [common]
+  EntercomMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+    dependencies: *deps
+    info:
+      path: Config/Info-macOS.plist
+      properties:
+        CFBundleDisplayName: Entercom
+        ATSApplicationFontsPath: .
+        NSBluetoothAlwaysUsageDescription: Entercom talks to nearby riders over Bluetooth.
+        NSMicrophoneUsageDescription: Entercom records your voice while you hold the talk button.
+        NSLocalNetworkUsageDescription: Entercom finds nearby riders over the local network.
+        NSBonjourServices: [_entercom._tcp, _entercom._udp]
+    entitlements:
+      path: Config/EntercomMac.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.device.bluetooth: true
+        com.apple.security.device.audio-input: true
+        com.apple.security.network.client: true
+        com.apple.security.network.server: true
+    settings:
+      groups: [common]
+      base:
+        PRODUCT_NAME: Entercom

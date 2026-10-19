@@ -1,0 +1,565 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		15642E201AD101CF1CA505DC /* EntercomBLE in Frameworks */ = {isa = PBXBuildFile; productRef = 0FA196AE4E22B53118F8E8EA /* EntercomBLE */; };
+		181033A037D62E4F2B102598 /* FragmentMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D64E63E2328CDB7CF7F2AE56 /* FragmentMono-Regular.ttf */; };
+		20B780FD726A6F750AF35BCC /* OFL-FragmentMono.txt in Resources */ = {isa = PBXBuildFile; fileRef = CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */; };
+		27D52348769998FBB47AB8A5 /* FragmentMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D64E63E2328CDB7CF7F2AE56 /* FragmentMono-Regular.ttf */; };
+		459ECE57A332E6EE41306C80 /* EntercomMPC in Frameworks */ = {isa = PBXBuildFile; productRef = BF806D38C6D52DC6522EB69F /* EntercomMPC */; };
+		4C281E6846D687EF8202D07E /* EntercomBLE in Frameworks */ = {isa = PBXBuildFile; productRef = 8C5074A431D1EAA40F15DA41 /* EntercomBLE */; };
+		4CA7876C1AC6CF670F10BAFF /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 347F5D41E3896AEE917EB762 /* Theme.swift */; };
+		4FB154FB760D091286612068 /* OFL-ChakraPetch.txt in Resources */ = {isa = PBXBuildFile; fileRef = 66E6D5206188E5AC3345122A /* OFL-ChakraPetch.txt */; };
+		55BE062EFF49D464CFC458C6 /* OFL-ChakraPetch.txt in Resources */ = {isa = PBXBuildFile; fileRef = 66E6D5206188E5AC3345122A /* OFL-ChakraPetch.txt */; };
+		56A9A791673E901CB53CD9A3 /* EntercomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 359F1A562FBC1EA393900D33 /* EntercomCore */; };
+		693C66AABDF2AA8E071AFA7B /* RideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A195949DB57E1DD2F923F331 /* RideView.swift */; };
+		6D09FA8ADB3C4A10195D8D13 /* SettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ADC5DFBCCA8A4C3269FEEBA /* SettingsSheet.swift */; };
+		8749118BA56B4180BC15A6FF /* ChakraPetch-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 806310B7F3E8862812A48EA8 /* ChakraPetch-Bold.ttf */; };
+		87A999AE5D9E8D6E2C266C30 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 965CCA565DEE980BC2318E43 /* Settings.swift */; };
+		8A938BA0D4094CE620328C66 /* RideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A195949DB57E1DD2F923F331 /* RideView.swift */; };
+		8DB3F33DE288FD71344D42D1 /* ChakraPetch-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E266048C647EA28BC7B71687 /* ChakraPetch-SemiBold.ttf */; };
+		986588E3DC7FB0DC35A1BEA2 /* ChakraPetch-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E266048C647EA28BC7B71687 /* ChakraPetch-SemiBold.ttf */; };
+		AD3E6B55BE6550F54B731B76 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C1E923FA36183F9CD4C7AC /* AppModel.swift */; };
+		B5F600268676D831F324682A /* EntercomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2C7F598B803C982A19D82DAD /* EntercomCore */; };
+		CAB88B10B92C697EC39A495B /* ChakraPetch-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 806310B7F3E8862812A48EA8 /* ChakraPetch-Bold.ttf */; };
+		CDA6D9BF2983E260EBB42629 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 347F5D41E3896AEE917EB762 /* Theme.swift */; };
+		CE509CF08A98F8C458852C73 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C1E923FA36183F9CD4C7AC /* AppModel.swift */; };
+		CE72E7D9864BAAC2BB3C5A16 /* SettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ADC5DFBCCA8A4C3269FEEBA /* SettingsSheet.swift */; };
+		DB8C7D2CD06BDDD5C9492162 /* EntercomMPC in Frameworks */ = {isa = PBXBuildFile; productRef = 632A6171B8FFB0BC3D147BDB /* EntercomMPC */; };
+		DD8E217CE01EB92E89F07602 /* EntercomApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D6FFFE1A78F3059478B8F72 /* EntercomApp.swift */; };
+		E40F88B4817CAB8C35E71914 /* EntercomVoice in Frameworks */ = {isa = PBXBuildFile; productRef = 2E17367DEC16279B924B3F27 /* EntercomVoice */; };
+		EAA75E088520A88F57C16309 /* OFL-FragmentMono.txt in Resources */ = {isa = PBXBuildFile; fileRef = CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */; };
+		EF42330C2B12830BC7BBACBB /* EntercomVoice in Frameworks */ = {isa = PBXBuildFile; productRef = DD6338A9DD66F1631EA7CE6D /* EntercomVoice */; };
+		F94538B1CF5B6BBBEC16EF20 /* EntercomApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D6FFFE1A78F3059478B8F72 /* EntercomApp.swift */; };
+		FB4EE859D8F84E3B514AC596 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 965CCA565DEE980BC2318E43 /* Settings.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		347F5D41E3896AEE917EB762 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		66E6D5206188E5AC3345122A /* OFL-ChakraPetch.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-ChakraPetch.txt"; sourceTree = "<group>"; };
+		799A1F9B0474BC625A46689D /* EntercomMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EntercomMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		806310B7F3E8862812A48EA8 /* ChakraPetch-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ChakraPetch-Bold.ttf"; sourceTree = "<group>"; };
+		8ADC5DFBCCA8A4C3269FEEBA /* SettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheet.swift; sourceTree = "<group>"; };
+		965CCA565DEE980BC2318E43 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+		9D6FFFE1A78F3059478B8F72 /* EntercomApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntercomApp.swift; sourceTree = "<group>"; };
+		A195949DB57E1DD2F923F331 /* RideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideView.swift; sourceTree = "<group>"; };
+		A5E5477F5CC01632BE0556A8 /* EntercomKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = EntercomKit; path = Packages/EntercomKit; sourceTree = SOURCE_ROOT; };
+		CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-FragmentMono.txt"; sourceTree = "<group>"; };
+		D64E63E2328CDB7CF7F2AE56 /* FragmentMono-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "FragmentMono-Regular.ttf"; sourceTree = "<group>"; };
+		D8C1E923FA36183F9CD4C7AC /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		DF3D6B7E375FBBEC11D238E9 /* Entercom.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Entercom.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E266048C647EA28BC7B71687 /* ChakraPetch-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ChakraPetch-SemiBold.ttf"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		DB327D1975923606AFE87080 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				56A9A791673E901CB53CD9A3 /* EntercomCore in Frameworks */,
+				15642E201AD101CF1CA505DC /* EntercomBLE in Frameworks */,
+				DB8C7D2CD06BDDD5C9492162 /* EntercomMPC in Frameworks */,
+				E40F88B4817CAB8C35E71914 /* EntercomVoice in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EEF851E1E801794396E6C1A2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B5F600268676D831F324682A /* EntercomCore in Frameworks */,
+				4C281E6846D687EF8202D07E /* EntercomBLE in Frameworks */,
+				459ECE57A332E6EE41306C80 /* EntercomMPC in Frameworks */,
+				EF42330C2B12830BC7BBACBB /* EntercomVoice in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		017F117596F6E46A59583571 = {
+			isa = PBXGroup;
+			children = (
+				5294370DE601ECFB3A78CEAF /* App */,
+				35CB8843EDF51A9CB35ED925 /* Packages */,
+				81A9B660023F871D64739A75 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		35CB8843EDF51A9CB35ED925 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				A5E5477F5CC01632BE0556A8 /* EntercomKit */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		5294370DE601ECFB3A78CEAF /* App */ = {
+			isa = PBXGroup;
+			children = (
+				D8C1E923FA36183F9CD4C7AC /* AppModel.swift */,
+				9D6FFFE1A78F3059478B8F72 /* EntercomApp.swift */,
+				A195949DB57E1DD2F923F331 /* RideView.swift */,
+				965CCA565DEE980BC2318E43 /* Settings.swift */,
+				8ADC5DFBCCA8A4C3269FEEBA /* SettingsSheet.swift */,
+				347F5D41E3896AEE917EB762 /* Theme.swift */,
+				B1F3DAEC9359DFE84511AA6E /* Fonts */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		81A9B660023F871D64739A75 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DF3D6B7E375FBBEC11D238E9 /* Entercom.app */,
+				799A1F9B0474BC625A46689D /* EntercomMac.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B1F3DAEC9359DFE84511AA6E /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				806310B7F3E8862812A48EA8 /* ChakraPetch-Bold.ttf */,
+				E266048C647EA28BC7B71687 /* ChakraPetch-SemiBold.ttf */,
+				D64E63E2328CDB7CF7F2AE56 /* FragmentMono-Regular.ttf */,
+				66E6D5206188E5AC3345122A /* OFL-ChakraPetch.txt */,
+				CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */,
+			);
+			path = Fonts;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		02F6CAF05470467D81837A70 /* EntercomMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FB29DE90A89FEAEEEAAC286E /* Build configuration list for PBXNativeTarget "EntercomMac" */;
+			buildPhases = (
+				C559ED08C0B7C9207100E81E /* Sources */,
+				7C8270EC5989370911D1228B /* Resources */,
+				EEF851E1E801794396E6C1A2 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = EntercomMac;
+			packageProductDependencies = (
+				2C7F598B803C982A19D82DAD /* EntercomCore */,
+				8C5074A431D1EAA40F15DA41 /* EntercomBLE */,
+				BF806D38C6D52DC6522EB69F /* EntercomMPC */,
+				DD6338A9DD66F1631EA7CE6D /* EntercomVoice */,
+			);
+			productName = EntercomMac;
+			productReference = 799A1F9B0474BC625A46689D /* EntercomMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D996890A0437BBB94EBC626F /* Entercom */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EE2F683C1B473295B700B99D /* Build configuration list for PBXNativeTarget "Entercom" */;
+			buildPhases = (
+				47F92BF077384A8E7A90F1D0 /* Sources */,
+				A6D9F4272518C351A1335411 /* Resources */,
+				DB327D1975923606AFE87080 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Entercom;
+			packageProductDependencies = (
+				359F1A562FBC1EA393900D33 /* EntercomCore */,
+				0FA196AE4E22B53118F8E8EA /* EntercomBLE */,
+				632A6171B8FFB0BC3D147BDB /* EntercomMPC */,
+				2E17367DEC16279B924B3F27 /* EntercomVoice */,
+			);
+			productName = Entercom;
+			productReference = DF3D6B7E375FBBEC11D238E9 /* Entercom.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		42FB62E857EB2F31DD826053 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					02F6CAF05470467D81837A70 = {
+						DevelopmentTeam = GY9DN5AY64;
+						ProvisioningStyle = Automatic;
+					};
+					D996890A0437BBB94EBC626F = {
+						DevelopmentTeam = GY9DN5AY64;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = A2B4789648356A3AA1B7F9E1 /* Build configuration list for PBXProject "Entercom" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 017F117596F6E46A59583571;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F3EF52DC12A48DEF6DE3F7A7 /* XCLocalSwiftPackageReference "Packages/EntercomKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 81A9B660023F871D64739A75 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D996890A0437BBB94EBC626F /* Entercom */,
+				02F6CAF05470467D81837A70 /* EntercomMac */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7C8270EC5989370911D1228B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8749118BA56B4180BC15A6FF /* ChakraPetch-Bold.ttf in Resources */,
+				8DB3F33DE288FD71344D42D1 /* ChakraPetch-SemiBold.ttf in Resources */,
+				181033A037D62E4F2B102598 /* FragmentMono-Regular.ttf in Resources */,
+				55BE062EFF49D464CFC458C6 /* OFL-ChakraPetch.txt in Resources */,
+				20B780FD726A6F750AF35BCC /* OFL-FragmentMono.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A6D9F4272518C351A1335411 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CAB88B10B92C697EC39A495B /* ChakraPetch-Bold.ttf in Resources */,
+				986588E3DC7FB0DC35A1BEA2 /* ChakraPetch-SemiBold.ttf in Resources */,
+				27D52348769998FBB47AB8A5 /* FragmentMono-Regular.ttf in Resources */,
+				4FB154FB760D091286612068 /* OFL-ChakraPetch.txt in Resources */,
+				EAA75E088520A88F57C16309 /* OFL-FragmentMono.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		47F92BF077384A8E7A90F1D0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CE509CF08A98F8C458852C73 /* AppModel.swift in Sources */,
+				F94538B1CF5B6BBBEC16EF20 /* EntercomApp.swift in Sources */,
+				693C66AABDF2AA8E071AFA7B /* RideView.swift in Sources */,
+				87A999AE5D9E8D6E2C266C30 /* Settings.swift in Sources */,
+				6D09FA8ADB3C4A10195D8D13 /* SettingsSheet.swift in Sources */,
+				4CA7876C1AC6CF670F10BAFF /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C559ED08C0B7C9207100E81E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AD3E6B55BE6550F54B731B76 /* AppModel.swift in Sources */,
+				DD8E217CE01EB92E89F07602 /* EntercomApp.swift in Sources */,
+				8A938BA0D4094CE620328C66 /* RideView.swift in Sources */,
+				FB4EE859D8F84E3B514AC596 /* Settings.swift in Sources */,
+				CE72E7D9864BAAC2BB3C5A16 /* SettingsSheet.swift in Sources */,
+				CDA6D9BF2983E260EBB42629 /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		6BCFB402ADBC6025AEF5F86E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/EntercomMac.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = GY9DN5AY64;
+				INFOPLIST_FILE = "Config/Info-macOS.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.beprajwal.entercom;
+				PRODUCT_NAME = Entercom;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		8727B34EC7D4EE9D41D064A7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		979E5F92CC6CF2F93D3C7371 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/EntercomMac.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = GY9DN5AY64;
+				INFOPLIST_FILE = "Config/Info-macOS.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.beprajwal.entercom;
+				PRODUCT_NAME = Entercom;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		9C3F15B66831459AF584AE5A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = GY9DN5AY64;
+				INFOPLIST_FILE = "Config/Info-iOS.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.beprajwal.entercom;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E952B6D63E1646A3ACE8A596 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = GY9DN5AY64;
+				INFOPLIST_FILE = "Config/Info-iOS.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.beprajwal.entercom;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F8C7534EC42B781A1629EBB4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A2B4789648356A3AA1B7F9E1 /* Build configuration list for PBXProject "Entercom" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8727B34EC7D4EE9D41D064A7 /* Debug */,
+				F8C7534EC42B781A1629EBB4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EE2F683C1B473295B700B99D /* Build configuration list for PBXNativeTarget "Entercom" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9C3F15B66831459AF584AE5A /* Debug */,
+				E952B6D63E1646A3ACE8A596 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FB29DE90A89FEAEEEAAC286E /* Build configuration list for PBXNativeTarget "EntercomMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				979E5F92CC6CF2F93D3C7371 /* Debug */,
+				6BCFB402ADBC6025AEF5F86E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F3EF52DC12A48DEF6DE3F7A7 /* XCLocalSwiftPackageReference "Packages/EntercomKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/EntercomKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0FA196AE4E22B53118F8E8EA /* EntercomBLE */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EntercomBLE;
+		};
+		2C7F598B803C982A19D82DAD /* EntercomCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EntercomCore;
+		};
+		2E17367DEC16279B924B3F27 /* EntercomVoice */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EntercomVoice;
+		};
+		359F1A562FBC1EA393900D33 /* EntercomCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EntercomCore;
+		};
+		632A6171B8FFB0BC3D147BDB /* EntercomMPC */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EntercomMPC;
+		};
+		8C5074A431D1EAA40F15DA41 /* EntercomBLE */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EntercomBLE;
+		};
+		BF806D38C6D52DC6522EB69F /* EntercomMPC */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EntercomMPC;
+		};
+		DD6338A9DD66F1631EA7CE6D /* EntercomVoice */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EntercomVoice;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 42FB62E857EB2F31DD826053 /* Project object */;
+}
