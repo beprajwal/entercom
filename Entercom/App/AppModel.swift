@@ -92,6 +92,7 @@ final class AppModel {
 
     /// Re-reads permissions the user may have changed in Settings meanwhile.
     func refreshPermissions() {
+        // Only BLE alone needs Bluetooth: AUTO carries on over MPC without it.
         bluetoothDenied = transportKind == .ble && [.denied, .restricted].contains(CBManager.authorization)
     }
 
@@ -129,6 +130,7 @@ final class AppModel {
         pendingDeliveries = [:]
 
         let transport: Transport = switch transportKind {
+        case .auto: Self.autoTransport(nodeId: nodeId)
         case .ble: BLETransport(nodeId: nodeId)
         case .mpc: MPCTransport(nodeId: nodeId)
         }
@@ -148,6 +150,16 @@ final class AppModel {
         transport.start()
         log("\(transportKind.label) UP · \(displayName)")
         refreshPermissions()
+    }
+
+    /// MPC preferred (faster, reliable) with BLE beside it. BLE's connection
+    /// manager may drop a weak link for a stronger one, but never the only
+    /// link to a node: the composite says when MPC doesn't reach it too.
+    private static func autoTransport(nodeId: NodeID) -> Transport {
+        let ble = BLETransport(nodeId: nodeId)
+        let composite = CompositeTransport([(MPCTransport(nodeId: nodeId), priority: 2), (ble, priority: 1)])
+        ble.setSolePathCheck { [weak composite] node in (composite?.linkCount(to: node) ?? 0) <= 1 }
+        return composite
     }
 
     /// Appends `work` to `decodeChain`: it runs after everything received

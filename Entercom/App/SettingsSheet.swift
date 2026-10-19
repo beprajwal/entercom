@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Display name + BLE ⇄ MPC switch, saved together (restarts the transport),
+/// Display name + radio (AUTO / BLE / MPC), saved together (restarts the transport),
 /// and appearance, applied the moment a plate is pressed.
 struct SettingsSheet: View {
     @State var name: String
