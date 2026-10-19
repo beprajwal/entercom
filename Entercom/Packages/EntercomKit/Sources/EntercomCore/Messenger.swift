@@ -127,6 +127,24 @@ public struct BroadcastResult: Sendable, Equatable {
 /// which the sealer leaves out of its authentication), so relays never need
 /// to re-seal. Without a sealer everything is plaintext, as in M1/M2.
 ///
+/// **Verified links (sealed).** The node a radio names for a link
+/// (`LinkInfo.peer`: BLE CTRL, MPC display name) is a claim anyone with the
+/// public loop tag can make. So a sealed messenger keeps a new link out of
+/// `peers` — no `peersChanged`, sends, relays, ACK routing, holders, hops,
+/// coverage or replays — until that node's hello opens on it, and reads
+/// nothing but hellos from it meanwhile (other frames are ignored before
+/// dedup, counted in `unverifiedFrames`). A sealed hello carries the
+/// recipient's node ID (`Hello.payload(displayName:recipient:)`); it
+/// verifies the link only if it is addressed to us and its authenticated
+/// `senderId` is the node the radio claimed. Otherwise it is counted in
+/// `rejectedHellos` and the link stays unverified — a later valid hello can
+/// still verify it, so a stranger sharing a logical link (composite) can't
+/// lock the real node out. A hello captured on X's link to Y can't verify a
+/// stranger's link to anyone but Y, and Y's dedup and the freshness rule
+/// stop it there. `isVerified` exposes the result to radios
+/// (`BLETransport.setVerifiedCheck`). A link the radio doesn't name gets
+/// our hello only after its node's hello has verified it.
+///
 /// **Freshness.** A sealer rejects authentic frames older than its window
 /// (`LoopCipher`: 14 min, or 2 min ahead), so dedup must remember a msgId at
 /// least that long after first sight — window plus future skew — or a frame
@@ -235,8 +253,14 @@ public actor Messenger {
     /// window, replay pacing. Tests drive it from a virtual clock.
     private nonisolated let sleeper: @Sendable (Duration) async -> Void
 
+    /// Verified links only (every link, without a sealer): everything —
+    /// `peersChanged`, sends, relays, ACK routing, holders, hops, coverage,
+    /// replays — looks only here.
     private var peers: [LinkID: Peer] = [:]
     private var order: [LinkID] = []
+    /// Sealed: links that are up but not yet verified, with the node their
+    /// radio claims (nil if it named none). Only a hello is read from them.
+    private var unverified: [LinkID: NodeID?] = [:]
     /// Bumped (from one counter, so never reused) each time a link comes
     /// up. A replay started for one incarnation of a link stops as soon as
     /// the link has dropped or come back as another: a flap must not leave
@@ -283,6 +307,13 @@ public actor Messenger {
 
     /// Frames dropped for failing envelope or payload decoding.
     public private(set) var droppedFrames = 0
+    /// Sealed hellos that opened but didn't verify their link: addressed to
+    /// another node, or from a node other than the one the radio named.
+    /// The link stays unverified; a later valid hello can still verify it.
+    public private(set) var rejectedHellos = 0
+    /// Frames other than hello that arrived on a not-yet-verified link and
+    /// were ignored (before dedup, so they can't burn a msgId).
+    public private(set) var unverifiedFrames = 0
     /// Frames whose payload didn't open, by reason (sealed messengers only).
     /// Not part of `droppedFrames`: another loop's traffic nearby is normal.
     public private(set) var sealFailures: [PayloadSealError: Int] = [:]
@@ -360,6 +391,15 @@ public actor Messenger {
     /// before dropping or skipping a link. It errs towards true: a node with
     /// no neighbour information is treated as reachable only through us.
     public nonisolated func isSolePath(_ node: NodeID) -> Bool { reachability.isSolePath(node) }
+
+    /// Whether we hold a verified direct link to `node`: in a sealed loop,
+    /// one on which `node`'s own hello, addressed to us, has opened (see
+    /// "Verified links"); without a sealer, any link the radio or a hello
+    /// named as `node`. Nonisolated and lock-backed like `isSolePath`, so a
+    /// radio can ask on its own queue (`BLETransport.setVerifiedCheck`):
+    /// BLE refuses a second central for a node only when this is true, so a
+    /// stranger who claimed the node first can't lock the real one out.
+    public nonisolated func isVerified(_ node: NodeID) -> Bool { reachability.isLinked(node) }
 
     /// Consumes transport events until the transport stops, then finishes
     /// `events`. Also drives the presence timer for exactly that long. Call
@@ -454,25 +494,44 @@ public actor Messenger {
         eventsHandled += 1
         switch event {
         case .linkUp(let info):
-            if peers[info.id] == nil { order.append(info.id) }
-            // Known at link-up when the radio names its peer, so ACK routing,
-            // originator skip and holder tracking work before any hello.
-            peers[info.id] = Peer(link: info.id, nodeId: info.peer)
             lastGeneration += 1
-            let generation = lastGeneration
-            linkGenerations[info.id] = generation
-            publishPeers()
-            syncReachability()
+            linkGenerations[info.id] = lastGeneration
+            if sealer != nil {
+                // Sealed: the radio's name for the peer is only a claim. The
+                // link joins `peers` when that node's hello opens on it.
+                if peers.removeValue(forKey: info.id) != nil {
+                    order.removeAll { $0 == info.id }
+                    publishPeers()
+                    syncReachability()
+                }
+                unverified[info.id] = .some(info.peer)
+            } else {
+                if peers[info.id] == nil { order.append(info.id) }
+                // Known at link-up when the radio names its peer, so ACK routing,
+                // originator skip and holder tracking work before any hello.
+                peers[info.id] = Peer(link: info.id, nodeId: info.peer)
+                publishPeers()
+                syncReachability()
+                scheduleTopologyPresence()
+            }
             // Fire-and-forget: awaiting it inline would stall every inbound
             // frame (on all links) behind this link's BLE backpressure. The
             // catch-up replay waits for the peer's hello (see `startReplay`).
-            pendingTasks += 1
-            hellos[info.id] = Task {
-                await self.sendHello(to: info.id)
-                self.taskFinished()
+            // A sealed hello is addressed to the radio's peer; with none
+            // named we can't address one yet (sent once theirs verifies).
+            if sealer == nil || info.peer != nil {
+                pendingTasks += 1
+                hellos[info.id] = Task {
+                    await self.sendHello(to: info.id, recipient: info.peer)
+                    self.taskFinished()
+                }
             }
-            scheduleTopologyPresence()
         case .linkDown(let id):
+            if unverified.removeValue(forKey: id) != nil {
+                linkGenerations[id] = nil
+                hellos[id] = nil
+                return
+            }
             guard let peer = peers.removeValue(forKey: id) else { return }
             linkGenerations[id] = nil
             hellos[id] = nil
@@ -501,8 +560,15 @@ public actor Messenger {
         // A frame on a link that isn't up (e.g. one racing a linkDown) is
         // ignored before the dedup insert, so it can't suppress a later valid
         // copy, and isn't counted as a decode failure.
-        guard peers[link] != nil else { return }
+        let pending = unverified[link] != nil
+        guard peers[link] != nil || pending else { return }
         guard raw.senderId != nodeId else { return }
+        // An unverified link may only say hello: anything else on it is
+        // ignored before it is opened or deduplicated.
+        if pending, raw.rawType != MessageType.hello.rawValue {
+            unverifiedFrames += 1
+            return
+        }
         // Opened before anything else sees it: a frame that fails touches
         // neither dedup nor arrivals nor the roster, and is never relayed.
         // `raw` keeps the sealed bytes for relaying and storing.
@@ -551,17 +617,45 @@ public actor Messenger {
 
         switch envelope.type {
         case .hello:
-            guard let name = try? Hello.decode(envelope.payload) else {
-                droppedFrames += 1
-                return
+            let node: NodeID, name: String
+            if sealer != nil {
+                guard let hello = try? Hello.decode(bound: envelope.payload) else {
+                    droppedFrames += 1
+                    return
+                }
+                // Authentic (it opened) and fresh (freshness, dedup) — and
+                // it must be addressed to us, from the node the link claims.
+                let claimed = unverified[link] ?? peers[link]?.nodeId
+                guard hello.recipient == nodeId, claimed == nil || claimed == envelope.senderId else {
+                    rejectedHellos += 1
+                    return
+                }
+                (node, name) = (envelope.senderId, hello.name)
+                if let radioNamed = unverified.removeValue(forKey: link) {
+                    order.append(link)
+                    if radioNamed == nil {
+                        // We couldn't address our hello at link-up; now we can.
+                        pendingTasks += 1
+                        hellos[link] = Task {
+                            await self.sendHello(to: link, recipient: node)
+                            self.taskFinished()
+                        }
+                    }
+                    scheduleTopologyPresence()
+                }
+                peers[link] = Peer(link: link, nodeId: node, name: name)
+            } else {
+                guard let decoded = try? Hello.decode(envelope.payload), var peer = peers[link] else {
+                    droppedFrames += 1
+                    return
+                }
+                // The radio's own handshake outranks a claim inside a frame: a
+                // link the transport identified keeps that identity.
+                (node, name) = (peer.nodeId ?? envelope.senderId, decoded)
+                peer.nodeId = node
+                peer.name = name
+                peers[link] = peer
             }
-            guard var peer = peers[link] else { return } // checked above; unreachable
-            // The radio's own handshake outranks a claim inside a frame: a
-            // link the transport identified keeps that identity.
-            let node = peer.nodeId ?? envelope.senderId
-            peer.nodeId = node
-            peer.name = name
-            peers[link] = peer
             publishPeers()
             syncReachability()
             // Link-local by definition (sent with ttl 1), so always one hop.
@@ -868,10 +962,16 @@ public actor Messenger {
 
     // MARK: - Hello, presence, roster
 
-    private func sendHello(to link: LinkID) async {
+    /// Sealed, the hello is addressed to `recipient` (`Hello.payload(displayName:recipient:)`).
+    private func sendHello(to link: LinkID, recipient: NodeID?) async {
+        let payload = if sealer != nil, let recipient {
+            Hello.payload(displayName: displayName, recipient: recipient)
+        } else {
+            Hello.payload(displayName: displayName)
+        }
         guard let envelope = try? sealed(Envelope(
             type: .hello, ttl: 1, msgId: UInt64.random(in: 0...UInt64.max), senderId: nodeId,
-            timestampMillis: wallClockMillis(), payload: Hello.payload(displayName: displayName)
+            timestampMillis: wallClockMillis(), payload: payload
         )), let frame = try? envelope.encoded() else { return }
         try? await transport.send(frame, to: link)
     }
@@ -927,8 +1027,10 @@ public actor Messenger {
     }
 
     private func syncReachability() {
+        let linked = Set(peers.values.compactMap(\.nodeId))
         reachability.update(
-            known: Set(publishedRoster.map(\.nodeId)).union(peers.values.compactMap(\.nodeId)),
+            known: Set(publishedRoster.map(\.nodeId)).union(linked),
+            linked: linked,
             lists: coverage.mapValues { ($0.nodes, $0.heardAt) }
         )
     }
@@ -941,6 +1043,7 @@ final class ReachabilityView: @unchecked Sendable {
     private let lock = NSLock()
     private let now: @Sendable () -> TimeInterval
     private var known: Set<NodeID> = []
+    private var linked: Set<NodeID> = []
     private var lists: [NodeID: (nodes: Set<NodeID>, heardAt: TimeInterval)] = [:]
 
     init(now: @escaping @Sendable () -> TimeInterval) { self.now = now }
@@ -948,12 +1051,16 @@ final class ReachabilityView: @unchecked Sendable {
     /// - Parameters:
     ///   - known: nodes in the roster or directly linked.
     ///   - lists: each direct neighbour's own neighbours, and when heard.
-    func update(known: Set<NodeID>, lists: [NodeID: (nodes: Set<NodeID>, heardAt: TimeInterval)]) {
+    ///   - linked: nodes behind our direct (in a sealed loop: verified) links.
+    func update(known: Set<NodeID>, linked: Set<NodeID>, lists: [NodeID: (nodes: Set<NodeID>, heardAt: TimeInterval)]) {
         lock.withLock {
             self.known = known
+            self.linked = linked
             self.lists = lists
         }
     }
+
+    func isLinked(_ node: NodeID) -> Bool { lock.withLock { linked.contains(node) } }
 
     func isSolePath(_ node: NodeID) -> Bool {
         let now = now()

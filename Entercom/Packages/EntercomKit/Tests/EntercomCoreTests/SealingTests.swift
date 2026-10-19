@@ -46,6 +46,14 @@ import Testing
         return (t, m, rec)
     }
 
+    /// Raises L1 and L2, named by the radio as nodes 3 and 4, and verifies
+    /// both with their nodes' hellos (see `VerificationTests`).
+    static func verifiedUp(on t: ScriptedTransport, _ m: Messenger) async throws -> Bool {
+        let one = try await VerificationTests.verified(l1, as: 3, on: t, m)
+        let two = try await VerificationTests.verified(l2, as: 4, on: t, m)
+        return one && two
+    }
+
     static func open(_ frame: Data, with cipher: LoopCipher = cipherA) throws -> (RawEnvelope, Data) {
         let raw = try Envelope.decodeHeader(frame)
         return (raw, try cipher.open(raw.payload, header32: frame.prefix(Envelope.headerSize), now: Date()))
@@ -93,7 +101,7 @@ import Testing
 
     @Test func foreignLoopFramesAreDroppedCountedAndNeverRelayed() async throws {
         let (t, m, rec) = Self.scripted()
-        #expect(await MessengerTests.up([Self.l1, Self.l2], on: t, m))
+        #expect(try await Self.verifiedUp(on: t, m))
         // Another loop's hello, presence and preset, as its members would send them.
         t.emit(.frame(Self.l1, try Self.sealedFrame(.hello, msgId: 1, sender: 9, ttl: 1,
                                                    payload: Hello.payload(displayName: "Mallory"), cipher: Self.cipherB)))
@@ -106,15 +114,15 @@ import Testing
         #expect(await m.sealFailures == [.foreignLoop: 3])
         #expect(await m.droppedFrames == 0)
         #expect(MessengerTests.received(await rec.events).isEmpty)
-        #expect(await m.currentRoster.isEmpty)
-        #expect(await m.currentPeers.allSatisfy { $0.name == nil })
+        #expect(await !m.currentRoster.contains { $0.nodeId == NodeID(9) })
+        #expect(await m.currentPeers.map(\.name) == ["N3", "N4"])
         for msgId: UInt64 in 1...3 { #expect(t.sent(msgId: msgId).isEmpty) }
     }
 
     @Test func tamperedStaleAndPlaintextFramesAreDroppedByReason() async throws {
         let clock = ManualClock()
         let (t, m, rec) = Self.scripted(clock: clock)
-        #expect(await MessengerTests.up([Self.l1, Self.l2], on: t, m))
+        #expect(try await Self.verifiedUp(on: t, m))
 
         // Tampered ciphertext (last byte of the GCM tag).
         var tampered = try Self.sealedFrame(msgId: 10, sender: 9)
@@ -132,7 +140,7 @@ import Testing
 
         #expect(await m.sealFailures == [.authFailed: 2, .stale: 1, .malformed: 1])
         #expect(MessengerTests.received(await rec.events).isEmpty)
-        #expect(await m.currentRoster.isEmpty)
+        #expect(await !m.currentRoster.contains { $0.nodeId == NodeID(9) })
         for msgId: UInt64 in 10...14 { #expect(t.sent(msgId: msgId).isEmpty) }
 
         // A rejected copy doesn't burn the msgId: the genuine frame still lands.
@@ -144,7 +152,7 @@ import Testing
 
     @Test func relayedAndReplayedCopiesStillOpen() async throws {
         let (t, m, rec) = Self.scripted()
-        #expect(await MessengerTests.up([Self.l1, Self.l2], on: t, m))
+        #expect(try await Self.verifiedUp(on: t, m))
         t.emit(.frame(Self.l1, try Self.sealedFrame(msgId: 20, sender: 9, ttl: 5)))
         #expect(await rec.wait { MessengerTests.received($0).count == 1 })
         #expect(await idle(m) { t.emittedFrames })
@@ -159,7 +167,7 @@ import Testing
     @Test func payloadLimitLeavesRoomForTheSealingOverhead() async throws {
         let (t, m, _) = Self.scripted()
         #expect(m.maxPayload == Envelope.maxPayload - LoopCipher.overhead)
-        #expect(await MessengerTests.up([Self.l1], on: t, m))
+        #expect(try await Self.verifiedUp(on: t, m))
         _ = try await m.broadcast(.voiceClip, payload: Data(count: m.maxPayload))
         await #expect(throws: Envelope.EncodeError.payloadTooLarge(m.maxPayload + 1)) {
             try await m.broadcast(.voiceClip, payload: Data(count: m.maxPayload + 1))
