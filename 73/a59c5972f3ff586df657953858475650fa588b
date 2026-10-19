@@ -1,0 +1,39 @@
+Entercom/App/Assets.xcassets/AppIcon.appiconset/Contents.json
+  s_cc7d6cfac4ebeb::t_44de0d9adf276b 1-18
+Entercom/App/Assets.xcassets/Contents.json
+  s_cc7d6cfac4ebeb::t_4e3dec14bdc601 1-3
+Entercom/App/Assets.xcassets/LaunchBackground.colorset/Contents.json
+  s_cc7d6cfac4ebeb::t_3da8b07b0719be 1-6
+Entercom/App/Assets.xcassets/LaunchMark.imageset/Contents.json
+  s_cc7d6cfac4ebeb::t_e1811cd2a04953 1-8
+Entercom/Config/Info-iOS.plist
+  s_cc7d6cfac4ebeb::t_a342b131a609b3 47-52
+Entercom/Entercom.xcodeproj/project.pbxproj
+  s_cc7d6cfac4ebeb::t_0473b6ab6b89cc 10,21,47,109,237,250
+Entercom/project.yml
+  s_cc7d6cfac4ebeb::t_719926ae44f417 18,40-42
+README.md
+  s_cc7d6cfac4ebeb::t_3d93d4cb35c34e 1-4,35
+docs/brand/entercom-mark-positive.svg
+  s_cc7d6cfac4ebeb::t_b566e17f613d4b 1-12
+docs/brand/entercom-mark.svg
+  s_cc7d6cfac4ebeb::t_73280eeb3797a9 1-12
+docs/brand/render.swift
+  s_cc7d6cfac4ebeb::t_5d354e85197e7b 1-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "73a59c5972f3ff586df657953858475650fa588b",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
