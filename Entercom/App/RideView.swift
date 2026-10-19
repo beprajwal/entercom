@@ -208,7 +208,7 @@ struct PTTPlate: View {
             .foregroundStyle(onAir ? Theme.urgentInk : Theme.pttInk)
             .frame(maxWidth: .infinity, minHeight: 112)
             .background(Chamfer(cut: 16).fill(onAir ? Theme.urgent : Theme.pttFill))
-            .background(Chamfer(cut: 16).fill(Theme.panel).offset(y: pressed ? 0 : 4))
+            .background(Chamfer(cut: 16).fill(Theme.keyEdge).offset(y: pressed ? 0 : 4))
             .offset(y: pressed ? 4 : 0)
             .padding(.bottom, 4)
             .opacity(enabled || onAir ? 1 : 0.45)
