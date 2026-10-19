@@ -48,6 +48,8 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
     }
     private var routes: [NodeID: [Route]] = [:]
     private var nodeOf: [Key: NodeID] = [:]
+    /// The node behind each live logical link, for routing sends.
+    private var logicalNodes: [LinkID: NodeID] = [:]
     private var upCount: UInt64 = 0
     private var started = false
     private var stopped = false
@@ -75,23 +77,25 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
         lock.withLock { routes[node]?.count { $0.key.member != index } ?? 0 }
     }
 
+    /// Starts every member. Runs entirely under `lock`, so a concurrent
+    /// `stop()` happens either before (nothing starts) or after (everything
+    /// started is stopped) — never in between, which would leave a radio
+    /// running that nobody stops. Members' `start()` must not call back into
+    /// the composite synchronously (none do: they report through `events`).
     public func start() {
-        let shouldStart = lock.withLock {
-            guard !started, !stopped else { return false }
+        lock.withLock {
+            guard !started, !stopped else { return }
             started = true
-            return true
-        }
-        guard shouldStart else { return }
-        for (index, member) in members.enumerated() {
-            let stream = member.transport.events
-            let pump = Task { [weak self] in
-                for await event in stream {
-                    guard let self else { return }
-                    self.handle(event, member: index)
-                }
+            for (index, member) in members.enumerated() {
+                let stream = member.transport.events
+                pumps.append(Task { [weak self] in
+                    for await event in stream {
+                        guard let self else { return }
+                        self.handle(event, member: index)
+                    }
+                })
+                member.transport.start()
             }
-            lock.withLock { pumps.append(pump) }
-            member.transport.start()
         }
     }
 
@@ -101,6 +105,7 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
             stopped = true
             routes.removeAll()
             nodeOf.removeAll()
+            logicalNodes.removeAll()
             continuation.finish()
             defer { self.pumps.removeAll() }
             return self.pumps
@@ -126,7 +131,7 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
     private func preferred(for link: LinkID, excluding excluded: Key?) throws -> Key {
         try lock.withLock {
             guard !stopped else { throw TransportError.stopped }
-            guard let node = routes.keys.first(where: { Self.link(to: $0) == link }),
+            guard let node = logicalNodes[link],
                   let best = routes[node]?
                       .filter({ $0.key != excluded })
                       .min(by: { ($0.priority, $1.since) > ($1.priority, $0.since) })
@@ -154,6 +159,7 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
                 nodeOf[key] = node
                 if let previous, previous != node { downIfEmptyLocked(previous) }
                 if !wasReachable {
+                    logicalNodes[Self.link(to: node)] = node
                     continuation.yield(.linkUp(LinkInfo(id: Self.link(to: node), capabilities: info.capabilities, peer: node)))
                 }
             case .linkDown(let id):
@@ -176,6 +182,7 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
     private func downIfEmptyLocked(_ node: NodeID) {
         guard routes[node]?.isEmpty ?? true else { return }
         routes[node] = nil
+        logicalNodes[Self.link(to: node)] = nil
         continuation.yield(.linkDown(Self.link(to: node)))
     }
 }
