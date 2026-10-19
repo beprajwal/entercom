@@ -484,6 +484,49 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         #expect(Set(decoded.neighbours ?? []) == [NodeID(2), NodeID(3), NodeID(4)])
     }
 
+    // MARK: - Sole paths (review finding 2)
+
+    /// BLE asks, synchronously from its own queue, whether dropping a link
+    /// would cut a node off: true unless another direct neighbour's fresh
+    /// presence lists that node (and it is in the roster at all).
+    @Test func solePathFollowsNeighbourPresence() async throws {
+        let clock = ManualClock()
+        let (t, m) = await Self.coverageRig(clock: clock)
+        // Nothing heard yet: every link is its node's only path, and an unknown node is unreachable.
+        for n in [2, 3, 4, 9] as [UInt64] { #expect(m.isSolePath(NodeID(n)), "node \(n)") }
+
+        t.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 870, neighbours: [1, 3])))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(!m.isSolePath(NodeID(3)))  // node 2 reaches it too
+        #expect(m.isSolePath(NodeID(4)))
+        #expect(m.isSolePath(NodeID(2)))   // nobody else lists node 2
+
+        t.emit(.frame(Self.l3, try Self.presence(from: 3, msgId: 871, neighbours: [1, 2])))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(!m.isSolePath(NodeID(2)))
+
+        // Node 2's link drops: what it said no longer counts.
+        t.emit(.linkDown(Self.l2))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(m.isSolePath(NodeID(3)))
+
+        // A stale list doesn't count either.
+        clock.advance(by: Roster.maxAge + 1)
+        #expect(m.isSolePath(NodeID(2)))
+    }
+
+    /// A node two hops out, listed by a neighbour and heard in the roster,
+    /// isn't a sole path for a new direct link; one not in the roster is.
+    @Test func solePathOfANodeBeyondOurNeighbours() async throws {
+        let (t, m) = await Self.coverageRig()
+        t.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 880, neighbours: [1, 7])))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(m.isSolePath(NodeID(7))) // listed, but never heard: not in the roster
+        t.emit(.frame(Self.l2, try Self.presence(from: 7, msgId: 881, neighbours: [2])))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(!m.isSolePath(NodeID(7)))
+    }
+
     /// Neighbours must learn quickly that we lost a link, or they would keep
     /// skipping that node on our behalf.
     @Test func linkDownSendsAPresenceWithoutThatNeighbour() async throws {

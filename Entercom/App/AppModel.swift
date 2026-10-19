@@ -129,12 +129,29 @@ final class AppModel {
         sentLines = [:]
         pendingDeliveries = [:]
 
-        let transport: Transport = switch transportKind {
-        case .auto: Self.autoTransport(nodeId: nodeId)
-        case .ble: BLETransport(nodeId: nodeId)
-        case .mpc: MPCTransport(nodeId: nodeId)
+        let transport: Transport
+        let ble: BLETransport?
+        /// Links to a node through radios other than BLE (AUTO only).
+        let otherRadios: @Sendable (NodeID) -> Int
+        switch transportKind {
+        case .auto:
+            let radio = BLETransport(nodeId: nodeId)
+            let composite = CompositeTransport([(MPCTransport(nodeId: nodeId), priority: 2), (radio, priority: 1)])
+            (transport, ble) = (composite, radio)
+            otherRadios = { [weak composite] node in composite?.linkCount(to: node, excludingMember: 1) ?? 0 }
+        case .ble:
+            let radio = BLETransport(nodeId: nodeId)
+            (transport, ble, otherRadios) = (radio, radio, { _ in 0 })
+        case .mpc:
+            (transport, ble, otherRadios) = (MPCTransport(nodeId: nodeId), nil, { _ in 0 })
         }
         let messenger = Messenger(nodeId: nodeId, displayName: displayName, transport: transport)
+        // BLE's connection manager may drop a weak link for a stronger one,
+        // but never one whose node nothing else reaches: no other radio
+        // links to it, and no other neighbour's presence lists it.
+        ble?.setSolePathCheck { [weak messenger] node in
+            otherRadios(node) == 0 && (messenger?.isSolePath(node) ?? true)
+        }
         self.transport = transport
         self.messenger = messenger
 
@@ -150,16 +167,6 @@ final class AppModel {
         transport.start()
         log("\(transportKind.label) UP · \(displayName)")
         refreshPermissions()
-    }
-
-    /// MPC preferred (faster, reliable) with BLE beside it. BLE's connection
-    /// manager may drop a weak link for a stronger one, but never the only
-    /// link to a node: the composite says when MPC doesn't reach it too.
-    private static func autoTransport(nodeId: NodeID) -> Transport {
-        let ble = BLETransport(nodeId: nodeId)
-        let composite = CompositeTransport([(MPCTransport(nodeId: nodeId), priority: 2), (ble, priority: 1)])
-        ble.setSolePathCheck { [weak composite] node in (composite?.linkCount(to: node) ?? 0) <= 1 }
-        return composite
     }
 
     /// Appends `work` to `decodeChain`: it runs after everything received
