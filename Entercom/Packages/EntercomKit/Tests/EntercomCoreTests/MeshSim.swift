@@ -11,6 +11,11 @@ final class ManualClock: @unchecked Sendable {
 
     var now: TimeInterval { lock.withLock { _now } }
 
+    /// Wall-clock milliseconds that move with `now`, from the real time the
+    /// clock was made: what a messenger stamps and ages origin timestamps by.
+    let wallBaseMillis = wallNowMillis()
+    var wallMillis: UInt64 { wallBaseMillis + UInt64(now * 1000) }
+
     func advance(by seconds: TimeInterval) {
         lock.withLock { _now += seconds }
     }
@@ -226,6 +231,7 @@ final class MeshSim: Sendable {
             let messenger = Messenger(
                 nodeId: NodeID(UInt64(i)), displayName: "N\(i)", transport: transport,
                 monotonicSeconds: { clock.now },
+                wallClockMillis: { clock.wallMillis },
                 relayDelay: { relayDelay(i) },
                 // Short link-up presence delay and no real timer: tests drive ticks themselves.
                 linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false
@@ -356,6 +362,10 @@ final class MeshSim: Sendable {
         return sim
     }
 }
+
+/// The real wall clock in milliseconds: a fresh origin timestamp for frames
+/// a test makes by hand.
+func wallNowMillis() -> UInt64 { UInt64(Date().timeIntervalSince1970 * 1000) }
 
 /// Polls `condition` every 10 ms until it holds or 2 s pass — for state that
 /// settles asynchronously across nodes, without sleeping a fixed time.
