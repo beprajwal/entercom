@@ -20,10 +20,12 @@ enum PairingGATT {
 ///   ADVERT characteristic reads as `PairingInviter.advertisement`; a joiner
 ///   subscribing to RX is a link.
 /// - Joiner (central role only): scans for the pairing service, connects to
-///   each phone found once, reads ADVERT (`discovered`) and disconnects —
-///   iOS can't put 12 custom bytes in a BLE advertisement, so reading is the
-///   only way. `connect(to:)` reconnects to the chosen one and subscribes:
-///   that is the link.
+///   each phone found, reads ADVERT (`discovered`) and disconnects — iOS
+///   can't put 12 custom bytes in a BLE advertisement, so reading is the
+///   only way. A phone is read again once its last read is `ProbeLog.ttl`
+///   (15 s) old, so a new code shown on the same phone is seen.
+///   `connect(to:)` reconnects to the chosen one and subscribes: that is
+///   the link. If that fails before the link is up, `connectFailed`.
 ///
 /// Frames are chunked with `Chunker` like the loop transport's, but there
 /// is no link selection, cap or RSSI policy: pairing is one short exchange.
@@ -47,9 +49,12 @@ public final class BLEPairingRadio: NSObject, PairingRadio, @unchecked Sendable 
 
     // Joiner state
     private var known: [UUID: CBPeripheral] = [:]
-    /// Peripherals whose ADVERT was read (or is being read) this session.
-    private var probed: Set<UUID> = []
+    /// Peripherals whose ADVERT was read (or is being read) recently.
+    private var probed = ProbeLog<UUID>()
     private var chosen: UUID?
+    /// Probe connections we've asked CoreBluetooth to close: their
+    /// disconnect is expected, not a failure of the chosen inviter.
+    private var cancelling: Set<UUID> = []
 
     private struct Link {
         let id: LinkID
@@ -96,9 +101,15 @@ public final class BLEPairingRadio: NSObject, PairingRadio, @unchecked Sendable 
 
     public func connect(to peer: PairingPeer) {
         queue.async { [self] in
-            guard !stopped, case .joiner = role, let uuid = UUID(uuidString: peer.raw), let p = known[uuid] else { return }
+            guard !stopped, case .joiner = role else { return }
+            guard let uuid = UUID(uuidString: peer.raw), let p = known[uuid] else {
+                continuation.yield(.connectFailed(peer))
+                return
+            }
             chosen = uuid
-            if p.state == .connected, let rx = characteristic(PairingGATT.rx, of: p) {
+            if cancelling.contains(uuid) {
+                // The probe's disconnect is on its way: reconnect once it lands.
+            } else if p.state == .connected, let rx = characteristic(PairingGATT.rx, of: p) {
                 p.setNotifyValue(true, for: rx)
             } else {
                 central?.connect(p)
@@ -173,7 +184,8 @@ extension BLEPairingRadio: CBCentralManagerDelegate, CBPeripheralDelegate {
     public func centralManager(
         _ central: CBCentralManager, didDiscover p: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber
     ) {
-        guard !stopped, probed.insert(p.identifier).inserted else { return }
+        guard !stopped, chosen != p.identifier,
+              probed.shouldProbe(p.identifier, now: ProcessInfo.processInfo.systemUptime) else { return }
         known[p.identifier] = p
         p.delegate = self
         central.connect(p)
@@ -184,11 +196,31 @@ extension BLEPairingRadio: CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 
     public func centralManager(_ central: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
-        if chosen != p.identifier { probed.remove(p.identifier) } // let a later scan try again
+        if chosen == p.identifier { return chosenFailed(p) }
+        probed.forget(p.identifier) // let a later scan try again
     }
 
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
-        linkDown(Self.centralLink(p))
+        if cancelling.remove(p.identifier) != nil {
+            // A probe we closed; if it has since been chosen, reconnect.
+            if chosen == p.identifier { central.connect(p) }
+            return
+        }
+        let id = Self.centralLink(p)
+        if links[id] != nil {
+            if chosen == p.identifier { chosen = nil }
+            return linkDown(id)
+        }
+        // The chosen inviter went away before its link came up (setup
+        // failed, or it dropped us).
+        if chosen == p.identifier { chosenFailed(p) }
+    }
+
+    /// `connect(to:)` didn't give a link: the guest moves on.
+    private func chosenFailed(_ p: CBPeripheral) {
+        chosen = nil
+        probed.forget(p.identifier)
+        continuation.yield(.connectFailed(PairingPeer(p.identifier.uuidString)))
     }
 
     public func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
@@ -213,9 +245,12 @@ extension BLEPairingRadio: CBCentralManagerDelegate, CBPeripheralDelegate {
             if error == nil, let value = characteristic.value {
                 continuation.yield(.discovered(PairingPeer(p.identifier.uuidString), advertisement: value))
             }
-            // Probe done; `connect(to:)` reconnects (or reuses this
-            // connection if it comes before the cancel lands).
-            if chosen != p.identifier { central?.cancelPeripheralConnection(p) }
+            // Probe done; `connect(to:)` reconnects (once this disconnect
+            // has landed, see `cancelling`).
+            if chosen != p.identifier {
+                cancelling.insert(p.identifier)
+                central?.cancelPeripheralConnection(p)
+            }
         case PairingGATT.rx:
             if error == nil, let value = characteristic.value { ingest(value, on: Self.centralLink(p)) }
         default:
