@@ -1,0 +1,32 @@
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/MessengerTests.swift
+  s_cc7d6cfac4ebeb::t_95bcc4f882bf31 189,206,266,295,323
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/MeshSim.swift
+  s_cc7d6cfac4ebeb::t_95bcc4f882bf31 14-18,234,366-368
+  s_cc7d6cfac4ebeb::t_47d2790f002411 369
+Entercom/Packages/EntercomKit/Sources/EntercomCore/ExpiringStore.swift
+  s_cc7d6cfac4ebeb::t_46804727af3778 7-10,28-30,32,34-35,51-56,63-64,66-69
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/ReliableTests.swift
+  s_cc7d6cfac4ebeb::t_a0fca451c3769b 339,342,345-346,448-461,463-522
+  s_cc7d6cfac4ebeb::t_95bcc4f882bf31 144,157-158,171-172
+  s_cc7d6cfac4ebeb::t_90f1955076837b 462
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Messenger.swift
+  s_cc7d6cfac4ebeb::t_40e269b2b75b75 113-120,159-162,171,173,272,274,338-342,347,391,407-426,500-503,506-510,513
+docs/superpowers/specs/2026-10-19-m2.2-reliable-design.md
+  s_cc7d6cfac4ebeb::t_bbc7069650a1a8 41-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e11c5a66651a99d573f968b14ed769a37c6d7a97",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
