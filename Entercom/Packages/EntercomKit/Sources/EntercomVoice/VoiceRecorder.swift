@@ -38,6 +38,7 @@ public final class VoiceRecorder {
             throw error
         }
         self.collector = collector
+        AudioSetup.recorderRunning = true
     }
 
     /// Builds the tap block outside main-actor isolation. A closure written
@@ -55,6 +56,7 @@ public final class VoiceRecorder {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         self.collector = nil
+        AudioSetup.recorderRunning = false
         return collector.drain()
     }
 }
