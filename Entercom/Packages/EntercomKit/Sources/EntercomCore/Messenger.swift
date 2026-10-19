@@ -39,18 +39,22 @@ public struct BroadcastResult: Sendable, Equatable {
 /// **Relay rule.** A new message (not a hello) with `ttl > 1` is relayed at
 /// most once, with `ttl − 1`, after a random wait in `relayDelayRange`:
 /// - every copy that arrives is remembered with its link (duplicates too),
-///   and no link a copy came in on is sent to — that neighbour has it;
+///   and no link a copy came in on is sent to — that neighbour has it. The
+///   hold is what makes this prune: duplicates arriving during it mark more
+///   links as served, and targets are chosen only when it ends;
 /// - the link to the originator itself (a direct peer with that node ID) is
-///   never sent to;
-/// - *counter-based suppression*: if `suppressionThreshold` duplicates
-///   arrive during the wait, the relay is cancelled — neighbours have
-///   evidently covered the area already.
+///   never sent to.
+///
+/// There is deliberately no count-based cancellation ("stay quiet after N
+/// duplicates"): a node with four or more neighbours can hear N duplicates
+/// while one neighbour is reachable only through it, and cancelling would
+/// strand that rider. Neighbour-coverage suppression (cancel only when every
+/// neighbour is known to be served) is deferred to M2.3.
 ///
 /// Why: plain "forward once to every other link" makes a fully connected
 /// group of N send (N−1)² copies of every message (25 for six riders), all
-/// on the same air. With the rules above a dense group sends a handful,
-/// while sparse chains — where nobody hears duplicates — still relay
-/// everything.
+/// on the same air. Served-link pruning trims that while every rider is
+/// still reached.
 ///
 /// **Forward compatibility.** Frames are decoded header-first, so a message
 /// type from a newer build is still deduplicated, refreshes its sender in
@@ -70,8 +74,6 @@ public actor Messenger {
     public static let presenceInterval: Duration = .seconds(10)
     /// Bounds of the random wait before relaying a new message.
     public static let relayDelayRange: ClosedRange<Duration> = .milliseconds(20) ... .milliseconds(150)
-    /// Duplicates heard during the relay wait that cancel the relay.
-    public static let defaultSuppressionThreshold = 2
     /// Wait between a link coming up and the (single, coalesced) presence it triggers.
     public static let defaultLinkUpPresenceDelay: Duration = .milliseconds(1500)
 
@@ -100,7 +102,6 @@ public actor Messenger {
     private let monotonicSeconds: @Sendable () -> TimeInterval
     private let wallClockMillis: @Sendable () -> UInt64
     private let relayDelay: @Sendable () -> Duration
-    private let suppressionThreshold: Int
     private let presencePeriod: Duration
     private let linkUpPresenceDelay: Duration
     private let runsPresenceTimer: Bool
@@ -110,8 +111,6 @@ public actor Messenger {
     private var dedup = DedupCache()
     /// Links each recent message arrived on, so relays skip them.
     private var arrivals = ArrivalLinks()
-    /// Relays waiting out their delay: msgId → duplicates heard meanwhile.
-    private var pendingRelays: [UInt64: Int] = [:]
     /// A link-up presence is scheduled; further link-ups share it.
     private var linkUpPresencePending = false
     private var roster: Roster
@@ -133,8 +132,6 @@ public actor Messenger {
     /// - Parameters:
     ///   - monotonicSeconds: clock for dedup ageing and the roster's signal age.
     ///   - relayDelay: wait before each relay; `randomRelayDelay()` by default.
-    ///   - suppressionThreshold: duplicates heard during that wait that cancel
-    ///     the relay.
     ///   - presenceInterval: period of the presence timer `run()` drives.
     ///   - linkUpPresenceDelay: how long after a link comes up the coalesced
     ///     presence goes out.
@@ -147,7 +144,6 @@ public actor Messenger {
         monotonicSeconds: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         wallClockMillis: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970 * 1000) },
         relayDelay: @escaping @Sendable () -> Duration = { Messenger.randomRelayDelay() },
-        suppressionThreshold: Int = Messenger.defaultSuppressionThreshold,
         presenceInterval: Duration = Messenger.presenceInterval,
         linkUpPresenceDelay: Duration = Messenger.defaultLinkUpPresenceDelay,
         runsPresenceTimer: Bool = true
@@ -158,7 +154,6 @@ public actor Messenger {
         self.monotonicSeconds = monotonicSeconds
         self.wallClockMillis = wallClockMillis
         self.relayDelay = relayDelay
-        self.suppressionThreshold = suppressionThreshold
         self.presencePeriod = presenceInterval
         self.linkUpPresenceDelay = linkUpPresenceDelay
         self.runsPresenceTimer = runsPresenceTimer
@@ -272,7 +267,6 @@ public actor Messenger {
         arrivals.record(raw.msgId, on: link, now: now)
         // Dedup is also what stops relay loops: each node relays a msgId once.
         guard dedup.insertIfNew(raw.msgId, now: now) else {
-            pendingRelays[raw.msgId]? += 1
             // A duplicate may have come a shorter way; the roster keeps the minimum.
             roster.heard(node: raw.senderId, name: nil, hops: hops, at: now)
             publishRosterIfChanged()
@@ -339,7 +333,6 @@ public actor Messenger {
         guard let frame = try? copy.encoded() else { return }
         let msgId = envelope.msgId, sender = envelope.senderId
         let delay = relayDelay()
-        pendingRelays[msgId] = 0
         // Fire-and-forget for the same reason as hello: inbound handling must
         // not wait on any link's backpressure.
         pendingTasks += 1
@@ -350,12 +343,10 @@ public actor Messenger {
         }
     }
 
-    /// After the relay wait: gives up if enough duplicates were heard, else
-    /// sends to the live links that still lack the message. Targets are read
-    /// now, so links that dropped or delivered a copy meanwhile are skipped.
+    /// After the relay wait: sends to the live links that still lack the
+    /// message. Targets are read now, so links that dropped or delivered a
+    /// copy meanwhile are skipped.
     private func finishRelay(msgId: UInt64, sender: NodeID, frame: Data) async {
-        let duplicates = pendingRelays.removeValue(forKey: msgId) ?? 0
-        guard duplicates < suppressionThreshold else { return }
         let served = arrivals.links(for: msgId)
         let targets = order.filter { !served.contains($0) && peers[$0]?.nodeId != sender }
         // Best-effort: a failed hop is neither retried nor reported.

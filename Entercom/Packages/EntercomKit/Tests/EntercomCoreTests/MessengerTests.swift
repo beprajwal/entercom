@@ -358,17 +358,17 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         #expect(t.sent(msgId: 501) == [l3])
     }
 
-    @Test func enoughDuplicatesCancelTheRelay() async throws {
+    @Test func manyDuplicatesStillRelayToTheRemainingLink() async throws {
         let (t, m, rec) = Self.scripted(relayDelay: .milliseconds(150))
         let links = (1...4).map { LinkID("L\($0)") }
         #expect(await Self.up(links, on: t, m))
         let frame = try Self.frame(msgId: 502, sender: 9)
         t.emit(.frame(links[0], frame))
         t.emit(.frame(links[1], frame))
-        t.emit(.frame(links[2], frame)) // second duplicate: threshold reached
+        t.emit(.frame(links[2], frame)) // second duplicate: no cancellation, only more links served
 
         #expect(await idle(m) { t.emittedFrames })
-        #expect(t.sent(msgId: 502).isEmpty) // not even L4
+        #expect(t.sent(msgId: 502) == [links[3]]) // L4 is only reachable through us
         #expect(Self.received(await rec.events).count == 1) // still delivered locally once
     }
 
