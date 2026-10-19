@@ -109,6 +109,18 @@ final class FakeRadio: Transport, @unchecked Sendable {
         #expect(r.composite.linkCount(to: Self.nine) == 2)
     }
 
+    /// What BLE's connection manager asks in AUTO: would this node still be
+    /// reached if BLE dropped its link? Counts the other radios only.
+    @Test func linkCountExcludingOneRadio() async {
+        let r = Rig()
+        #expect(await Self.upBoth(r))
+        #expect(r.composite.linkCount(to: Self.nine, excludingMember: 1) == 1) // MPC still there
+        r.mpc.down(Self.mpcLink)
+        #expect(await Self.flush(r, via: r.ble, on: Self.bleLink))
+        #expect(r.composite.linkCount(to: Self.nine, excludingMember: 1) == 0)
+        #expect(r.composite.linkCount(to: Self.nine, excludingMember: 0) == 1)
+    }
+
     @Test func framesFromEitherRadioArriveOnTheLogicalLink() async {
         let r = Rig()
         r.ble.up(Self.bleLink, peer: Self.nine)

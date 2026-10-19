@@ -68,6 +68,13 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
         lock.withLock { routes[node]?.count ?? 0 }
     }
 
+    /// Live underlying links to `node` through members other than the one
+    /// at `index` (in `init` order): whether that radio's link is the only
+    /// one this composite has to the node.
+    public func linkCount(to node: NodeID, excludingMember index: Int) -> Int {
+        lock.withLock { routes[node]?.count { $0.key.member != index } ?? 0 }
+    }
+
     public func start() {
         let shouldStart = lock.withLock {
             guard !started, !stopped else { return false }
