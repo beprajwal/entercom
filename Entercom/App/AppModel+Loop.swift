@@ -416,6 +416,7 @@ extension AppModel {
         joinedThisVisit = 0
         visitJoiners = []
         rosterAtCodeOpen = Set(roster.map(\.nodeId)).union(peers.compactMap(\.nodeId))
+            .union(library.active?.nodesSeen ?? [])
         inviteModules = QRModules(for: loop)
         newCode()
     }
