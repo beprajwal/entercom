@@ -1,0 +1,19 @@
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/VoiceRecorder.swift
+  s_cc7d6cfac4ebeb::t_57c914069fbb1d 24-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c1b2a873f3abd4fa5879d92333784fc16c2e43a8",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
