@@ -53,7 +53,7 @@ struct SettingsSheet: View {
 }
 
 /// One plate of a mutually exclusive option row: tan when selected.
-private struct OptionPlateStyle: ButtonStyle {
+struct OptionPlateStyle: ButtonStyle {
     let selected: Bool
 
     func makeBody(configuration: Configuration) -> some View {

@@ -40,6 +40,11 @@ enum Theme {
     static let urgent = Color(hex: 0xBF4F24)
     static let urgentInk = Color(light: 0xFFFFFF, dark: 0xE6DFC8)
 
+    /// The QR / code plate: printed paper in both modes, so the camera always
+    /// sees dark modules on light.
+    static let paper = Color(hex: 0xE6DFC8)
+    static let paperInk = Color(hex: 0x272E21)
+
     /// Hardware readout: identical in both modes except its bezel.
     static let lcdGlass = Color(hex: 0x181510)
     static let lcdText = Color(hex: 0xE2A83D)
