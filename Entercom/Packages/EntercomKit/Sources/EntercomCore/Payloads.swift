@@ -73,6 +73,22 @@ public enum Hello {
 /// name keeps call sites honest about which message they handle.
 public typealias Presence = Hello
 
+/// Ack payload: the acknowledged message's `msgId`, 8 bytes big-endian.
+/// The acker is the ACK envelope's own `senderId`.
+public enum Ack {
+    public static func payload(acking msgId: UInt64) -> Data {
+        var w = ByteWriter()
+        w.u64(msgId)
+        return w.data
+    }
+
+    public static func decode(_ payload: Data) throws -> UInt64 {
+        var r = ByteReader(payload)
+        guard let msgId = r.u64(), r.remaining == 0 else { throw PayloadError.malformed }
+        return msgId
+    }
+}
+
 /// Voice clip payload:
 /// `codec`(1) · `frameMs`(1) · `packetCount`(2) · per packet `len`(2) + bytes.
 public struct VoiceClip: Equatable, Sendable {

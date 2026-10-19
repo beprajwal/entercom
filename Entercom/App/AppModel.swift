@@ -170,13 +170,15 @@ final class AppModel {
                     self.playback.enqueueClip(samples)
                     self.log("\(who) · \(seconds) S CLIP")
                 }
-            case .hello, .presence:
+            case .hello, .presence, .ack:
                 break
             }
         case .rosterChanged(let entries):
             let previous = roster
             roster = entries
             announceRosterChanges(from: previous, to: entries, messenger: messenger)
+        case .delivery:
+            break // M2.2 LCD delivery line pending design approval
         }
     }
 
