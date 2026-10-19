@@ -34,4 +34,22 @@ import Testing
         #expect(!atMaxAge)
         #expect(pastMaxAge)
     }
+
+    @Test func arrivalLinksExpireWithTheDedupWindow() {
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        var arrivals = ArrivalLinks(capacity: 2, maxAge: 900)
+        arrivals.record(7, on: l1, now: 0)
+        arrivals.record(7, on: l2, now: 10) // duplicates add links
+        #expect(arrivals.links(for: 7) == [l1, l2])
+
+        arrivals.record(8, on: l1, now: 900) // 7 is exactly maxAge old: kept
+        #expect(arrivals.links(for: 7) == [l1, l2])
+        arrivals.record(8, on: l2, now: 900.5) // 7 now past maxAge: forgotten
+        #expect(arrivals.links(for: 7).isEmpty)
+
+        arrivals.record(9, on: l1, now: 901)
+        arrivals.record(10, on: l1, now: 902) // over capacity: oldest (8) goes
+        #expect(arrivals.links(for: 8).isEmpty)
+        #expect(arrivals.count == 2)
+    }
 }
