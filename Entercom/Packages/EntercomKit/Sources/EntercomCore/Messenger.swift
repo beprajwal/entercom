@@ -292,6 +292,10 @@ public actor Messenger {
     private let sealer: (any PayloadSealer)?
     /// Links each recent message arrived on, so relays skip them.
     private var arrivals = ArrivalLinks()
+    /// Sealed: msgIds whose first copy arrived with ttl 1 from a relay
+    /// (true until a copy with ttl to spare has been relayed). A minute is
+    /// plenty for the genuine copy to catch up.
+    private var lowTTLFirstCopies = ExpiringStore<Bool>(capacity: 256, maxAge: 60)
     /// Each direct neighbour's own neighbours, from its latest presence, when
     /// that was heard, and the presence's origin timestamp (so an older one
     /// arriving late can't overwrite it): the nodes it sends every relay to.
@@ -639,7 +643,26 @@ public actor Messenger {
             if live { heard(raw.senderId, name: nil, hops: hops, now: now) }
             // Whoever sent us a copy holds it.
             if reliable { addHolders(of: raw.msgId, on: [link]) }
+            // Our first copy came with ttl 1 from someone other than its
+            // originator — possibly lowered on purpose to stop us relaying:
+            // the first copy with ttl to spare is relayed after all (once).
+            if raw.ttl > 1, lowTTLFirstCopies.modify(raw.msgId, now: now, { waiting -> Bool in
+                defer { waiting = false }
+                return waiting
+            }) == true {
+                replayStore.modify(raw.msgId, now: now) { $0.envelope.ttl = max($0.envelope.ttl, raw.ttl) }
+                relay(raw, arrivedOn: link)
+            }
             return
+        }
+        // Sealed: ttl isn't authenticated (relays change it), so anyone
+        // holding a copy could hand it to us with ttl 1 before the genuine
+        // one arrives. Remember such a first copy, unless its originator is
+        // the verified peer on this link (direct ACKs go out with ttl 1).
+        // (Hellos are never relayed, so they are left out.)
+        if sealer != nil, raw.ttl <= 1, peers[link]?.nodeId != raw.senderId,
+           raw.rawType != MessageType.hello.rawValue {
+            lowTTLFirstCopies.insert(raw.msgId, true, now: now)
         }
 
         var opened = raw
