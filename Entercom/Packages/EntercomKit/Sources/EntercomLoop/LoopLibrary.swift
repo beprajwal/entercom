@@ -12,12 +12,18 @@ public struct SavedLoop: Sendable, Equatable {
     /// Every rider's name heard while it was on air, first-heard order,
     /// once each (case-insensitive). Becomes PAST's "WHO WAS IN".
     public var membersSeen: [String]
+    /// Every rider's node heard while it was on air (verified by the
+    /// loop's key): who may later turn out to be its starter.
+    public var nodesSeen: Set<NodeID>
 
-    public init(loop: Loop, joinedAt: Date, lastOnAir: Date? = nil, membersSeen: [String] = []) {
+    public init(
+        loop: Loop, joinedAt: Date, lastOnAir: Date? = nil, membersSeen: [String] = [], nodesSeen: Set<NodeID> = []
+    ) {
         self.loop = loop
         self.joinedAt = joinedAt
         self.lastOnAir = lastOnAir
         self.membersSeen = membersSeen
+        self.nodesSeen = nodesSeen
     }
 }
 
@@ -99,16 +105,21 @@ public struct LoopLibrary: Sendable, Equatable {
 
     /// Started or joined: saved and put on air. A loop already saved (an
     /// old invite of it) keeps its history and the newer config, and — if it
-    /// was saved without one (a v1 invite) — adopts the invite's starter, as
-    /// long as the invite carries the same loop key (so a stranger's invite
-    /// reusing the loop ID can't install a starter who could end it). A loop
-    /// this device left can be joined again (it leaves PAST); one its
-    /// starter ended can't, even after REMOVE FROM HISTORY.
+    /// was saved without one (a v1 invite) — adopts the invite's starter,
+    /// only if the invite carries the same loop key (a stranger's invite
+    /// reusing the loop ID can't install a starter who could end it) and the
+    /// starter's node has been heard on the loop (`nodesSeen`). The limit:
+    /// a member who holds the key can still mint such an invite naming
+    /// itself; requiring a node already heard on the loop narrows that to
+    /// riders who were really on it. A loop this device left can be joined
+    /// again (it leaves PAST); one its starter ended can't, even after
+    /// REMOVE FROM HISTORY.
     public mutating func add(_ loop: Loop, at now: Date) throws(LoopLibraryError) {
         if let i = index(of: loop.loopId) {
             let mine = saved[i].loop
             let config = LoopConfig.merge(mine.config, loop.config)
-            if mine.starter == nil, let starter = loop.starter, safeCompare(mine.keyData, loop.keyData) {
+            if mine.starter == nil, let starter = loop.starter, safeCompare(mine.keyData, loop.keyData),
+               saved[i].nodesSeen.contains(starter.nodeId) {
                 saved[i].loop = Loop(loopId: mine.loopId, key: mine.key, config: config, starter: starter)
             } else {
                 saved[i].loop.config = config
@@ -153,6 +164,14 @@ public struct LoopLibrary: Sendable, Equatable {
             changed = true
         }
         return changed
+    }
+
+    /// Adds nodes heard on `id`. True if any was new (the caller then saves).
+    public mutating func noteNodes(_ nodes: some Sequence<NodeID>, in id: LoopID) -> Bool {
+        guard let i = index(of: id) else { return false }
+        let before = saved[i].nodesSeen.count
+        saved[i].nodesSeen.formUnion(nodes)
+        return saved[i].nodesSeen.count != before
     }
 
     /// Leave or end: the loop moves to PAST (its key goes with the next
