@@ -80,6 +80,10 @@ extension RootView {
         case .talk: TalkView(model: model, openSettings: openSettings)
         case .loop: LoopDetailView(model: model)
         case .editKeys: KeyEditorView(model: model)
+        case .myLoops: MyLoopsView(model: model)
+        case .endConfirm: EndLoopConfirmView(model: model)
+        case .loopEnded(let id): LoopEndedView(model: model, loopId: id)
+        case .pastLoop(let id): PastLoopView(model: model, loopId: id)
         }
     }
 }

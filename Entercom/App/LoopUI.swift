@@ -327,3 +327,38 @@ struct SignalBars: View {
         .accessibilityLabel("Signal \(segments) of 4")
     }
 }
+
+/// A small flat tag on a row ("STARTER", "ON AIR"): not pressable.
+struct PlateTag: View {
+    let text: String
+    var fill: Color = Theme.primary
+    var ink: Color = Theme.primaryInk
+    init(_ text: String, fill: Color = Theme.primary, ink: Color = Theme.primaryInk) {
+        self.text = text
+        self.fill = fill
+        self.ink = ink
+    }
+
+    var body: some View {
+        Text(text)
+            .font(Theme.operatorFont(10, bold: true))
+            .tracking(1)
+            .foregroundStyle(ink)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Chamfer(cut: 3).fill(fill))
+    }
+}
+
+/// Dates on the loop screens, in the machine voice's caps.
+enum LoopDates {
+    /// "19 OCT"
+    static func day(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated)).uppercased()
+    }
+
+    /// "08:05"
+    static func time(_ date: Date) -> String {
+        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+    }
+}

@@ -17,6 +17,7 @@
 		3180BE6AFE9CBE0C5B4B80FC /* LoopDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4999FD720A6B7E7A3EB677A1 /* LoopDetailView.swift */; };
 		368801192C220FDD05CA004F /* LoopScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9126C662EBC588189B954A6C /* LoopScreens.swift */; };
 		3C75698B89DD7880647C2CD1 /* JoinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DFB545B3A712C8ED6D7A7E /* JoinView.swift */; };
+		3E0DF2F1727F5FDC4FE1A797 /* MyLoopsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF57B4F781985F7A4ECD0623 /* MyLoopsView.swift */; };
 		437B9F036ABC40406E206C91 /* PairingRadios.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7DFC2FA2C3563C6695B6383 /* PairingRadios.swift */; };
 		43C66BA63047C5AE009106F1 /* JoinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DFB545B3A712C8ED6D7A7E /* JoinView.swift */; };
 		459ECE57A332E6EE41306C80 /* EntercomMPC in Frameworks */ = {isa = PBXBuildFile; productRef = BF806D38C6D52DC6522EB69F /* EntercomMPC */; };
@@ -49,6 +50,7 @@
 		DDFD2AAA403DC591541094F2 /* AppModel+Loop.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C9A11A37E215B696595EE6 /* AppModel+Loop.swift */; };
 		E0554787DD6C6D8E1D0DF706 /* AppModel+Loop.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C9A11A37E215B696595EE6 /* AppModel+Loop.swift */; };
 		E40F88B4817CAB8C35E71914 /* EntercomVoice in Frameworks */ = {isa = PBXBuildFile; productRef = 2E17367DEC16279B924B3F27 /* EntercomVoice */; };
+		E994077DB5DEB918237CD331 /* MyLoopsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF57B4F781985F7A4ECD0623 /* MyLoopsView.swift */; };
 		EAA75E088520A88F57C16309 /* OFL-FragmentMono.txt in Resources */ = {isa = PBXBuildFile; fileRef = CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */; };
 		EF42330C2B12830BC7BBACBB /* EntercomVoice in Frameworks */ = {isa = PBXBuildFile; productRef = DD6338A9DD66F1631EA7CE6D /* EntercomVoice */; };
 		F8222A1A17EAAAE34874513B /* TalkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9767676DFA897B6B654CC5 /* TalkView.swift */; };
@@ -79,6 +81,7 @@
 		D7DFC2FA2C3563C6695B6383 /* PairingRadios.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingRadios.swift; sourceTree = "<group>"; };
 		D8C1E923FA36183F9CD4C7AC /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		DF3D6B7E375FBBEC11D238E9 /* Entercom.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Entercom.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DF57B4F781985F7A4ECD0623 /* MyLoopsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyLoopsView.swift; sourceTree = "<group>"; };
 		E266048C647EA28BC7B71687 /* ChakraPetch-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ChakraPetch-SemiBold.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -138,6 +141,7 @@
 				4999FD720A6B7E7A3EB677A1 /* LoopDetailView.swift */,
 				9126C662EBC588189B954A6C /* LoopScreens.swift */,
 				B3217148A72FE5ECA973EB7F /* LoopUI.swift */,
+				DF57B4F781985F7A4ECD0623 /* MyLoopsView.swift */,
 				D7DFC2FA2C3563C6695B6383 /* PairingRadios.swift */,
 				CBB139FBF6DCB8744DC8DAFE /* QRPlate.swift */,
 				965CCA565DEE980BC2318E43 /* Settings.swift */,
@@ -304,6 +308,7 @@
 				3180BE6AFE9CBE0C5B4B80FC /* LoopDetailView.swift in Sources */,
 				368801192C220FDD05CA004F /* LoopScreens.swift in Sources */,
 				047B0B9CB44C5232F2437408 /* LoopUI.swift in Sources */,
+				E994077DB5DEB918237CD331 /* MyLoopsView.swift in Sources */,
 				B7EE9A7E584D67FEC37AD07C /* PairingRadios.swift in Sources */,
 				F9CF43F67F93A8E4B2727DEB /* QRPlate.swift in Sources */,
 				87A999AE5D9E8D6E2C266C30 /* Settings.swift in Sources */,
@@ -324,6 +329,7 @@
 				54DA260C98C5A24810CE5941 /* LoopDetailView.swift in Sources */,
 				AE778EE5C7E3C267B0E1B558 /* LoopScreens.swift in Sources */,
 				D4B085FCB72616C50FDD7E8E /* LoopUI.swift in Sources */,
+				3E0DF2F1727F5FDC4FE1A797 /* MyLoopsView.swift in Sources */,
 				437B9F036ABC40406E206C91 /* PairingRadios.swift in Sources */,
 				AE1D3B63F33B7A29A1E5506F /* QRPlate.swift in Sources */,
 				FB4EE859D8F84E3B514AC596 /* Settings.swift in Sources */,
