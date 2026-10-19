@@ -89,15 +89,39 @@ import Testing
         #expect(throws: LoopDecodeError.trailingBytes) { try LoopConfigMessage.decode(payload + Data([0])) }
     }
 
-    @Test func receiversApplyOnlyNewerConfigs() {
+    @Test func receiversApplyOnlyNewerConfigs() throws {
         let current = Fixtures.config(name: "OLD", version: 4, editor: NodeID(5))
         let newer = Fixtures.config(name: "NEW", version: 5, editor: NodeID(1))
         let older = Fixtures.config(name: "STALE", version: 3, editor: NodeID(9))
-        #expect(current.applying(newer) == newer)
-        #expect(current.applying(older) == nil)
-        #expect(current.applying(current) == nil)
+        #expect(try current.applying(newer, sentBy: newer.editor) == newer)
+        #expect(try current.applying(older, sentBy: older.editor) == nil)
+        #expect(try current.applying(current, sentBy: current.editor) == nil)
         #expect(LoopConfig.merge(current, older) == current)
         #expect(LoopConfig.merge(older, current) == current)
+    }
+
+    @Test func aConfigMustComeFromItsEditor() {
+        // A member can only publish edits under its own NodeID: the envelope
+        // sender (authenticated by the loop key) must be the editor.
+        let current = Fixtures.config(version: 4, editor: NodeID(5))
+        let forged = Fixtures.config(name: "FORGED", version: 5, editor: NodeID(9))
+        #expect(throws: LoopConfigRejection.editorMismatch) { try current.applying(forged, sentBy: NodeID(7)) }
+        #expect(throws: LoopConfigRejection.editorMismatch) { try current.applying(current, sentBy: NodeID(7)) }
+    }
+
+    @Test func versionJumpsAreCappedAtAThousand() throws {
+        // A member can't end editing for everyone by publishing UInt32.max.
+        #expect(LoopConfig.maxVersionJump == 1000)
+        let current = Fixtures.config(version: 4, editor: NodeID(5))
+        let atCap = Fixtures.config(name: "OK", version: 1004, editor: NodeID(1))
+        #expect(try current.applying(atCap, sentBy: NodeID(1)) == atCap)
+        let tooFar = Fixtures.config(name: "NO", version: 1005, editor: NodeID(1))
+        #expect(throws: LoopConfigRejection.versionJump) { try current.applying(tooFar, sentBy: NodeID(1)) }
+        let max = Fixtures.config(name: "MAX", version: .max, editor: NodeID(1))
+        #expect(throws: LoopConfigRejection.versionJump) { try current.applying(max, sentBy: NodeID(1)) }
+        // Near the top no arithmetic overflows.
+        let high = Fixtures.config(version: .max - 10, editor: NodeID(5))
+        #expect(try high.applying(max, sentBy: NodeID(1)) == max)
     }
 
     @Test func concurrentEditsConvergeInAnyArrivalOrder() throws {
