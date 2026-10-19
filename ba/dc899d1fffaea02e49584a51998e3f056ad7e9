@@ -1,0 +1,33 @@
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/SystemAudioOutput.swift
+  s_cc7d6cfac4ebeb::t_8814fd2e708e1b 178-182,269-276
+  s_cc7d6cfac4ebeb::t_29e3bfaa2d99c0 277
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/PlaybackQueue.swift
+  s_cc7d6cfac4ebeb::t_8814fd2e708e1b 13-15,48-66
+  s_cc7d6cfac4ebeb::t_eebf2a4ef21f4b 67
+Entercom/Packages/EntercomKit/Tests/EntercomVoiceTests/AudioSetupTests.swift
+  s_cc7d6cfac4ebeb::t_8814fd2e708e1b 1-32
+Entercom/Packages/EntercomKit/Tests/EntercomVoiceTests/PlaybackQueueTests.swift
+  s_cc7d6cfac4ebeb::t_8814fd2e708e1b 30-36,129-134,139-140,142,144-167
+  s_cc7d6cfac4ebeb::t_412a69106d7cf4 135-138,141,143
+  s_cc7d6cfac4ebeb::t_3ec4ce084a1ebd 168
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/VoiceRecorder.swift
+  s_cc7d6cfac4ebeb::t_8814fd2e708e1b 69-84
+Entercom/App/RogerAfterClips.swift
+  s_cc7d6cfac4ebeb::t_8afa986ac77107 49-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "badc899d1fffaea02e49584a51998e3f056ad7e9",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
