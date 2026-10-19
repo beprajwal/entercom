@@ -1,0 +1,20 @@
+docs/superpowers/specs/2026-10-19-m2.3-links-design.md
+  s_cc7d6cfac4ebeb::t_df376ea7e27ee6 1-32,34-51
+  s_cc7d6cfac4ebeb::t_30b16553cd48b1 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0f723811cf40fc31af09a1df4429e8f8d9781c77",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
