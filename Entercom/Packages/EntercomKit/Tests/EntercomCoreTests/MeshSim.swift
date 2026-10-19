@@ -22,8 +22,36 @@ final class ManualClock: @unchecked Sendable {
 /// blocks), so the `Transport` ordering contract — linkUp before frames, no
 /// frame after linkDown — holds even when tests and messengers race.
 /// Hence `@unchecked Sendable`.
+///
+/// `linkDelay` gives each directed link an airtime: a frame is delivered
+/// that long after the previous frame on the same link was, so each link
+/// stays FIFO while different links overlap. Waiting happens outside the
+/// lock; a link that drops meanwhile loses the frame (`noSuchLink`).
 final class SimRadio: @unchecked Sendable {
+    /// One delivered frame, in global delivery order.
+    struct Transmission: Sendable {
+        let from: Int
+        let to: Int
+        let frame: Data
+    }
+
     private let lock = NSLock()
+    private let linkDelay: @Sendable (_ from: Int, _ to: Int) -> Duration
+    private var tails: [Directed: Task<Void, Error>] = [:]
+    private var inFlightLocked = 0
+    private var transmissionsLocked: [Transmission] = []
+
+    private struct Directed: Hashable { let from: Int, to: Int }
+
+    init(linkDelay: @escaping @Sendable (_ from: Int, _ to: Int) -> Duration = { _, _ in .zero }) {
+        self.linkDelay = linkDelay
+    }
+
+    /// Every frame delivered so far, across all links, in delivery order.
+    var transmissions: [Transmission] { lock.withLock { transmissionsLocked } }
+
+    /// Frames accepted by `send` but still waiting out their link delay.
+    var inFlight: Int { lock.withLock { inFlightLocked } }
     /// Weak: each transport owns its radio, not the other way round, so a
     /// test holding only transports keeps the radio alive without a cycle.
     private var weakTransports: [Int: WeakTransport] = [:]
@@ -69,14 +97,43 @@ final class SimRadio: @unchecked Sendable {
         lock.withLock { links.filter { $0.contains(node) }.map { $0.other(than: node) }.sorted() }
     }
 
-    fileprivate func send(_ frame: Data, from node: Int, to link: LinkID) throws {
-        try lock.withLock {
-            guard let source = weakTransports[node]?.value, !source.stopped else { throw TransportError.stopped }
-            guard let target = SimTransport.node(of: link), links.contains(Pair(node, target)),
-                  let destination = weakTransports[target]?.value else { throw TransportError.noSuchLink }
-            destination.receivedLocked.append(frame)
-            destination.continuation.yield(.frame(SimTransport.link(to: node), frame))
+    fileprivate func send(_ frame: Data, from node: Int, to link: LinkID) async throws {
+        guard let target = SimTransport.node(of: link) else { throw TransportError.noSuchLink }
+        let delay = linkDelay(node, target)
+        if delay == .zero {
+            try lock.withLock { try deliverLocked(frame, from: node, to: target) }
+            return
         }
+        let flight: Task<Void, Error> = try lock.withLock {
+            try checkLocked(from: node, to: target)
+            let key = Directed(from: node, to: target)
+            let previous = tails[key]
+            inFlightLocked += 1
+            let flight = Task {
+                defer { self.lock.withLock { self.inFlightLocked -= 1 } }
+                _ = await previous?.result
+                try? await Task.sleep(for: delay)
+                try self.lock.withLock { try self.deliverLocked(frame, from: node, to: target) }
+            }
+            tails[key] = flight
+            return flight
+        }
+        try await flight.value
+    }
+
+    private func checkLocked(from node: Int, to target: Int) throws {
+        guard let source = weakTransports[node]?.value, !source.stopped else { throw TransportError.stopped }
+        guard links.contains(Pair(node, target)), weakTransports[target]?.value != nil else {
+            throw TransportError.noSuchLink
+        }
+    }
+
+    private func deliverLocked(_ frame: Data, from node: Int, to target: Int) throws {
+        try checkLocked(from: node, to: target)
+        guard let destination = weakTransports[target]?.value else { throw TransportError.noSuchLink }
+        destination.receivedLocked.append(frame)
+        transmissionsLocked.append(Transmission(from: node, to: target, frame: frame))
+        destination.continuation.yield(.frame(SimTransport.link(to: node), frame))
     }
 
     fileprivate func stop(_ node: Int) {
@@ -131,12 +188,13 @@ final class SimTransport: Transport, @unchecked Sendable {
     func stop() { radio.stop(node) }
 
     func send(_ frame: Data, to link: LinkID) async throws {
-        try radio.send(frame, from: node, to: link)
+        try await radio.send(frame, from: node, to: link)
     }
 }
 
 /// N real `Messenger`s on a simulated radio with a shared manual clock,
-/// zero relay jitter and the automatic presence timer off.
+/// zero relay delay (unless given), a 20 ms link-up presence delay and the
+/// automatic presence timer off.
 /// Nodes are numbered from 1; node i has `NodeID(i)` and name "Ni".
 final class MeshSim: Sendable {
     struct Node: Sendable {
@@ -149,18 +207,30 @@ final class MeshSim: Sendable {
     }
 
     let clock = ManualClock()
-    let radio = SimRadio()
+    let radio: SimRadio
     let nodes: [Node]
 
-    init(count: Int) {
-        let clock = clock, radio = radio
+    /// - Parameters:
+    ///   - relayDelay: node number → its next relay wait.
+    ///   - linkDelay: airtime of the directed link from → to.
+    ///   - suppressionThreshold: as `Messenger`'s.
+    init(
+        count: Int,
+        relayDelay: @escaping @Sendable (_ node: Int) -> Duration = { _ in .zero },
+        linkDelay: @escaping @Sendable (_ from: Int, _ to: Int) -> Duration = { _, _ in .zero },
+        suppressionThreshold: Int = Messenger.defaultSuppressionThreshold
+    ) {
+        let clock = clock
+        let radio = SimRadio(linkDelay: linkDelay)
+        self.radio = radio
         nodes = (1...count).map { i in
             let transport = radio.makeTransport(node: i)
             let messenger = Messenger(
                 nodeId: NodeID(UInt64(i)), displayName: "N\(i)", transport: transport,
                 monotonicSeconds: { clock.now },
-                // Zero jitter and no real timer: tests drive ticks themselves.
-                jitter: { .zero }, runsPresenceTimer: false
+                relayDelay: { relayDelay(i) }, suppressionThreshold: suppressionThreshold,
+                // Short link-up presence delay and no real timer: tests drive ticks themselves.
+                linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false
             )
             return Node(
                 number: i, nodeId: NodeID(UInt64(i)), name: "N\(i)",
@@ -190,6 +260,47 @@ final class MeshSim: Sendable {
         }
     }
 
+    /// Waits until the whole mesh is quiet: no frame in flight, every
+    /// messenger has handled every frame its radio delivered and has no
+    /// relay, hello or presence pending — and that holds over two polls in a
+    /// row. Used before asserting that something did *not* happen.
+    func idle() async -> Bool {
+        var quietPolls = 0
+        for _ in 0..<300 {
+            if await isQuiet() {
+                quietPolls += 1
+                if quietPolls >= 2 { return true }
+            } else {
+                quietPolls = 0
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return false
+    }
+
+    private func isQuiet() async -> Bool {
+        guard radio.inFlight == 0 else { return false }
+        for node in nodes {
+            let handled = await node.messenger.framesHandled
+            let pending = await node.messenger.pendingTasks
+            if pending > 0 || handled != node.transport.receivedFrames.count { return false }
+        }
+        return true
+    }
+
+    /// Every delivered frame carrying `msgId`.
+    func transmissions(of msgId: UInt64) -> [SimRadio.Transmission] {
+        radio.transmissions.filter { Self.msgId(of: $0.frame) == msgId }
+    }
+
+    /// The msgId field of a frame's header (bytes 4–11, big-endian), without
+    /// decoding the rest.
+    static func msgId(of frame: Data) -> UInt64? {
+        guard frame.count >= Envelope.headerSize else { return nil }
+        let bytes = [UInt8](frame[frame.startIndex + 4 ..< frame.startIndex + 12])
+        return bytes.reduce(0) { $0 << 8 | UInt64($1) }
+    }
+
     /// Stops every transport so the messengers' `run()` loops end.
     func shutdown() {
         for node in nodes { node.transport.stop() }
@@ -198,7 +309,7 @@ final class MeshSim: Sendable {
     /// 1 – 2 – … – n
     static func line(_ n: Int) -> MeshSim {
         let sim = MeshSim(count: n)
-        for i in 1..<max(n, 1) { sim.connect(i, i + 1) }
+        sim.connectLine()
         return sim
     }
 
@@ -207,6 +318,37 @@ final class MeshSim: Sendable {
         let sim = line(n)
         if n > 2 { sim.connect(n, 1) }
         return sim
+    }
+
+    func connectLine() {
+        for i in 1..<max(nodes.count, 1) { connect(i, i + 1) }
+    }
+
+    func connectRing() {
+        connectLine()
+        if nodes.count > 2 { connect(nodes.count, 1) }
+    }
+
+    /// Every node linked to every other.
+    func connectFullMesh() {
+        let n = nodes.count
+        guard n > 1 else { return }
+        for a in 1..<n {
+            for b in (a + 1)...n { connect(a, b) }
+        }
+    }
+
+    /// Fewest hops from `source` to every node, by BFS over the radio's links.
+    func shortestHops(from source: Int) -> [Int: Int] {
+        var distance = [source: 0], queue = [source]
+        while !queue.isEmpty {
+            let node = queue.removeFirst()
+            for next in radio.neighbours(of: node) where distance[next] == nil {
+                distance[next] = distance[node]! + 1
+                queue.append(next)
+            }
+        }
+        return distance
     }
 
     /// Node 1 as the hub, linked to every other node.
