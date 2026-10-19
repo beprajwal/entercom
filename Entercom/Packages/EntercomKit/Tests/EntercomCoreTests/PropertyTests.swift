@@ -62,13 +62,15 @@ import Testing
     /// Builds the mesh for `graph`, exchanges presences, then has every node
     /// originate one preset and one voice clip at random virtual times with
     /// random relay delays and link airtimes (all seeded), and checks that
-    /// every node got every other node's two messages exactly once.
-    static func check(_ graph: Graph, seed: UInt64) async throws -> Outcome {
+    /// every node got every other node's two messages exactly once. Sealed
+    /// (one loop, real `LoopCipher`) unless `sealed` is false.
+    static func check(_ graph: Graph, seed: UInt64, sealed: Bool = true) async throws -> Outcome {
         let sim = MeshSim(
             count: graph.n,
             relayDelay: MeshSim.seededRelayDelays(seed: seed),
             linkDelay: { a, b in .milliseconds(1 + Int((UInt64(a * 31 + b * 17) &+ seed) % 5)) },
-            ackWindow: .milliseconds(300)
+            ackWindow: .milliseconds(300),
+            sealer: { _ in sealed ? MeshSim.loopSealer : nil }
         )
         defer { sim.shutdown() }
         sim.link(graph.edges.sorted { $0.lexicographicallyPrecedes($1) }.map { ($0[0], $0[1]) })
@@ -110,6 +112,8 @@ import Testing
             }
             #expect(Set(counts.keys) == Set(expected), "node \(node.number) missed some: \(graph)")
             #expect(counts.values.allSatisfy { $0 == 1 }, "node \(node.number) got duplicates: \(graph)")
+            // Every relayed and replayed copy still opened.
+            #expect(await node.messenger.sealFailures.isEmpty, "node \(node.number): \(graph)")
         }
         outcome.transmissions = sim.radio.transmissions.count - txBefore
         return outcome
@@ -131,10 +135,19 @@ import Testing
             total.transmissions += outcome.transmissions
         }
         print(String(
-            format: "property: %d graphs (%d tail-heavy), avg degree %.1f–%.1f, %d messages, %d deliveries, %d transmissions",
+            format: "property (sealed): %d graphs (%d tail-heavy), avg degree %.1f–%.1f, %d messages, %d deliveries, %d transmissions",
             graphs, tailHeavy, degrees.min() ?? 0, degrees.max() ?? 0, total.messages, total.deliveries, total.transmissions
         ))
         #expect(graphs == 30)
+    }
+
+    /// The same property without sealing (nil sealer: M2's plaintext wire).
+    @Test func plaintextMeshesStillDeliverExactlyOnce() async throws {
+        var rng = SplitMix64(seed: 7)
+        for i in 0..<10 {
+            let graph = i % 2 == 0 ? Self.tailHeavyGraph(&rng) : Self.randomGraph(&rng)
+            _ = try await Self.check(graph, seed: UInt64(100 + i), sealed: false)
+        }
     }
 
     /// Virtual time makes the whole run repeat exactly: same graph and seed,

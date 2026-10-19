@@ -193,7 +193,16 @@ public struct RawEnvelope: Equatable, Sendable {
     }
 
     public func encoded() throws -> Data {
-        guard payload.count <= Envelope.maxPayload else { throw Envelope.EncodeError.payloadTooLarge(payload.count) }
+        var data = try header(payloadLength: payload.count)
+        data.append(payload)
+        return data
+    }
+
+    /// The 32-byte header this envelope would have with a payload of
+    /// `payloadLength` bytes (CRC included): what a `PayloadSealer` binds
+    /// the sealed payload to before the payload exists.
+    public func header(payloadLength: Int) throws -> Data {
+        guard payloadLength <= Envelope.maxPayload else { throw Envelope.EncodeError.payloadTooLarge(payloadLength) }
         var w = ByteWriter()
         w.u8(Envelope.version)
         w.u8(rawType)
@@ -202,9 +211,8 @@ public struct RawEnvelope: Equatable, Sendable {
         w.u64(msgId)
         w.u64(senderId.raw)
         w.u64(timestampMillis)
-        w.u16(UInt16(payload.count))
+        w.u16(UInt16(payloadLength))
         w.u16(CRC16.ccittFalse(w.data))
-        w.bytes(payload)
         return w.data
     }
 }
