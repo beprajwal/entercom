@@ -46,7 +46,7 @@ Entercom/                          xcodegen project
     └── EntercomVoice     capture → Opus → clip; clip → decode → playback queue; presets → TTS
 ```
 
-Dependencies point downward only: App → Voice, BLE, MPC → Core. Core is tested with `swift test` over `LoopbackTransport`, no devices.
+Dependencies point downward only: App → Voice, BLE, MPC → Core. Core is tested with `swift test` over `LoopbackTransport`, no devices. The four modules are library targets of one SwiftPM package, `Entercom/Packages/EntercomKit`; target dependencies enforce the direction.
 
 **Transport boundary.** A transport emits `linkUp(LinkInfo)`, `linkDown(LinkID)` and `frame(LinkID, Data)`, and accepts `send(frame, to: LinkID)`. `LinkInfo` carries the peer's node ID and capabilities: maximum frame size, approximate kbps, reliable or not. One frame is one whole envelope; each adapter does its own chunking and reassembly.
 
@@ -126,7 +126,7 @@ Both targets: `NSBluetoothAlwaysUsageDescription`, `NSMicrophoneUsageDescription
 
 Follows `docs/design/ui-design-language.md` (Field Radio).
 
-- Large PTT button; while held, a ring counts down the 10 s cap.
+- Large PTT button; while held, the plate turns signal orange ("ON AIR") and a bar drains over the 10 s cap beside an LCD clock (no rounded forms, per Field Radio).
 - Six-key preset grid.
 - Status strip: active transport, connected peer names, link indicator.
 - Last-heard line: "‹name› · 3 s clip · 12:04" or "‹name› · HAZARD"; outgoing failures show "not delivered".
