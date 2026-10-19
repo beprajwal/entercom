@@ -642,14 +642,19 @@ extension AppModel {
         guestRadio = nil
         pairingGuest = nil
         joinDeadline?.cancel()
-        Task {
-            try? await Task.sleep(for: .seconds(2))
-            radio?.stop()
-        }
         pendingJoin = nil
         joinPhase = .idle
         activate(route: .talk)
         log("JOINED \(pending.loop.name)")
+        // Look for the riders now, not at the next scan restart, and again
+        // once the pairing radio's scan has stopped.
+        bleRadio?.rescan()
+        let ble = bleRadio
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            radio?.stop()
+            ble?.rescan()
+        }
     }
 
     /// Confirm → CANCEL, BACK, or a new attempt: nothing saved, no PAIR3.
