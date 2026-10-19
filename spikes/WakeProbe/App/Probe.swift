@@ -253,17 +253,19 @@ final class Probe {
         if !norm.isEmpty { transcript = plain.trimmingCharacters(in: .whitespaces) }
 
         if listeningForCommand {
-            // Text spoken after the wake word: tail of a result that contains the wake
-            // word, or a whole result that starts after it.
-            let post: String
-            if let w = Vocab.findWake(in: norm) {
-                post = w.after
-            } else if range.start.seconds >= windowWakeEnd - 0.3 {
-                post = norm
-            } else {
-                return
+            // Words spoken after the wake word, chosen by each word's own audio time.
+            // The recognizer keeps refining the utterance ("intercom" → "inter" / "in"
+            // / other spellings), so matching on the wake word's text dropped results
+            // and every command window timed out on device. Timing survives refinement.
+            var words: [String] = []
+            for run in text.runs {
+                guard let tr = run.audioTimeRange, tr.start.seconds >= windowWakeEnd - 0.15 else { continue }
+                words.append(String(text[run.range].characters))
             }
-            if !post.isEmpty { windowHeard = post }
+            var post = Vocab.normalize(words.joined(separator: " "))
+            if post.isEmpty, range.start.seconds >= windowWakeEnd - 0.15 { post = norm }
+            if post.isEmpty { return }
+            windowHeard = post
             if let key = Vocab.findKey(in: post) { closeWindow(match: key) }
             return
         }
