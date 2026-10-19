@@ -134,7 +134,11 @@ extension MPCTransport: MCSessionDelegate {
                     continuation.yield(.linkDown(id)) // replaced by the new instance
                 }
                 peersByLink[id] = peer
-                continuation.yield(.linkUp(LinkInfo(id: id, capabilities: Self.capabilities)))
+                // Every Entercom peer's display name is its node ID in hex
+                // (see `init`), so the link names its node without a hello.
+                continuation.yield(.linkUp(LinkInfo(
+                    id: id, capabilities: Self.capabilities, peer: Self.node(fromHex: peer.displayName)
+                )))
             case .notConnected:
                 if peersByLink[id] === peer {
                     peersByLink[id] = nil
