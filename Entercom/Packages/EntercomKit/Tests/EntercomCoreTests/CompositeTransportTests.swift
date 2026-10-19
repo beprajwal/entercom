@@ -21,6 +21,11 @@ final class FakeRadio: Transport, @unchecked Sendable {
     }
 
     var sent: [(link: LinkID, frame: Data)] { lock.withLock { _sent } }
+    /// Every start and stop, in order.
+    var calls: [String] { lock.withLock { _calls } }
+    private var _calls: [String] = []
+    /// Runs inside `start()`, before it returns.
+    var onStart: (@Sendable () -> Void)?
     var started: Int { lock.withLock { _started } }
     var stopped: Int { lock.withLock { _stopped } }
 
@@ -30,9 +35,19 @@ final class FakeRadio: Transport, @unchecked Sendable {
     func down(_ link: LinkID) { continuation.yield(.linkDown(link)) }
     func deliver(_ data: Data, on link: LinkID) { continuation.yield(.frame(link, data)) }
 
-    func start() { lock.withLock { _started += 1 } }
+    func start() {
+        lock.withLock {
+            _started += 1
+            _calls.append("start")
+        }
+        onStart?()
+    }
+
     func stop() {
-        lock.withLock { _stopped += 1 }
+        lock.withLock {
+            _stopped += 1
+            _calls.append("stop")
+        }
         continuation.finish()
     }
 
@@ -230,6 +245,54 @@ final class FakeRadio: Transport, @unchecked Sendable {
         r.composite.stop()
         #expect(r.mpc.stopped == 1 && r.ble.stopped == 1)
         await #expect(throws: TransportError.stopped) { try await r.composite.send(Data([1]), to: Self.logical) }
+    }
+
+    /// `stop()` racing `start()`: once stop has run, no radio may be started
+    /// (it would keep running with nobody to stop it). Here stop is issued
+    /// from another thread while the first radio is being started.
+    @Test func stopDuringStartLeavesNoRadioRunning() {
+        let mpc = FakeRadio(), ble = FakeRadio()
+        let composite = CompositeTransport([(mpc, priority: 2), (ble, priority: 1)])
+        let stopped = DispatchSemaphore(value: 0)
+        mpc.onStart = {
+            DispatchQueue.global().async {
+                composite.stop()
+                stopped.signal()
+            }
+            Thread.sleep(forTimeInterval: 0.05) // let the stop run, if it can
+        }
+        composite.start()
+        stopped.wait()
+        for radio in [mpc, ble] {
+            // Whatever was started was stopped afterwards.
+            #expect(radio.calls.last != "start", "\(radio.calls)")
+        }
+        #expect(ble.calls.filter { $0 == "start" }.count <= ble.calls.filter { $0 == "stop" }.count)
+    }
+
+    /// MPC flaps (down, up) while BLE holds node 9: frames on the BLE leg keep
+    /// arriving on the logical link throughout, sends keep going out, and
+    /// Messenger sees no linkDown.
+    @Test func bleFramesFlowThroughAnMPCFlap() async throws {
+        let r = Rig()
+        #expect(await Self.upBoth(r))
+        r.ble.deliver(Data([1]), on: Self.bleLink)
+        r.mpc.down(Self.mpcLink)
+        r.ble.deliver(Data([2]), on: Self.bleLink)
+        #expect(await Self.flush(r, via: r.ble, on: Self.bleLink))
+        try await r.composite.send(Data([10]), to: Self.logical) // MPC down: BLE
+        r.mpc.up(Self.mpcLink, peer: Self.nine)
+        #expect(await Self.flush(r, via: r.mpc, on: Self.mpcLink))
+        r.ble.deliver(Data([3]), on: Self.bleLink)
+        #expect(await r.events.wait { Self.frames($0).contains { $0.1 == Data([3]) } })
+        try await r.composite.send(Data([11]), to: Self.logical) // MPC back: MPC
+        let frames = Self.frames(await r.events.events).filter { [Data([1]), Data([2]), Data([3])].contains($0.1) }
+        #expect(frames.map(\.1) == [Data([1]), Data([2]), Data([3])])
+        #expect(frames.allSatisfy { $0.0 == Self.logical })
+        #expect(Self.downs(await r.events.events).isEmpty)
+        #expect(Self.ups(await r.events.events).count == 1)
+        #expect(r.ble.sent.map(\.frame) == [Data([10])])
+        #expect(r.mpc.sent.map(\.frame) == [Data([11])])
     }
 
     @Test func stopFinishesTheEventStream() async {

@@ -208,9 +208,10 @@ public actor Messenger {
     private var reliableDedup = DedupCache(capacity: 2048, maxAge: 15 * 60)
     /// Links each recent message arrived on, so relays skip them.
     private var arrivals = ArrivalLinks()
-    /// Each direct neighbour's own neighbours, from its latest presence, and
-    /// when that was heard: the nodes it is known to send every relay to.
-    private var coverage: [NodeID: (nodes: Set<NodeID>, heardAt: TimeInterval)] = [:]
+    /// Each direct neighbour's own neighbours, from its latest presence, when
+    /// that was heard, and the presence's origin timestamp (so an older one
+    /// arriving late can't overwrite it): the nodes it sends every relay to.
+    private var coverage: [NodeID: (nodes: Set<NodeID>, heardAt: TimeInterval, sentMillis: UInt64)] = [:]
     /// Lock-guarded copy of what `isSolePath` needs, readable off the actor.
     private let reachability: ReachabilityView
     /// A link-up presence is scheduled; further link-ups share it.
@@ -478,9 +479,13 @@ public actor Messenger {
                 return
             }
             if live { heard(envelope.senderId, name: presence.name, hops: hops, now: now) }
-            // Only a direct neighbour's list matters: copies arrive from neighbours.
-            if peers.values.contains(where: { $0.nodeId == envelope.senderId }) {
-                coverage[envelope.senderId] = presence.neighbours.map { (Set($0), now) }
+            // Only a direct neighbour's list matters: copies arrive from
+            // neighbours. Presences can arrive out of order (other paths,
+            // relay waits): one older than the list we hold is ignored.
+            let sender = envelope.senderId
+            if peers.values.contains(where: { $0.nodeId == sender }),
+               envelope.timestampMillis >= coverage[sender]?.sentMillis ?? 0 {
+                coverage[sender] = presence.neighbours.map { (Set($0), now, envelope.timestampMillis) }
                 syncReachability()
             }
         case .voiceClip, .preset:
@@ -571,7 +576,10 @@ public actor Messenger {
     /// that dropped or delivered a copy meanwhile are skipped.
     private func finishRelay(msgId: UInt64, sender: NodeID, upstream: NodeID?, frame: Data) async {
         let served = arrivals.links(for: msgId)
-        let covered = upstream.map { coverage(of: $0) } ?? []
+        // Symmetric: a node counts as covered by the upstream only if its own
+        // fresh list names the upstream too. A link one end reports and the
+        // other doesn't may be half up or already gone.
+        let covered = upstream.map { up in coverage(of: up).filter { coverage(of: $0).contains(up) } } ?? []
         let targets = order.filter { link in
             guard !served.contains(link) else { return false }
             guard let node = peers[link]?.nodeId else { return true } // unknown: never skipped
@@ -824,7 +832,7 @@ public actor Messenger {
     private func syncReachability() {
         reachability.update(
             known: Set(publishedRoster.map(\.nodeId)).union(peers.values.compactMap(\.nodeId)),
-            lists: coverage
+            lists: coverage.mapValues { ($0.nodes, $0.heardAt) }
         )
     }
 }

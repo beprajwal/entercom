@@ -71,7 +71,8 @@ public enum Hello {
 
 /// Presence payload: `nameLen`(1) · name (UTF-8, ≤ 32 bytes) · `count`(1) ·
 /// `nodeId`(8, big-endian) × count — the sender's display name and its direct
-/// neighbours (at most `maxNeighbours`).
+/// neighbours (we send at most `maxNeighbours`; a longer list is accepted and
+/// read up to `maxNeighbours`).
 ///
 /// Why the neighbours: a node relaying a message that first came from
 /// neighbour U can skip U's own neighbours, since U already sent it to them
@@ -114,10 +115,11 @@ public enum Presence {
         var r = ByteReader(payload)
         guard let nameLen = r.u8(), Int(nameLen) <= Hello.maxNameBytes,
               let nameBytes = r.bytes(Int(nameLen)),
-              let count = r.u8(), Int(count) <= maxNeighbours,
-              r.remaining == Int(count) * 8,
+              let count = r.u8(), r.remaining == Int(count) * 8,
               let name = String(data: nameBytes, encoding: .utf8) else { return nil }
-        return Content(name: name, neighbours: (0..<count).map { _ in NodeID(r.u64()!) })
+        // A newer build may list more than we keep: read the first
+        // `maxNeighbours`, leave the rest (fewer skipped relays, nothing missed).
+        return Content(name: name, neighbours: (0..<min(Int(count), maxNeighbours)).map { _ in NodeID(r.u64()!) })
     }
 }
 
