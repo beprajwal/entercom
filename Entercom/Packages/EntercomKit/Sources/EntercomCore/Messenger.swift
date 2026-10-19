@@ -93,6 +93,9 @@ public struct BroadcastResult: Sendable, Equatable {
 /// frames are relays (`ttl − 1` from the stored ttl), so the receiver
 /// handles them like any frame: dedup drops what it has, and anything new
 /// is delivered, acked, stored and relayed on into its side of the mesh.
+/// Replayed frames carry `Envelope.replayedFlag` (kept by later relays), and
+/// neither they nor reliable frames more than `liveMaxOriginAge` old by
+/// origin timestamp refresh the roster: a carried message is no sign of life.
 public actor Messenger {
     /// TTL on our own broadcasts; also the radius of the mesh in hops.
     public static let defaultTTL: UInt8 = 8
@@ -118,6 +121,10 @@ public actor Messenger {
     /// (not by when a node got it) means carrying it node to node can't
     /// extend its life.
     public static let reliableMaxOriginAge: TimeInterval = reliableRetention + clockSkewAllowance
+    /// A reliable message older than this by origin timestamp is still
+    /// delivered but is no sign of life from its sender (it was carried, not
+    /// heard live), so it doesn't refresh the roster.
+    public static let liveMaxOriginAge: TimeInterval = 15
     /// Riders whose roster entry shows at least this many signal-age bars
     /// (heard within the last minute) are expected to ACK. Riders gone
     /// silent longer are not counted against delivery.
@@ -340,22 +347,23 @@ public actor Messenger {
         // A dead reliable message is dropped outright: delivering, acking,
         // storing or relaying it would only spread stale news.
         if reliable, originAge > Self.reliableMaxOriginAge { return }
+        // Replayed or long-carried copies say nothing about where (or
+        // whether) their sender is now: the roster ignores them.
+        let live = !raw.isReplayed && !(reliable && originAge > Self.liveMaxOriginAge)
         let hops = hops(of: raw)
         // Every copy, duplicates included, marks its link as already served.
         arrivals.record(raw.msgId, on: link, now: now)
         // Dedup is also what stops relay loops: each node relays a msgId once.
         guard isNew(raw, reliable: reliable, now: now) else {
             // A duplicate may have come a shorter way; the roster keeps the minimum.
-            roster.heard(node: raw.senderId, name: nil, hops: hops, at: now)
-            publishRosterIfChanged()
+            if live { heard(raw.senderId, name: nil, hops: hops, now: now) }
             return
         }
 
         guard let envelope = Envelope(raw) else {
             // A type from a newer build: heard and relayed, never delivered,
             // and not a decode failure.
-            roster.heard(node: raw.senderId, name: nil, hops: hops, at: now)
-            publishRosterIfChanged()
+            if live { heard(raw.senderId, name: nil, hops: hops, now: now) }
             relay(raw)
             return
         }
@@ -380,11 +388,9 @@ public actor Messenger {
                 droppedFrames += 1
                 return
             }
-            roster.heard(node: envelope.senderId, name: name, hops: hops, at: now)
-            publishRosterIfChanged()
+            if live { heard(envelope.senderId, name: name, hops: hops, now: now) }
         case .voiceClip, .preset:
-            roster.heard(node: envelope.senderId, name: nil, hops: hops, at: now)
-            publishRosterIfChanged()
+            if live { heard(envelope.senderId, name: nil, hops: hops, now: now) }
             let from = peers[link] ?? Peer(link: link, nodeId: envelope.senderId)
             continuation.yield(.received(envelope, from: from))
             if envelope.type.isReliable {
@@ -396,12 +402,16 @@ public actor Messenger {
                 droppedFrames += 1
                 return
             }
-            roster.heard(node: envelope.senderId, name: nil, hops: hops, at: now)
-            publishRosterIfChanged()
+            if live { heard(envelope.senderId, name: nil, hops: hops, now: now) }
             // A no-op unless the acked message is one of ours.
             recordAck(of: acked, by: envelope.senderId, now: now)
         }
         relay(raw)
+    }
+
+    private func heard(_ node: NodeID, name: String?, hops: Int, now: TimeInterval) {
+        roster.heard(node: node, name: name, hops: hops, at: now)
+        publishRosterIfChanged()
     }
 
     /// First sighting of `raw`'s msgId? Reliable messages must also be new
@@ -513,6 +523,7 @@ public actor Messenger {
             guard envelope.ttl > 1, originAge(of: envelope) <= Self.reliableMaxOriginAge else { return nil }
             var copy = envelope
             copy.ttl = min(envelope.ttl, Self.defaultTTL) - 1
+            copy.flags |= Envelope.replayedFlag
             return try? copy.encoded()
         }
     }
