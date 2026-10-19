@@ -19,12 +19,19 @@ enum EntercomGATT {
 /// Link setup (one link per device pair):
 /// 1. Central connects, discovers the service, reads CTRL → peer node ID.
 /// 2. If the peer's node ID is *lower* than ours, the peer should be the
-///    central: we disconnect and ignore that peripheral for this session.
-///    So the lower node ID is always central, and the pair ends up with
-///    exactly one link.
+///    central (`BLELinkRules`): we disconnect and ignore that peripheral —
+///    unless it has left us without a link for `LinkSelector.lonelyAfter`
+///    (its own cap may be full), in which case the connection manager
+///    connects to it anyway (the lonely fallback).
 /// 3. Otherwise the central writes its own node ID to CTRL, subscribes to
 ///    RX, and the link is up on both sides (peripheral side: on subscribe,
-///    once it has the central's node ID from the CTRL write).
+///    once it has the central's node ID from the CTRL write). The peripheral
+///    refuses the CTRL write of a higher-ID central it already has a link
+///    to; the central then gives up.
+/// 4. Should a fallback link and a normal one to the same node both come up,
+///    both ends keep the one with the lower node ID as central and drop the
+///    other (the central of the dropped one cancels it). So a pair still
+///    settles on exactly one link.
 ///
 /// Frames are chunked with `Chunker` to each link's maximum write/update
 /// length and reassembled per link. Sends queue per link and drain under
@@ -39,7 +46,9 @@ enum EntercomGATT {
 /// at most once per interval the selector may swap the weakest link (at
 /// least `minLinkAge` old) for a peer that has been at least `hysteresisDB`
 /// stronger on two evaluations in a row. Links that are some node's only path
-/// (`setSolePathCheck`) are never the one dropped. Peripheral-role links
+/// (`setSolePathCheck`) are never the one dropped — checked again right
+/// before cancelling. A candidate that is its node's only path is connected
+/// even at the cap, up to `LinkSelector.ceiling`. Peripheral-role links
 /// (lower node IDs connecting to us) aren't capped here: the other side's
 /// own manager caps them.
 ///
@@ -74,6 +83,9 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     /// the app when another radio runs alongside). Nil: every link may go.
     private var isSolePath: (@Sendable (NodeID) -> Bool)?
 
+    /// Central role: node ID of each peripheral whose CTRL we've read.
+    private var peripheralNodes: [UUID: NodeID] = [:]
+
     // Peripheral-role state: node IDs learned from CTRL writes
     private var centralNodes: [UUID: NodeID] = [:]
 
@@ -93,6 +105,7 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     private struct Link {
         let id: LinkID
         let role: Role
+        var isCentral: Bool { if case .central = role { true } else { false } }
         let peerNode: NodeID
         let maxChunk: Int
         var outbox: [Outgoing] = []
@@ -178,13 +191,27 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
         // it silently: that would strand its queued sends. Down it first so
         // they resume with `.linkLost`.
         if links[link.id] != nil { linkDown(link.id) }
-        // A newer link to the same peer replaces any stale one.
-        if let stale = links.values.first(where: { $0.peerNode == link.peerNode && $0.id != link.id }) {
-            linkDown(stale.id)
+        let others = links.values.filter { $0.peerNode == link.peerNode && $0.id != link.id }
+        // A fallback link and a normal one to the same node: the one with the
+        // lower node ID as central stays (the other end decides the same).
+        let keepCentral = BLELinkRules.keepsOurCentralLink(us: nodeId, peer: link.peerNode)
+        if link.isCentral != keepCentral, others.contains(where: { $0.isCentral == keepCentral }) {
+            return retire(link)
         }
         links[link.id] = link
         // The CTRL handshake already told us who this is.
         continuation.yield(.linkUp(LinkInfo(id: link.id, capabilities: Self.capabilities, peer: link.peerNode)))
+        // Up before down: over the composite, the node never looks unreachable.
+        // A newer link in the same role replaces a stale one.
+        for other in others { retire(other) }
+    }
+
+    /// Takes a surplus link out of use. Only a central can close the
+    /// connection; a peripheral-role link is just dropped here, and its
+    /// central (applying the same rule) cancels it.
+    private func retire(_ link: Link) {
+        if case .central(let p, _) = link.role { central?.cancelPeripheralConnection(p) }
+        linkDown(link.id)
     }
 
     private func linkDown(_ id: LinkID) {
@@ -272,25 +299,46 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
         }
 
         let connected = Set(held.keys)
-        let candidates = Set(discovered.keys.filter { held[$0] == nil && !ignored.contains($0) })
-        var pinned: Set<UUID> = []
+        // Peers we're already linked to in either role aren't candidates.
+        // Ones we backed off from stay in: the selector holds them back
+        // until they turn lonely.
+        let linkedNodes = Set(links.values.map(\.peerNode))
+        let candidates = Set(discovered.keys.filter { id in
+            held[id] == nil && !(peripheralNodes[id].map(linkedNodes.contains) ?? false)
+        })
+        var pinned: Set<UUID> = [], solePath: Set<UUID> = []
         if let isSolePath {
             for link in links.values {
                 if case .central(let p, _) = link.role, isSolePath(link.peerNode) { pinned.insert(p.identifier) }
             }
+            for id in candidates {
+                if let node = peripheralNodes[id], isSolePath(node) { solePath.insert(id) }
+            }
         }
-        switch selector.evaluate(now: now, connected: connected, candidates: candidates, pinned: pinned) {
+        switch selector.evaluate(now: now, connected: connected, candidates: candidates, pinned: pinned, solePath: solePath) {
         case .connect(let id)?:
             connectDiscovered(id)
         case .swap(let drop, let add)?:
-            if let p = held[drop] { central.cancelPeripheralConnection(p) }
-            connectDiscovered(add)
+            if cancelIfDroppable(held[drop]) { connectDiscovered(add) }
+        case .disconnect(let id)?:
+            cancelIfDroppable(held[id])
         case nil:
             break
         }
         // Re-reports every peer in range with fresh RSSI (iOS coalesces
         // repeat discoveries within one scan).
         restartScan()
+    }
+
+    /// Cancels the central link or connect to `p` — unless, by now, its node
+    /// has turned out to be someone's only path (the evaluation's pinning
+    /// may be up to a presence period old). Returns whether it was cancelled.
+    @discardableResult
+    private func cancelIfDroppable(_ p: CBPeripheral?) -> Bool {
+        guard let p else { return false }
+        if let isSolePath, let node = peripheralNodes[p.identifier], isSolePath(node) { return false }
+        central?.cancelPeripheralConnection(p)
+        return true
     }
 
     private func connectDiscovered(_ id: UUID) {
@@ -328,11 +376,12 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
         advertisementData: [String: Any], rssi RSSI: NSNumber
     ) {
         let id = p.identifier
-        guard !stopped, !ignored.contains(id) else { return }
+        guard !stopped else { return }
         // CoreBluetooth reports 127 when RSSI isn't available.
         if RSSI.intValue != 127 { selector.observe(id, rssi: RSSI.intValue, from: .scan) }
         discovered[id] = (p, Self.now())
-        guard connecting[id] == nil, links[Self.centralLinkID(p)] == nil,
+        // Peers we backed off from are only reconnected by an evaluation, once lonely.
+        guard !ignored.contains(id), connecting[id] == nil, links[Self.centralLinkID(p)] == nil,
               selector.admits(connectedCount: centralPeers.count) else { return }
         connectDiscovered(id)
     }
@@ -381,9 +430,18 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
         switch characteristic.uuid {
         case EntercomGATT.ctrl:
             guard error == nil, let peerNode = Self.node(from: characteristic.value) else { return abandon(p) }
-            // Lower node ID must be central. If the peer is lower, it will
-            // connect to us instead; drop this attempt for good.
-            guard nodeId < peerNode else { return abandon(p, ignore: true) }
+            peripheralNodes[p.identifier] = peerNode
+            // Lower node ID should be central. If the peer is lower, it will
+            // connect to us instead: back off — unless it hasn't for too long
+            // and we still have no link to it (the lonely fallback).
+            if !BLELinkRules.centralIsExpected(us: nodeId, peer: peerNode) {
+                let now = Self.now()
+                guard selector.isLonely(p.identifier, now: now),
+                      !links.values.contains(where: { $0.peerNode == peerNode }) else {
+                    selector.deferToPeer(p.identifier, now: now)
+                    return abandon(p, ignore: true)
+                }
+            }
             p.writeValue(Self.nodeBytes(nodeId), for: characteristic, type: .withResponse)
         case EntercomGATT.rx:
             guard error == nil, let value = characteristic.value else { return }
@@ -485,8 +543,15 @@ extension BLETransport: CBPeripheralManagerDelegate {
             switch request.characteristic.uuid {
             case EntercomGATT.ctrl:
                 if let node = Self.node(from: request.value) {
-                    centralNodes[request.central.identifier] = node
-                    ctrlResult = ctrlResult ?? .success
+                    // A higher-ID central is a lonely fallback: refused if we
+                    // already hold a link to that node (one link per pair).
+                    let linked = links.values.contains { $0.peerNode == node }
+                    if BLELinkRules.acceptsCentral(us: nodeId, central: node, linkedToCentral: linked) {
+                        centralNodes[request.central.identifier] = node
+                        ctrlResult = ctrlResult ?? .success
+                    } else {
+                        ctrlResult = .unlikelyError
+                    }
                 } else {
                     ctrlResult = .invalidAttributeValueLength
                 }
@@ -501,8 +566,7 @@ extension BLETransport: CBPeripheralManagerDelegate {
     }
 
     public func peripheralManager(_ pm: CBPeripheralManager, central c: CBCentral, didSubscribeTo characteristic: CBCharacteristic) {
-        guard characteristic.uuid == EntercomGATT.rx,
-              let peerNode = centralNodes[c.identifier], peerNode < nodeId else { return }
+        guard characteristic.uuid == EntercomGATT.rx, let peerNode = centralNodes[c.identifier] else { return }
         linkUp(Link(
             id: Self.peripheralLinkID(c), role: .peripheral(c), peerNode: peerNode,
             maxChunk: c.maximumUpdateValueLength

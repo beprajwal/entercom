@@ -28,6 +28,24 @@ import Foundation
 ///   against the weakest unpinned link even while it is too young to drop,
 ///   so a clearly stronger peer swaps in as soon as the link comes of age.
 ///
+/// Why the exceptions to the cap: the cap must never be what cuts a rider
+/// off. Two ways it could:
+/// - **Lonely fallback.** Normally only the lower node ID connects as
+///   central, so a peer with a lower ID is left to connect to us — but with
+///   its own cap full it may never. A lower-ID peer we backed off from
+///   (`deferToPeer`) that still has no link to us after `lonelyAfter`
+///   becomes an ordinary candidate again if it is a sole path (see below):
+///   the transport then connects anyway, and the peer's peripheral side
+///   accepts it. One we can reach through a neighbour stays deferred —
+///   otherwise every node with a spare slot would add links toward lower
+///   IDs that connect nothing new, and pile uncapped peripheral-role links
+///   onto the lowest IDs.
+/// - **Sole-path admission.** A candidate that is our only way to its node
+///   (`solePath`: not in the roster, or listed by none of our neighbours) is
+///   connected even at the cap, up to `ceiling` (`maxLinks + solePathExtra`).
+///   Over the cap, links whose node has another path again are let go
+///   (`disconnect`), weakest first, once old enough.
+///
 /// Pure value type: CoreBluetooth only feeds it readings and carries out its
 /// decisions, so the policy is unit-tested without radios. Time is passed in.
 public struct LinkSelector<ID: Hashable & Sendable>: Sendable {
@@ -36,6 +54,8 @@ public struct LinkSelector<ID: Hashable & Sendable>: Sendable {
         case connect(ID)
         /// At the cap: close `drop`, then open `connect`.
         case swap(drop: ID, connect: ID)
+        /// Over the cap: close this link (its node has another path).
+        case disconnect(ID)
     }
 
     /// Where an RSSI sample came from.
@@ -55,6 +75,12 @@ public struct LinkSelector<ID: Hashable & Sendable>: Sendable {
     public let minLinkAge: TimeInterval
     /// Consecutive evaluations the same candidate must win before a swap.
     public let winsToSwap: Int
+    /// How long a lower-ID peer gets to connect to us before we connect to it.
+    public let lonelyAfter: TimeInterval
+    /// Links allowed over `maxLinks` for candidates that are a node's only path.
+    public let solePathExtra: Int
+    /// Hard limit on central links, sole paths included.
+    public var ceiling: Int { maxLinks + solePathExtra }
 
     private var lastEvaluation: TimeInterval?
     private var averages: [ID: (value: Double, samples: Int)] = [:]
@@ -62,6 +88,8 @@ public struct LinkSelector<ID: Hashable & Sendable>: Sendable {
     private var linkedSince: [ID: TimeInterval] = [:]
     /// The candidate that won the last evaluation, and how many in a row.
     private var challenger: (id: ID, wins: Int)?
+    /// When we first backed off from each lower-ID peer.
+    private var deferredAt: [ID: TimeInterval] = [:]
     /// Order peers were first heard in: the tie-break.
     private var ordinals: [ID: Int] = [:]
     private var nextOrdinal = 0
@@ -71,7 +99,8 @@ public struct LinkSelector<ID: Hashable & Sendable>: Sendable {
 
     public init(
         maxLinks: Int = 3, hysteresisDB: Int = 6, evaluationInterval: TimeInterval = 10,
-        smoothing: Double = 0.3, minLinkAge: TimeInterval = 45, winsToSwap: Int = 2
+        smoothing: Double = 0.3, minLinkAge: TimeInterval = 45, winsToSwap: Int = 2,
+        lonelyAfter: TimeInterval = 25, solePathExtra: Int = 2
     ) {
         self.maxLinks = maxLinks
         self.hysteresisDB = hysteresisDB
@@ -79,6 +108,8 @@ public struct LinkSelector<ID: Hashable & Sendable>: Sendable {
         self.smoothing = smoothing
         self.minLinkAge = minLinkAge
         self.winsToSwap = max(winsToSwap, 1)
+        self.lonelyAfter = lonelyAfter
+        self.solePathExtra = max(solePathExtra, 0)
     }
 
     /// Whether a newly discovered peer may be connected right away.
@@ -107,48 +138,76 @@ public struct LinkSelector<ID: Hashable & Sendable>: Sendable {
     /// The link to `id` went down (or a connect to it failed).
     public mutating func linkDown(_ id: ID) { linkedSince[id] = nil }
 
+    /// We backed off from `id` because it has the lower node ID and should
+    /// connect to us. Only the first time counts: the wait isn't restarted.
+    public mutating func deferToPeer(_ id: ID, now: TimeInterval) {
+        noteHeard(id)
+        if deferredAt[id] == nil { deferredAt[id] = now }
+    }
+
+    /// Whether `id` was deferred to at least `lonelyAfter` ago (and so, if
+    /// it is a sole path, a candidate again: connect to it as central after all).
+    public func isLonely(_ id: ID, now: TimeInterval) -> Bool {
+        guard let since = deferredAt[id] else { return false }
+        return now - since >= lonelyAfter
+    }
+
     /// Forgets everything about a peer that has left.
     public mutating func forget(_ id: ID) {
         averages[id] = nil
         linkedSince[id] = nil
+        deferredAt[id] = nil
         ordinals[id] = nil
         if challenger?.id == id { challenger = nil }
     }
 
-    /// One periodic evaluation: below the cap, connect the strongest
-    /// candidate; at the cap, once the strongest candidate has beaten the
-    /// weakest unpinned link by `hysteresisDB` on `winsToSwap` evaluations
-    /// in a row, swap it for the weakest droppable link (unpinned, at least
-    /// `minLinkAge` old) if it beats that one by `hysteresisDB` too.
-    /// Returns nil when there's nothing to do, or when called again within
-    /// `evaluationInterval` of the last evaluation.
+    /// One periodic evaluation, first match wins:
+    /// 1. below the cap: connect the strongest candidate (sole paths first);
+    /// 2. below `ceiling`: connect the strongest sole-path candidate;
+    /// 3. over the cap: disconnect the weakest droppable link;
+    /// 4. at the cap: once the strongest candidate has beaten the weakest
+    ///    unpinned link by `hysteresisDB` on `winsToSwap` evaluations in a
+    ///    row, swap it for the weakest droppable link if it beats that too.
+    /// Droppable: unpinned and at least `minLinkAge` old. Candidates we
+    /// deferred to are left out until lonely and sole-path. Returns nil when there's
+    /// nothing to do, or when called again within `evaluationInterval`.
     ///
     /// - Parameters:
     ///   - connected: peers we hold (or are setting up) a central link to.
     ///   - candidates: discovered peers we aren't linked to.
     ///   - pinned: connected peers that must not be dropped (e.g. the link is
     ///     the only path to that node).
+    ///   - solePath: candidates that are the only way to reach their node.
     public mutating func evaluate(
-        now: TimeInterval, connected: Set<ID>, candidates: Set<ID>, pinned: Set<ID> = []
+        now: TimeInterval, connected: Set<ID>, candidates: Set<ID>, pinned: Set<ID> = [], solePath: Set<ID> = []
     ) -> Decision? {
         if let lastEvaluation, now - lastEvaluation < evaluationInterval { return nil }
         lastEvaluation = now
-        guard let best = strongest(of: candidates) else {
-            challenger = nil
-            return nil
+        let eligible = candidates.filter {
+            deferredAt[$0] == nil || (isLonely($0, now: now) && solePath.contains($0))
         }
-        if admits(connectedCount: connected.count) {
+        let sole = eligible.intersection(solePath)
+        let unpinned = connected.subtracting(pinned)
+        let droppable = unpinned.filter { now - (linkedSince[$0] ?? now) >= minLinkAge }
+
+        if admits(connectedCount: connected.count), let best = strongest(of: sole) ?? strongest(of: eligible) {
             challenger = nil
             return .connect(best)
         }
-        let unpinned = connected.subtracting(pinned)
-        guard let weakest = weakest(of: unpinned), beats(best, weakest) else {
+        if connected.count < ceiling, let best = strongest(of: sole) {
+            challenger = nil
+            return .connect(best)
+        }
+        if connected.count > maxLinks, let drop = weakest(of: droppable) {
+            challenger = nil
+            return .disconnect(drop)
+        }
+        guard let best = strongest(of: eligible), let weakest = weakest(of: unpinned), beats(best, weakest) else {
             challenger = nil
             return nil
         }
         let wins = challenger?.id == best ? challenger!.wins + 1 : 1
         challenger = (best, wins)
-        let droppable = unpinned.filter { now - (linkedSince[$0] ?? now) >= minLinkAge }
         guard wins >= winsToSwap, let drop = self.weakest(of: droppable), beats(best, drop) else { return nil }
         challenger = nil
         return .swap(drop: drop, connect: best)

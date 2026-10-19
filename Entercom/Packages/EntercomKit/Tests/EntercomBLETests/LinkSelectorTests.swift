@@ -19,12 +19,12 @@ import Testing
     /// then evaluates.
     static func step(
         _ s: inout Selector, now: TimeInterval, connected: [String: Int], candidates: [String: Int],
-        pinned: Set<String> = []
+        pinned: Set<String> = [], solePath: Set<String> = []
     ) -> Selector.Decision? {
         for (id, rssi) in connected.sorted(by: { $0.key < $1.key }) { s.observe(id, rssi: rssi, from: .read) }
         for (id, rssi) in candidates.sorted(by: { $0.key < $1.key }) { s.observe(id, rssi: rssi, from: .scan) }
         return s.evaluate(
-            now: now, connected: Set(connected.keys), candidates: Set(candidates.keys), pinned: pinned
+            now: now, connected: Set(connected.keys), candidates: Set(candidates.keys), pinned: pinned, solePath: solePath
         )
     }
 
@@ -36,6 +36,8 @@ import Testing
         #expect(s.smoothing == 0.3)
         #expect(s.minLinkAge == 45)
         #expect(s.winsToSwap == 2)
+        #expect(s.lonelyAfter == 25)
+        #expect(s.ceiling == 5)
     }
 
     @Test func admitsNewLinksOnlyBelowTheCap() {
@@ -201,6 +203,9 @@ import Testing
                 s.linkDown(drop)
                 linked.insert(add)
                 s.linkUp(add, now: now)
+            case .disconnect(let id):
+                linked.remove(id)
+                s.linkDown(id)
             }
         }
         let swaps = log.count { if case .swap = $0.1 { true } else { false } }
@@ -251,6 +256,83 @@ import Testing
         }
         print("10 dB stronger candidate: swapped within 3 evaluations of the minimum age in \(prompt)/\(seeds) runs")
         #expect(prompt * 100 >= seeds * 95)
+    }
+}
+
+extension LinkSelectorTests {
+    // MARK: - Lonely fallback and sole-path admission (review finding 1)
+
+    /// A lower-ID peer should be central to us, so we back off — but if it
+    /// hasn't linked to us within `lonelyAfter`, it may never (its own cap
+    /// is full), and it becomes a candidate again.
+    @Test func aLonelyCandidateIsAdmittedAfterTheWait() {
+        var s = Self.bare()
+        s.deferToPeer("low", now: 0)
+        #expect(!s.isLonely("low", now: 24))
+        #expect(s.isLonely("low", now: 25))
+        #expect(Self.step(&s, now: 10, connected: [:], candidates: ["low": -60], solePath: ["low"]) == nil)
+        #expect(Self.step(&s, now: 20, connected: [:], candidates: ["low": -60], solePath: ["low"]) == nil)
+        #expect(Self.step(&s, now: 30, connected: [:], candidates: ["low": -60], solePath: ["low"]) == .connect("low"))
+    }
+
+    /// …but only while it is a sole path: one we reach through a neighbour
+    /// needs no extra link.
+    @Test func aLonelyPeerReachableAnotherWayStaysDeferred() {
+        var s = Self.bare()
+        s.deferToPeer("low", now: 0)
+        #expect(Self.step(&s, now: 30, connected: [:], candidates: ["low": -60]) == nil)
+    }
+
+    @Test func deferringAgainKeepsTheFirstTime() {
+        var s = Self.bare()
+        s.deferToPeer("low", now: 0)
+        s.deferToPeer("low", now: 20)
+        #expect(s.isLonely("low", now: 25))
+    }
+
+    @Test func aDeferredPeerStillWaitsWhileOthersConnect() {
+        var s = Self.bare()
+        s.deferToPeer("low", now: 0)
+        #expect(Self.step(&s, now: 10, connected: [:], candidates: ["low": -40, "high": -80], solePath: ["low"]) == .connect("high"))
+    }
+
+    /// At the cap, a candidate that is our only way to its node (not in the
+    /// roster, or listed by no neighbour) still gets a link, up to two over.
+    @Test func aSolePathCandidateIsAdmittedBeyondTheCapUpToTheCeiling() {
+        // Links all younger than the minimum age, so none is trimmed meanwhile.
+        var s = Selector(smoothing: 1, winsToSwap: 1)
+        for id in ["a", "b", "c"] { s.linkUp(id, now: 0) }
+        let strong = ["a": -50, "b": -50, "c": -50]
+        var connected = strong
+        #expect(Self.step(&s, now: 0, connected: connected, candidates: ["x": -90, "y": -88, "z": -85]) == nil)
+        let sole: Set<String> = ["x", "y", "z"]
+        #expect(Self.step(&s, now: 10, connected: connected, candidates: ["x": -90, "y": -88, "z": -85], solePath: sole) == .connect("z"))
+        connected["z"] = -85
+        // Once linked, a sole path is pinned.
+        #expect(Self.step(&s, now: 20, connected: connected, candidates: ["x": -90, "y": -88], pinned: ["z"], solePath: sole)
+            == .connect("y"))
+        connected["y"] = -88
+        #expect(Self.step(&s, now: 30, connected: connected, candidates: ["x": -90], pinned: ["y", "z"], solePath: sole) == nil)
+    }
+
+    @Test func belowTheCapASolePathCandidateGoesFirst() {
+        var s = Self.bare()
+        #expect(Self.step(&s, now: 0, connected: [:], candidates: ["x": -90, "y": -50], solePath: ["x"]) == .connect("x"))
+    }
+
+    /// Over the cap (sole-path links admitted earlier), a link whose node has
+    /// another path again is let go — the oldest-enough, weakest one.
+    @Test func overTheCapTheWeakestDroppableLinkIsLetGo() {
+        var s = Selector(smoothing: 1)
+        for id in ["a", "b", "c"] { s.linkUp(id, now: 0) }
+        s.linkUp("x", now: 30)
+        let connected = ["a": -50, "b": -55, "c": -60, "x": -90]
+        // x is still sole-path (pinned); c is the weakest of the rest.
+        #expect(Self.step(&s, now: 50, connected: connected, candidates: [:], pinned: ["x"]) == .disconnect("c"))
+        // Too young or pinned: nothing goes.
+        var t = Selector(smoothing: 1)
+        for id in ["a", "b", "c", "x"] { t.linkUp(id, now: 30) }
+        #expect(Self.step(&t, now: 50, connected: connected, candidates: [:], pinned: ["x"]) == nil)
     }
 }
 
