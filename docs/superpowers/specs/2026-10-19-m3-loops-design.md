@@ -1,7 +1,7 @@
 # M3 Loops & Security — Design Spec
 
 Date: 2026-10-19
-Status: approved direction (screens L1–L5 + Loop templates board approved; "loop" naming; template per loop; any member may edit)
+Status: approved direction (screens L1–L5 + Loop templates board approved; "loop" naming; template per loop; any member may edit). M3.1 (§8, T1 + LP1–LP5) approved.
 Milestone **M3 · Loops & security**. Issues: #26 (QR pairing + loop key), #27 (AES-GCM), #47 (templates + text presets), #28 (loop setup screens — the Settings screen part stays M4).
 
 ## Summary
@@ -18,10 +18,10 @@ A **loop** is the set of people who can hear each other. Someone starts a loop (
 | `template` | id (1 B) + 6 keys | RIDE / TREK / HOME / CUSTOM; each key = label ≤ 16 B + urgent flag; exactly one urgent |
 | `configVersion` | UInt32 + editor NodeID | last-writer-wins: higher version, then higher NodeID |
 
-- One active loop per device in M3. Storage: key in the Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so it works while locked after first unlock); the rest as JSON in Application Support, written atomically with `.completeFileProtectionUntilFirstUserAuthentication`.
+- One active loop per device in M3 (M3.1 keeps several saved, one on air: §8). Storage: key in the Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so it works while locked after first unlock); the rest as JSON in Application Support, written atomically with `.completeFileProtectionUntilFirstUserAuthentication`.
 - **The store never drops the key.** `save` of the same loop (a config edit) leaves the Keychain item alone; a new loop's key is added (add, or `SecItemUpdate` in place) *before* the JSON is rewritten, and other loops' keys are deleted only after the JSON names the new loop. `load` returns "no loop" only when the JSON file doesn't exist or the key is definitely missing (`errSecItemNotFound`); any other file or keychain error is rethrown and nothing is deleted.
 - **macOS:** the data-protection keychain (`kSecUseDataProtectionKeychain`) needs a signed build with an application-identifier entitlement (team signing / provisioning profile); unsigned or ad-hoc builds get `errSecMissingEntitlement` (-34018). Unit tests use an in-memory key storage.
-- Leaving deletes the key and the config.
+- Leaving deletes the key and the config (M3.1: the loop moves to PAST, §8).
 - With no loop, transports don't start; the app shows L1.
 
 ## 2. Invite (QR + paste code)
@@ -87,6 +87,48 @@ As built on branch `m3-integration`:
 - **Pairing radios.** MPC peers are named per `MCPeerID` instance (`PairingPeerNames`: `displayName#n`), so a decoy picking the inviter's display name can't take over the name the joiner connects to. BLE re-reads a phone's ADVERT once its last read is **15 s** old (`ProbeLog`), so a new code on the same phone is seen.
 - **Tests.** The simulator seals by default (real `LoopCipher`), so the relay, reliable and property suites run on sealed traffic; the property test also runs plaintext. Two loops on one air never deliver or relay each other's frames; concurrent config edits across a partition converge.
 
+## 8. My loops, leave & end (M3.1)
+
+Approved designs: Entercom Brand canvas, "M3.1" row (T1, LP1–LP5). Built in the Field Radio style of the other loop screens.
+
+### Model
+
+- **Several saved loops, one on air.** `LoopLibrary` (EntercomLoop) holds the saved loops (`SavedLoop`: the `Loop`, `joinedAt`, `lastOnAir`, `membersSeen`), `activeId` and PAST (`PastLoop`, newest first). Starting or joining a loop saves it and puts it on air; the one it replaces stays saved and remembers `lastOnAir`. Switching (`activate`) rebuilds cipher, tags, Messenger and radios (the existing lifecycle). Joining a loop that is already saved keeps its history and LWW-merges its config; a loop this phone *left* can be joined again (it leaves PAST); one its starter *ended* can't (`LoopLibraryError.ended`, "<NAME> HAS ENDED").
+- **History.** `PastLoop` = loopId, name, template id + six keys, starter name (nil for v1), `startedByYou`, `joinedAt`, `endedAt`, `reason` (`.endedBy(name)` / `.left`), members — never a key. `membersSeen` accumulates the roster's names (once each, case-insensitive) while the loop is on air and becomes "WHO WAS IN".
+- **Storage.** One Keychain item per saved loop (account = loopId hex): `key(32)`, plus the starter's Ed25519 signing key (32) on the phone that started it. Everything else in one JSON index, `loops.json` (format 2: `activeLoopId`, saved records incl. the starter's *public* key, PAST). `LoopStore` is now `load() -> LoopLibrary` / `save(LoopLibrary)`. The M3 save-order safety holds per loop: `save` writes every new or changed item before the JSON (unchanged ones are left alone, so config edits and members seen never rewrite a key), then deletes only items the JSON no longer names — best effort; an orphan is never read and goes with the next save. `load` drops a saved loop only when its item is definitely missing (`errSecItemNotFound`; restored backup); other errors rethrow, nothing deleted. `LoopKeyStorage` = read / write / delete(account) / accounts().
+- **Migration.** An M3 install (`loop.json`, one loop, no starter) loads as one saved loop on air; `loops.json` is written and `loop.json` removed. Without its key it migrates to no loops; if the key can't be read yet, load throws and the old file stays.
+
+### Starter identity and invite v2
+
+- `Loop.create` makes a fresh `Curve25519.Signing` key per loop; `LoopStarter` = public key (32), node ID, name (≤ 32 B, the starter's call sign) and `startedAt` (ms). Only the starter's phone holds the signing key (`Loop.signingKey`, `isStarter`); it never leaves it.
+- **Invite v2:** `version(1)=2 · loopId(16) · key(32) · starterKey(32) · starterNode(8) · startedAt(8, ms) · starterNameLen(1) · starterName ·` then the v1 config tail. `startedAt` is an addition for LP2's "STARTED BY NAME · date". A loop without a starter (joined with a v1 invite, or migrated from M3) is still encoded as v1; v1 decodes with `starter == nil` — nobody can end such a loop, members can only leave. Pairing carries the v2 invite unchanged. The loop config message (type 6) is unchanged: the starter never changes.
+
+### End message (type 7, `loopEnd`)
+
+- Reliable like presets and configs: acked, stored, replayed. Payload `loopId(16) · endedAt(8, ms) · signature(64)`; Ed25519 by the starter's key over `"entercom-loop-end" · loopId · endedAt` (`LoopEndMessage`). The loop key alone can't authorise an end: every member holds it.
+- **Receivers** verify with the invite's starter key (`Loop.verifyEnd`, `LoopLibrary.applyEnd`): `malformed`, `noStarter` (v1), `wrongLoop`, `badSignature` (a member's forgery, tampering, unsigned) → dropped and counted (`AppModel.rejectedEnds`, "END IGNORED · NOT FROM THE STARTER"). A valid end moves the loop on air to PAST (`.endedBy(starter name)`, `endedAt` as signed), deletes its key, closes L3 and shows LP4.
+- **Grace (`AppModel.endGrace` = 30 s).** The starter's phone retires the loop (key deleted) *before* sending, then broadcasts the end on the still-running Messenger. Every phone that ends a loop — starter or receiver — keeps that loop's radios up for 30 s (no longer playing its clips or presets, PTT off) so the end is relayed, acked and replayed to a rider coming into range, then stops them. Starting, joining or switching to another loop in the meantime cuts the grace short.
+- **Residual.** Store-and-forward carries the end only while someone who has it is on air (the grace) and within the replay window (`reliableMaxOriginAge`, 10.5 min). A member out of range for the whole grace — or with the loop saved but not on air — doesn't learn of the end; it hears nobody on that loop and can leave it. Keys are not rotated.
+
+### Leave
+
+- Local only: the key is deleted, the loop moves to PAST (`.left`), the radios stop; no message, the others carry on.
+
+### Screens
+
+- **T1 Talk header:** LOOPS plate with the saved count → LP1; loop name + "TEMPLATE · RADIO" → LP2; SET.
+- **LP1 My loops:** BACK → Talk (L1 when nothing is on air); tan ON AIR card (name, template, "N RIDERS HEARD"); SAVED (name, "TEMPLATE · LAST ON AIR date", SWITCH); PAST greyed ("TEMPLATE · ENDED BY X · date" / "YOU LEFT · date") → LP5; START A LOOP / JOIN; footnote "One loop on air at a time. Switching keeps the others saved." During an end's grace an LCD line counts it down. L1 shows MY LOOPS when anything is saved or past.
+- **LP2 Loop** (L5 plus): "STARTED BY NAME · date", the starter tagged STARTER among the riders; LEAVE LOOP (orange outline) for everyone; END LOOP FOR EVERYONE (solid orange) only on the starter's phone; others read "Only NAME, who started it, can end this loop for everyone." (v1: no starter on record).
+- **LP3** "END <NAME> FOR EVERYONE?": every phone deletes the key; out-of-range phones get it when next near someone who has it; moves to PAST; can't be undone — END LOOP / KEEP IT.
+- **LP4** "<NAME> HAS ENDED": "hh:mm ENDED BY <STARTER> · THE LOOP'S KEY WAS DELETED · IT'S NOW UNDER PAST"; OK · MY LOOPS.
+- **LP5 Past loop** (read-only): template, started by, joined / ended (or left) dates, "KEY DELETED — CAN'T TALK ON IT", WHO WAS IN chips, KEYS IT USED; START A NEW LOOP LIKE THIS (L2 prefilled with name, template and keys — a new loop, new key, this phone its starter) and REMOVE FROM HISTORY.
+
+### Tests
+
+`LoopLibraryTests` (add/switch/rejoin, members seen, leave, PAST order and removal, valid / forged / v1 ends, ended loops can't be rejoined), `LoopStoreTests` (several loops with keys and signing keys round-trip, JSON free of secrets, retire deletes only that key, key written first, failed write / failed delete / missing key / transient read error, M3 migration incl. missing and not-yet-readable key), `StarterTests` + `InviteV2Tests` (golden v2, v1 still v1, no signing key in the invite, truncation/trailing/name/version rejection), `LoopEndTests` (layout, valid, not-starter, member forgery, tampering every byte, unsigned, v1), `PayloadTests` (type 7 reliable) and `LoopMeshTests` (simulator: the starter's end reaches 2 and 3, 3 replays it to 4 during its grace, then every radio is off; a member's forged and unsigned ends are rejected everywhere).
+
+Device: A starts a loop and B joins; B's LP2 shows "Only A …"; A ends it → B shows LP4 and both list it under PAST; B joining a second loop lists the first under SAVED with SWITCH; leave on the Mac → YOU LEFT.
+
 ## Out of scope
 
-Multiple simultaneous loops, member removal/key rotation, short-code PAKE pairing, invite expiry.
+Multiple loops on air at once (several *saved* loops are §8), member removal/key rotation, short-code PAKE pairing, invite expiry.
