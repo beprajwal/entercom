@@ -1,0 +1,36 @@
+Entercom/Packages/EntercomKit/Tests/EntercomMPCTests/DiscoveryTests.swift
+  s_cc7d6cfac4ebeb::t_b79e8f37f6b0f2 24-53
+Entercom/Packages/EntercomKit/Sources/EntercomBLE/BLELinkRules.swift
+  s_cc7d6cfac4ebeb::t_29e3490582c508 24-45,47-72
+  s_cc7d6cfac4ebeb::t_1da035a6425a41 46
+Entercom/Packages/EntercomKit/Tests/EntercomBLETests/BLELinkPolicyTests.swift
+  s_cc7d6cfac4ebeb::t_596bc6730ffd45 1-80
+Entercom/Packages/EntercomKit/Sources/EntercomBLE/BLETransport.swift
+  s_cc7d6cfac4ebeb::t_ff5056f855baca 508
+  s_cc7d6cfac4ebeb::t_a2ed2f7a5048a3 162-173
+  s_cc7d6cfac4ebeb::t_cb4e69d54687cc 439-445
+  s_cc7d6cfac4ebeb::t_3febad84e820fe 217-220
+  s_cc7d6cfac4ebeb::t_18d352e1b72c84 95-97
+  s_cc7d6cfac4ebeb::t_03573b4deb0001 600-606,609-611
+  s_cc7d6cfac4ebeb::t_dccd7d04015f05 472-473,476-492
+Entercom/Packages/EntercomKit/Sources/EntercomMPC/MPCTransport.swift
+  s_cc7d6cfac4ebeb::t_b1d76831c45144 324-339
+  s_cc7d6cfac4ebeb::t_f966352f318ffc 248
+  s_cc7d6cfac4ebeb::t_6125769f6f0514 210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a393be2389cac9a968aec573b8a3f9931590f961",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
