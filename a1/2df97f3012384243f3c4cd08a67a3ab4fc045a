@@ -1,0 +1,21 @@
+SPIKE-01-ble-throughput.md
+  s_cc7d6cfac4ebeb::t_0b95bfa3cdaca9 47
+  s_cc7d6cfac4ebeb::t_5a240711c7e608 29-41,44-46,48-52
+  s_cc7d6cfac4ebeb::t_cfd5a343393234 42-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a12df97f3012384243f3c4cd08a67a3ab4fc045a",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
