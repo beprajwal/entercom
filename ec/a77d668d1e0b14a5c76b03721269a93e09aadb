@@ -1,0 +1,20 @@
+Entercom/Packages/EntercomKit/Tests/EntercomLoopTests/FuzzTests.swift
+  s_cc7d6cfac4ebeb::t_1fb2b4420a5f61 120-122,127,158-163
+  s_cc7d6cfac4ebeb::t_7805b35edced16 1-119,123-126,128-157,164-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eca77d668d1e0b14a5c76b03721269a93e09aadb",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
