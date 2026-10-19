@@ -1,0 +1,107 @@
+docs/superpowers/specs/2026-10-19-m2.1-relay-design.md
+  s_cc7d6cfac4ebeb::t_2daded2487dbbc 1-8,10-20,29-30,33-37,39-48,50-51,55-61,63,66-69,71-81,83-84,92-97
+  s_cc7d6cfac4ebeb::t_387b1b37777a6c 85,87-88
+  s_cc7d6cfac4ebeb::t_179ce02218136f 9,21-24,26-28,38,62,64
+  s_cc7d6cfac4ebeb::t_36bca9c92bbe1c 31-32,49,52-54,82,89-91
+  s_cc7d6cfac4ebeb::t_d0e8d987144b4b 70
+  s_cc7d6cfac4ebeb::t_4d45e19372e615 25,65,86
+docs/superpowers/plans/2026-10-19-m2.1-relay.md
+  s_cc7d6cfac4ebeb::t_bc5ed3211fec87 1-45
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/RosterTests.swift
+  s_cc7d6cfac4ebeb::t_6206a14bcd0840 1-14,17-19,21,23-39,42,45-81,119
+  s_cc7d6cfac4ebeb::t_8b5b1d1397bf27 15-16,20,22,40-41,43-44,82-118
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Roster.swift
+  s_cc7d6cfac4ebeb::t_e22f1b897fe0e0 1-8,12-23,28-29,31-40,46-48,51-55,67-68,88-96,100-115
+  s_cc7d6cfac4ebeb::t_4cb0851c29a1d6 9-11,24-27,30,49-50,56-66,69-87,97-99
+  s_cc7d6cfac4ebeb::t_5e75519d03a838 41-45
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/MeshSimTests.swift
+  s_cc7d6cfac4ebeb::t_87668cb93ef548 85-86
+  s_cc7d6cfac4ebeb::t_b74f45e5c74ea9 1-84,87-97
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/EnvelopeTests.swift
+  s_cc7d6cfac4ebeb::t_b3748067a66f12 45-55
+  s_cc7d6cfac4ebeb::t_8b5b1d1397bf27 89-121
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Payloads.swift
+  s_cc7d6cfac4ebeb::t_87668cb93ef548 72-75
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/MeshSim.swift
+  s_cc7d6cfac4ebeb::t_f502554535f91d 55-57,60-61,73,166
+  s_cc7d6cfac4ebeb::t_0eb10c434a1bfa 83,141,149,154-155
+  s_cc7d6cfac4ebeb::t_018808621b0be6 1-24,30,38,58-59,62-72,74-82,84-99,120,137-140,142-148,150-153,156-165,167-190,192-194,198-209,211-212,224-227,232-248,302-309,311-320,352-368
+  s_cc7d6cfac4ebeb::t_b4af3062562016 195,228,249-259
+  s_cc7d6cfac4ebeb::t_322c99e60d480d 260
+  s_cc7d6cfac4ebeb::t_e984f6cb10ca7a 291,294-301,332-336
+  s_cc7d6cfac4ebeb::t_bc2b8bddb7b89f 25-29,31-37,39-54,100-105,107-136,191,196-197,210,213-215,216-218,220-223,230-231,261-290,292-293,310,321-331,337-350
+  s_cc7d6cfac4ebeb::t_59764febc54d8f 351
+  s_cc7d6cfac4ebeb::t_6ed8356d452c87 219,229
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Envelope.swift
+  s_cc7d6cfac4ebeb::t_87668cb93ef548 20-22
+  s_cc7d6cfac4ebeb::t_5e75519d03a838 76-85,87-90,93,95-103,122-123,128-167
+  s_cc7d6cfac4ebeb::t_7b1e700a40ca2c 168
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Messenger.swift
+  s_cc7d6cfac4ebeb::t_87668cb93ef548 300
+  s_cc7d6cfac4ebeb::t_d2c8b3ca959d9a 18,20-22,24-27,35,71-74,87-95,107,116-118,125-127,132-133,138-139,145,149,159-160,165-166,170-171,173-175,179,185-197,201,238-239,241,248,264,296-299,301-304,306,309,321-324,330-333,336,339-340,343,354-355,358-359,362,385-388,392-411
+  s_cc7d6cfac4ebeb::t_edb96557840292 36-37,39-41,45,53-55,62-69,112-113,114-115,134,135-137,208-219,221-223,240,242,266,268,282-283,325-328,334,337,341-342,349,350-353,369-384,413-443
+  s_cc7d6cfac4ebeb::t_fa419ae35bda42 75-76,77-86,104,105-106,128-130,146,147-148,156,157-158,172,335
+  s_cc7d6cfac4ebeb::t_55743cb3c48471 237,338,356
+  s_cc7d6cfac4ebeb::t_e6d24d1f0f098c 357,444
+  s_cc7d6cfac4ebeb::t_4cb0851c29a1d6 254-255,263,265,267,269,270-281,305,308,313-320,329
+  s_cc7d6cfac4ebeb::t_36bca9c92bbe1c 59-62
+  s_cc7d6cfac4ebeb::t_76e9ac8cc305c8 42-44,46-52,56-57,346-348
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_f5b3f94271481d 173
+  s_cc7d6cfac4ebeb::t_a0df654cd476dd 26,28-29,109,152,176,178,180-190,197,213-214
+  s_cc7d6cfac4ebeb::t_b5a4a6fabc882c 51-58,110-113,177,179,191-196,198-212,215-220,224-228
+  s_cc7d6cfac4ebeb::t_d2eb028c022981 229-230
+  s_cc7d6cfac4ebeb::t_6ed8356d452c87 62-64
+  s_cc7d6cfac4ebeb::t_61ea94d10853c8 34,96-100
+  s_cc7d6cfac4ebeb::t_487d085dc65284 101-102
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/RelayTests.swift
+  s_cc7d6cfac4ebeb::t_ca5f0922ae3dd7 154,163-164,166,180-181,183
+  s_cc7d6cfac4ebeb::t_75c1b366da7038 1-24,25-34,36-57,59-74,76-90,92-111,113-132,135-146,152-153,155-159,161-162,165,167-174,176-179,182,184-209,388
+  s_cc7d6cfac4ebeb::t_d9352e4b57fbea 133-134,147-151
+  s_cc7d6cfac4ebeb::t_b99343d9a98884 35,58,75,91,112,175
+  s_cc7d6cfac4ebeb::t_387d30bd01beee 210-243,254,260-278,325,348,377,387
+  s_cc7d6cfac4ebeb::t_8b5b1d1397bf27 160,311-348,368-369,372-380,382-387
+  s_cc7d6cfac4ebeb::t_0b5c339d043476 349-367,370-371,381
+  s_cc7d6cfac4ebeb::t_c8e2208819577a 279-295,297-301,303-309
+  s_cc7d6cfac4ebeb::t_c0e0714449176b 244-253,255-259
+Entercom/App/RideView.swift
+  s_cc7d6cfac4ebeb::t_a0df654cd476dd 14,57-59,61,65,73-80,85-95,99-110,112-115,117-120,122-123
+  s_cc7d6cfac4ebeb::t_4d372a53ae7317 25,42,69,71,96-98,111,116,121,124,138,147,165-166,201,208,210-211
+  s_cc7d6cfac4ebeb::t_61ea94d10853c8 27-30
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/DedupCacheTests.swift
+  s_cc7d6cfac4ebeb::t_81d92c405baced 37-54
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/MessengerTests.swift
+  s_cc7d6cfac4ebeb::t_b0447a5f9297fd 126-131,194,209,242-247,249-253,271,301
+  s_cc7d6cfac4ebeb::t_259e43bfbd5355 28-31,37-40,51-78,85-93,97-103,107-111
+  s_cc7d6cfac4ebeb::t_50614e984b894a 313-360,362-367,369-370,372-461,468-474,476-480
+  s_cc7d6cfac4ebeb::t_fb097b2bd00d4a 462-467,475
+  s_cc7d6cfac4ebeb::t_942efb89a58bab 104-106
+  s_cc7d6cfac4ebeb::t_a761f0c63dd60e 112-113
+  s_cc7d6cfac4ebeb::t_8b5b1d1397bf27 481-542
+  s_cc7d6cfac4ebeb::t_b02772f34b00fc 361,368,371
+Entercom/App/EntercomApp.swift
+  s_cc7d6cfac4ebeb::t_4d372a53ae7317 70,78,81
+  s_cc7d6cfac4ebeb::t_61ea94d10853c8 43
+Entercom/App/SettingsSheet.swift
+  s_cc7d6cfac4ebeb::t_1272861be24cc1 3-4,8,30-38,44,46,48-63
+Entercom/App/Settings.swift
+  s_cc7d6cfac4ebeb::t_61ea94d10853c8 35-39
+Entercom/App/Theme.swift
+  s_cc7d6cfac4ebeb::t_da9bd83b8b7fb8 3-10,13-38,40-50,63-79,88-125,127,150-151,161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6ec41f54561a8a9ce7b6be2a6934930f5dc58c8c",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
