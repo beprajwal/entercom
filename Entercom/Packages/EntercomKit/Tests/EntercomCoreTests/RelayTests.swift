@@ -22,10 +22,6 @@ import Testing
         return true
     }
 
-    /// Lets any stray duplicates arrive before asserting "exactly once".
-    static func settleStragglers() async throws {
-        try await Task.sleep(for: .milliseconds(100))
-    }
 
     // 1
     @Test func lineOfFiveDeliversEverywhereOnce() async throws {
@@ -36,7 +32,7 @@ import Testing
         try await sim[1].messenger.broadcast(.preset, payload: Preset.regroup.payload)
 
         #expect(await Self.waitForReceived(sim, nodes: 2...5))
-        try await Self.settleStragglers()
+        #expect(await sim.idle())
         for i in 2...5 {
             let got = await Self.received(sim[i])
             #expect(got.count == 1, "node \(i)")
@@ -59,7 +55,7 @@ import Testing
 
         #expect(await Self.waitForReceived(sim, nodes: [2, 3, 5, 6], count: 2))
         #expect(await Self.waitForReceived(sim, nodes: [1, 4], count: 1))
-        try await Self.settleStragglers()
+        #expect(await sim.idle())
         for i in 1...6 {
             let senders = await Self.received(sim[i]).map(\.senderId.raw).sorted()
             let expected: [UInt64] = i == 1 ? [4] : i == 4 ? [1] : [1, 4]
@@ -76,7 +72,7 @@ import Testing
         try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
 
         #expect(await Self.waitForReceived(sim, nodes: 2...9))
-        try await Self.settleStragglers()
+        #expect(await sim.idle())
         for i in 2...9 {
             let got = await Self.received(sim[i])
             #expect(got.count == 1, "node \(i)")
@@ -92,7 +88,7 @@ import Testing
         #expect(await sim.settle())
         // Node 1's presence crossing node 2 proves node 2 relays at all.
         #expect(await eventually { await sim[3].messenger.currentRoster.contains { $0.nodeId == NodeID(1) } })
-        try await Self.settleStragglers()
+        #expect(await sim.idle())
 
         let atThree = sim[3].transport.receivedFrames.compactMap { try? Envelope.decode($0) }
         #expect(atThree.contains { $0.type == .presence && $0.senderId == NodeID(1) })
@@ -113,7 +109,7 @@ import Testing
         try await sim[1].messenger.broadcast(.preset, payload: Preset.stopping.payload)
 
         #expect(await Self.waitForReceived(sim, nodes: [2]))
-        try await Self.settleStragglers()
+        #expect(await sim.idle())
         for i in 3...5 {
             #expect(await Self.received(sim[i]).isEmpty, "node \(i)")
         }
@@ -176,7 +172,7 @@ import Testing
         // A tick with no change in bars emits nothing.
         sim.advance(by: 100)
         await sim[1].messenger.tickPresence()
-        try await Self.settleStragglers()
+        #expect(await sim.idle())
         #expect(Self.rosterSnapshots(await events.events).count == seen)
 
         sim.advance(by: 140) // 301 s since node 2 was last heard
@@ -210,5 +206,94 @@ import Testing
         #expect(relayed.timestampMillis == sent.timestampMillis)
         #expect(sent.ttl == Messenger.defaultTTL)
         #expect(relayed.ttl == Messenger.defaultTTL - 1)
+    }
+
+    // MARK: - Broadcast storm
+
+    /// Floods one preset from node 1 once the mesh is quiet, waits for every
+    /// node to get it and the mesh to go quiet again, and returns every
+    /// delivered copy of it. Checks the invariants that hold on any topology.
+    static func floodOnce(_ sim: MeshSim) async throws -> [SimRadio.Transmission] {
+        #expect(await sim.settle())
+        #expect(await sim.idle())
+        try await sim[1].messenger.broadcast(.preset, payload: Preset.regroup.payload)
+        let others = 2...sim.nodes.count
+        #expect(await waitForReceived(sim, nodes: others))
+        #expect(await sim.idle())
+        let msgId = try #require(await received(sim[2]).first?.msgId)
+        let tx = sim.transmissions(of: msgId)
+
+        for i in others {
+            #expect(await received(sim[i]).count == 1, "node \(i) gets it exactly once")
+        }
+        // The originator sends to each neighbour once and never gets an echo.
+        #expect(tx.filter { $0.from == 1 }.count == sim.radio.neighbours(of: 1).count)
+        #expect(!tx.contains { $0.to == 1 })
+        // No node sends it back over the link it first arrived on.
+        for i in others {
+            let parent = try #require(tx.first { $0.to == i }?.from)
+            #expect(!tx.contains { $0.from == i && $0.to == parent }, "node \(i) echoed to \(parent)")
+        }
+        return tx
+    }
+
+    /// Relay delays staggered by node (node i waits 20·i ms) make the order
+    /// of relays, and so the count, deterministic.
+    static let staggered: @Sendable (Int) -> Duration = { .milliseconds(20 * $0) }
+
+    @Test func fullMeshOfSixStaysFarBelowTheStorm() async throws {
+        let sim = MeshSim(count: 6, relayDelay: Self.staggered)
+        defer { sim.shutdown() }
+        sim.connectFullMesh()
+
+        let tx = try await Self.floodOnce(sim)
+        print("full mesh 6: \(tx.count) transmissions for one message")
+        // Plain flooding: 5 from node 1 + 4 from each of the 5 others = (N−1)² = 25.
+        // Here: node 1 sends 5. Node 2 relays first (40 ms) to 3–6, skipping
+        // node 1 (originator): 4. Node 3 (60 ms) has one duplicate, so it
+        // still relays, but only to 4–6 (it heard 1 and 2): 3. Nodes 4–6 now
+        // hold two duplicates each and cancel. 5 + 4 + 3 = 12.
+        #expect(tx.count <= 12)
+        #expect(tx.filter { $0.from >= 4 }.isEmpty)
+    }
+
+    @Test func ringOfSixSendsEachLinkAtMostOnce() async throws {
+        let sim = MeshSim(count: 6, relayDelay: Self.staggered)
+        defer { sim.shutdown() }
+        sim.connectRing()
+
+        let tx = try await Self.floodOnce(sim)
+        print("ring 6: \(tx.count) transmissions for one message")
+        // Node 1 sends 2; nodes 2, 3, 6 and 5 each pass it one step on (1 each);
+        // node 4 heard it from 3 (100 ms) and relays to 5 at 180 ms, before 5
+        // (which heard it from 6 at 120 ms) relays at 220 ms — by then 5 has
+        // copies from both sides and nowhere left to send. 2 + 4 + 1 = 7 at
+        // most; never two copies over the same link in the same direction.
+        #expect(tx.count <= 7)
+        let directed = tx.map { "\($0.from)>\($0.to)" }
+        #expect(Set(directed).count == directed.count)
+    }
+
+    /// Node 4 sits in a dense patch (linked to 1, 2, 3 and 5) and relays
+    /// last; it hears copies from 2 and 3 during its wait and stays quiet.
+    /// Node 5 still gets the message through node 3.
+    @Test func duplicatesHeardDuringTheWaitSuppressTheRelay() async throws {
+        let delays: [Int: Duration] = [2: .milliseconds(20), 3: .milliseconds(40), 4: .milliseconds(200), 5: .milliseconds(300)]
+        func run(threshold: Int) async throws -> [SimRadio.Transmission] {
+            let sim = MeshSim(
+                count: 5, relayDelay: { delays[$0] ?? .zero }, linkDelay: { _, _ in .milliseconds(5) },
+                suppressionThreshold: threshold
+            )
+            defer { sim.shutdown() }
+            for (a, b) in [(1, 2), (1, 3), (1, 4), (2, 4), (3, 4), (3, 5), (4, 5)] { sim.connect(a, b) }
+            return try await Self.floodOnce(sim)
+        }
+
+        let suppressed = try await run(threshold: Messenger.defaultSuppressionThreshold)
+        #expect(suppressed.filter { $0.from == 4 }.isEmpty)
+
+        // Without suppression node 4 would have sent node 5 a copy.
+        let unsuppressed = try await run(threshold: .max)
+        #expect(unsuppressed.filter { $0.from == 4 }.map(\.to) == [5])
     }
 }
