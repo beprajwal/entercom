@@ -1,0 +1,30 @@
+Entercom/Entercom.xcodeproj/project.pbxproj
+  s_cc7d6cfac4ebeb::t_98e37d19fc66d7 33,35,37,42-43,49,58,62,72,74,83,93,109,122,153,161-162,164,215,240,325,333-334,336,349,357-358,360,646-649,658-661
+  s_cc7d6cfac4ebeb::t_08c254026017f9 15,29
+Entercom/App/ScreenScaffold.swift
+  s_cc7d6cfac4ebeb::t_bad07bbe677606 1-104
+Entercom/App/JoinView.swift
+  s_cc7d6cfac4ebeb::t_19c7bd2f30882c 17-25
+Entercom/App/LoopDetailView.swift
+  s_cc7d6cfac4ebeb::t_8f0dcbc3ae42ba 20-22,36-38,149-151,168
+Entercom/App/LoopScreens.swift
+  s_cc7d6cfac4ebeb::t_7c2e6aa651921c 14,29,75-77,100,123,128,132,209,218-222
+Entercom/App/MyLoopsView.swift
+  s_cc7d6cfac4ebeb::t_041b866c092392 21-23,57,203-205,221,243,256,272-275,277-278,284,286,306
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "86c71c1a00b0e518000966bfee295379e1f4daed",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
