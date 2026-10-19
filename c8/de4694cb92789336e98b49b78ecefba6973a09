@@ -1,0 +1,23 @@
+Entercom/Packages/EntercomKit/Tests/EntercomLoopTests/PresetConfigTests.swift
+  s_cc7d6cfac4ebeb::t_77749a224d1417 1-138
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/TextPreset.swift
+  s_cc7d6cfac4ebeb::t_c6a19b89b8248b 1-51
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/LoopConfigMessage.swift
+  s_cc7d6cfac4ebeb::t_b2c3983e073301 1-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c8de4694cb92789336e98b49b78ecefba6973a09",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
