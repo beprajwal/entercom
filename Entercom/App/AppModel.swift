@@ -208,6 +208,7 @@ final class AppModel {
     private func log(_ text: String, urgent: Bool = false) {
         let stamp = Date().formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
         traffic.append(TrafficLine(text: "\(stamp) \(text)", urgent: urgent))
-        if traffic.count > 4 { traffic.removeFirst(traffic.count - 4) }
+        // The LCD clips whatever doesn't fit; keep a few more than a tall screen shows.
+        if traffic.count > 16 { traffic.removeFirst(traffic.count - 16) }
     }
 }

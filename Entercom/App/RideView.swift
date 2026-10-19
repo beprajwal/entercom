@@ -14,7 +14,6 @@ struct RideView: View {
             RosterStrip(peers: model.peers)
             TrafficLCD(lines: model.traffic)
             PresetGrid(enabled: model.canTalk) { model.send($0) }
-            Spacer(minLength: 0)
             PTTPlate(
                 state: model.ptt, enabled: model.canTalk,
                 onDown: { model.pttDown() }, onUp: { model.pttUp() }
@@ -85,7 +84,9 @@ struct RosterStrip: View {
     }
 }
 
-/// Zone B: amber-on-black readout of the last 4 events. Not a chat feed.
+/// Zone B: amber-on-black readout filling the free height, newest line at
+/// the bottom; older lines rise and are clipped off the top. Not a chat
+/// feed and never scrolls.
 struct TrafficLCD: View {
     let lines: [TrafficLine]
 
@@ -95,12 +96,12 @@ struct TrafficLCD: View {
                 Text(line.text)
                     .foregroundStyle(line.urgent ? Theme.signalOrange : Theme.lcdText)
             }
-            ForEach(0..<max(0, 4 - lines.count), id: \.self) { _ in Text(" ") }
         }
         .font(Theme.machineFont(14))
         .lineLimit(1)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity, alignment: .bottomLeading)
+        .clipped()
         .background(Theme.lcdGlass)
         .overlay(Rectangle().stroke(Theme.oliveDark, lineWidth: 3))
     }
