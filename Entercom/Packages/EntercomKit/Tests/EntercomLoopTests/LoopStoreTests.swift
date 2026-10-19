@@ -16,7 +16,17 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
     private var _failWrites = false
     private var _failDeletes = false
     private var _readError: Error?
+    private var _locked: Set<String> = []
+    private var _accessibility: [String: KeyAccessibility] = [:]
     private var _log: [String] = []
+
+    /// Accounts that behave like when-unlocked items on a locked phone:
+    /// reads and writes fail with errSecInteractionNotAllowed.
+    var locked: Set<String> {
+        get { lock.withLock { _locked } }
+        set { lock.withLock { _locked = newValue } }
+    }
+    func accessibility(_ account: String) -> KeyAccessibility? { lock.withLock { _accessibility[account] } }
 
     var accountList: [String] { lock.withLock { items.keys.sorted() } }
     var log: [String] { lock.withLock { _log } }
@@ -38,15 +48,18 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
     func read(account: String) throws -> Data? {
         try lock.withLock {
             if let _readError { throw _readError }
+            if _locked.contains(account) { throw LoopStoreError.keychain(errSecInteractionNotAllowed) }
             return items[account]
         }
     }
 
-    func write(_ data: Data, account: String) throws {
+    func write(_ data: Data, account: String, accessibility: KeyAccessibility) throws {
         try lock.withLock {
             guard !_failWrites else { throw Failure() }
+            if _locked.contains(account) { throw LoopStoreError.keychain(errSecInteractionNotAllowed) }
             _log.append("write \(account)")
             items[account] = data
+            _accessibility[account] = accessibility
         }
     }
 
@@ -121,7 +134,10 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
         #expect(loaded.saved(Self.trek.loopId)?.loop.isStarter == true)
         #expect(loaded.saved(Fixtures.loopId)?.loop.isStarter == false)
         #expect(loaded.past.map(\.name) == ["OLD"])
-        #expect(env.secrets.accountList == [Fixtures.loopId.hex, Self.trek.loopId.hex, Self.home.loopId.hex].sorted())
+        #expect(env.secrets.accountList == [
+            Fixtures.loopId.hex, Self.trek.loopId.hex, Self.trek.loopId.hex + ".starter",
+            Self.home.loopId.hex, Self.home.loopId.hex + ".starter",
+        ].sorted())
     }
 
     @Test func theJSONHoldsNoKeyAndNoSigningKey() throws {
@@ -136,9 +152,15 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
                 #expect(!text.contains(signing.rawRepresentation.base64EncodedString()))
             }
         }
-        // The signing key lives in the Keychain with the loop key.
-        #expect(env.secrets.item(Self.trek.loopId.hex) == Self.trek.keyData + Self.trek.signingKey!.rawRepresentation)
+        // The signing key has its own when-unlocked item; the loop key's
+        // stays readable after first unlock.
+        let trek = Self.trek.loopId.hex
+        #expect(env.secrets.item(trek) == Self.trek.keyData)
+        #expect(env.secrets.item(trek + ".starter") == Self.trek.signingKey!.rawRepresentation)
+        #expect(env.secrets.accessibility(trek) == .afterFirstUnlock)
+        #expect(env.secrets.accessibility(trek + ".starter") == .whenUnlocked)
         #expect(env.secrets.item(Fixtures.loopId.hex) == Fixtures.keyBytes)
+        #expect(env.secrets.item(Fixtures.loopId.hex + ".starter") == nil)
     }
 
     @Test func retiringALoopDeletesOnlyItsKey() throws {
@@ -149,8 +171,13 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
         library.retire(Fixtures.loopId, reason: .left, at: Self.t0.addingTimeInterval(600))
         try env.store.save(library)
         #expect(env.secrets.log.filter { $0.hasPrefix("delete") } == ["delete \(Fixtures.loopId.hex)"])
-        #expect(env.secrets.accountList == [Self.trek.loopId.hex, Self.home.loopId.hex].sorted())
+        #expect(env.secrets.accountList == Self.starterAccounts)
         #expect(try env.store.load() == library)
+    }
+
+    /// trek and home, both started here: loop item + signing item each.
+    static var starterAccounts: [String] {
+        [trek.loopId.hex, trek.loopId.hex + ".starter", home.loopId.hex, home.loopId.hex + ".starter"].sorted()
     }
 
     @Test func addingALoopWritesItsKeyFirstAndDeletesNothing() throws {
@@ -161,7 +188,9 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
         try env.store.save(library)
         try library.add(Self.trek, at: Self.t0.addingTimeInterval(1))
         try env.store.save(library)
-        #expect(env.secrets.log == ["write \(Fixtures.loopId.hex)", "write \(Self.trek.loopId.hex)"])
+        #expect(env.secrets.log == [
+            "write \(Fixtures.loopId.hex)", "write \(Self.trek.loopId.hex).starter", "write \(Self.trek.loopId.hex)",
+        ])
         #expect(try env.store.load() == library)
     }
 
@@ -177,7 +206,7 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
         try next.add(Loop.create(name: "NEW", template: .trek, editor: NodeID(8)), at: Self.t0.addingTimeInterval(900))
         #expect(throws: MemoryKeyStorage.Failure.self) { try env.store.save(next) }
         #expect(try env.store.load() == library)
-        #expect(env.secrets.accountList.count == 3)
+        #expect(env.secrets.accountList.count == 5)
     }
 
     @Test func aFailedKeyDeleteStillLeavesAndIsCleanedUpLater() throws {
@@ -193,7 +222,7 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
         env.secrets.failDeletes = false
         try env.store.save(library)
         #expect(!env.secrets.accountList.contains(Fixtures.loopId.hex))
-        #expect(env.secrets.accountList == [Self.trek.loopId.hex, Self.home.loopId.hex].sorted())
+        #expect(env.secrets.accountList == Self.starterAccounts)
     }
 
     @Test func savingTheSameLoopsDoesNotRewriteTheirKeys() throws {
@@ -252,6 +281,107 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
         try FileManager.default.createDirectory(at: garbage.dir, withIntermediateDirectories: true)
         try Data("{".utf8).write(to: garbage.indexURL)
         #expect(throws: (any Error).self) { try garbage.store.load() }
+    }
+
+    // MARK: - Ended loops
+
+    @Test func endedLoopsSurviveRemoveFromHistoryAndRelaunch() throws {
+        let env = Env()
+        defer { env.cleanUp() }
+        var library = try Self.threeLoops()
+        let old = try #require(library.past.first).loopId
+        library.removePast(old)
+        try env.store.save(library)
+        let loaded = try env.store.load()
+        #expect(loaded.past.isEmpty)
+        #expect(loaded.hasEnded(old))
+        #expect(loaded == library)
+    }
+
+    @Test func anIndexWithoutEndedIdsTakesThemFromPast() throws {
+        let env = Env()
+        defer { env.cleanUp() }
+        let library = try Self.threeLoops()
+        try env.store.save(library)
+        // An index written before the set existed.
+        var json = try JSONSerialization.jsonObject(with: Data(contentsOf: env.indexURL)) as! [String: Any]
+        #expect(json["endedLoopIds"] != nil)
+        json["endedLoopIds"] = nil
+        try JSONSerialization.data(withJSONObject: json).write(to: env.indexURL)
+        let loaded = try env.store.load()
+        #expect(loaded.endedLoopIds == Set(library.past.map(\.loopId)))
+    }
+
+    // MARK: - Signing keys
+
+    @Test func aCombinedItemFromAnEarlierBuildMovesItsSigningKeyOnSave() throws {
+        let env = Env()
+        defer { env.cleanUp() }
+        var library = LoopLibrary()
+        try library.add(Self.trek, at: Self.t0)
+        try env.store.save(library)
+        let account = Self.trek.loopId.hex
+        let signing = Self.trek.signingKey!.rawRepresentation
+        // As the first M3.1 builds stored it.
+        try env.secrets.delete(account: account + ".starter")
+        env.secrets.put(Self.trek.keyData + signing, account)
+
+        let loaded = try env.store.load()
+        #expect(loaded.saved(Self.trek.loopId)?.loop.isStarter == true)
+        try env.store.save(loaded)
+        #expect(env.secrets.item(account + ".starter") == signing)
+        #expect(env.secrets.accessibility(account + ".starter") == .whenUnlocked)
+        #expect(env.secrets.item(account) == Self.trek.keyData)
+        #expect(try env.store.load() == library)
+    }
+
+    @Test func aLockedPhoneKeepsTheCombinedItemUntilTheSigningKeyCanMove() throws {
+        let env = Env()
+        defer { env.cleanUp() }
+        let account = Self.trek.loopId.hex
+        let combined = Self.trek.keyData + Self.trek.signingKey!.rawRepresentation
+        var library = LoopLibrary()
+        try library.add(Self.trek, at: Self.t0)
+        try env.store.save(library)
+        try env.secrets.delete(account: account + ".starter")
+        env.secrets.put(combined, account)
+        env.secrets.locked = [account + ".starter"]
+
+        let loaded = try env.store.load()
+        #expect(loaded.saved(Self.trek.loopId)?.loop.isStarter == true) // from the combined item
+        try env.store.save(loaded) // e.g. members seen, in a pocket
+        #expect(env.secrets.item(account) == combined)
+
+        env.secrets.locked = []
+        try env.store.save(loaded)
+        #expect(env.secrets.item(account) == Self.trek.keyData)
+        #expect(env.secrets.item(account + ".starter") == Self.trek.signingKey!.rawRepresentation)
+    }
+
+    @Test func aSigningKeyLockedAwayLoadsTheLoopWithoutItAndKeepsIt() throws {
+        let env = Env()
+        defer { env.cleanUp() }
+        let library = try Self.threeLoops()
+        try env.store.save(library)
+        let account = Self.trek.loopId.hex
+        env.secrets.locked = [account + ".starter"]
+
+        let loaded = try env.store.load()
+        #expect(loaded.saved.count == library.saved.count) // nothing dropped
+        #expect(loaded.saved(Self.trek.loopId)?.loop.isStarter == false)
+        #expect(loaded.saved(Self.home.loopId)?.loop.isStarter == true)
+        try env.store.save(loaded)
+        #expect(!env.secrets.log.contains { $0.hasPrefix("delete") })
+
+        env.secrets.locked = []
+        #expect(try env.store.load() == library) // unlocked: endable again
+    }
+
+    @Test func signingKeyItemIsThisDeviceOnlyWhenUnlocked() {
+        let query = KeychainKeyStorage.addQuery(Data([1]), account: "abc.starter", accessibility: .whenUnlocked)
+        #expect(query[kSecAttrAccessible as String] as? String == kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
+        let update = KeychainKeyStorage.updateAttributes(Data([1]), accessibility: .whenUnlocked)
+        #expect(update[kSecAttrAccessible as String] as? String == kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
     }
 
     // MARK: - Migration from the M3 single-loop file

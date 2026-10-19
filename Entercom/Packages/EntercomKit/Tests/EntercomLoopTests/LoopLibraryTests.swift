@@ -166,6 +166,69 @@ import Testing
         #expect(library.past.map(\.loopId) == [Fixtures.loopId])
     }
 
+    @Test func anEndedLoopStaysRefusedAfterRemoveFromHistory() throws {
+        var library = LoopLibrary()
+        try library.add(StarterFixtures.memberLoop, at: Self.at(0))
+        let end = try LoopEndMessage.payload(ending: StarterFixtures.starterLoop, at: Self.at(1))
+        _ = try library.applyEnd(end, to: Fixtures.loopId)
+        library.removePast(Fixtures.loopId)
+        #expect(library.past.isEmpty)
+        #expect(library.hasEnded(Fixtures.loopId))
+        #expect(throws: LoopLibraryError.ended) { var copy = library; try copy.add(StarterFixtures.memberLoop, at: Self.at(2)) }
+
+        // A loop this device left is not "ended".
+        try library.add(Self.trek, at: Self.at(3))
+        library.retire(Self.trek.loopId, reason: .left, at: Self.at(4))
+        library.removePast(Self.trek.loopId)
+        #expect(!library.hasEnded(Self.trek.loopId))
+    }
+
+    @Test func endedIdsAlsoComeFromPast() {
+        let library = LoopLibrary(past: [
+            PastLoop(loopId: Fixtures.loopId, name: "A", templateId: .ride, keys: [], starterName: "ANA",
+                     startedByYou: false, joinedAt: Self.t0, endedAt: Self.t0, reason: .endedBy("ANA"), members: []),
+            PastLoop(loopId: Self.trek.loopId, name: "B", templateId: .trek, keys: [], starterName: nil,
+                     startedByYou: false, joinedAt: Self.t0, endedAt: Self.t0, reason: .left, members: []),
+        ])
+        #expect(library.endedLoopIds == [Fixtures.loopId])
+    }
+
+    @Test func aV1LoopAdoptsTheStarterFromALaterInviteWithTheSameKey() throws {
+        var library = LoopLibrary()
+        try library.add(Fixtures.loop, at: Self.at(0)) // v1: no starter
+        #expect(library.active?.loop.starter == nil)
+        try library.add(StarterFixtures.memberLoop, at: Self.at(1))
+        #expect(library.active?.loop.starter == StarterFixtures.starter)
+        #expect(library.active?.loop.isStarter == false)
+        #expect(library.active?.joinedAt == Self.at(0)) // history kept
+        // Now the starter's end is honoured.
+        let end = try LoopEndMessage.payload(ending: StarterFixtures.starterLoop, at: Self.at(2))
+        #expect(try library.applyEnd(end, to: Fixtures.loopId) != nil)
+    }
+
+    @Test func aStarterFromAnInviteWithAnotherKeyIsNotAdopted() throws {
+        var library = LoopLibrary()
+        try library.add(Fixtures.loop, at: Self.at(0))
+        let forged = Loop(
+            loopId: Fixtures.loopId, key: SymmetricKey(size: .bits256), config: Fixtures.config(),
+            starter: StarterFixtures.starter
+        )
+        try library.add(forged, at: Self.at(1))
+        #expect(library.active?.loop.starter == nil)
+        #expect(library.active?.loop.keyData == Fixtures.keyBytes)
+    }
+
+    @Test func aSavedStarterIsNeverReplaced() throws {
+        var library = LoopLibrary()
+        try library.add(StarterFixtures.memberLoop, at: Self.at(0))
+        let other = try LoopStarter(
+            publicKey: Curve25519.Signing.PrivateKey().publicKey.rawRepresentation, nodeId: NodeID(9),
+            name: "EVE", startedAt: Self.at(0)
+        )
+        try library.add(Loop(loopId: Fixtures.loopId, key: Fixtures.key, config: Fixtures.config(), starter: other), at: Self.at(1))
+        #expect(library.active?.loop.starter == StarterFixtures.starter)
+    }
+
     @Test func configEditsReplaceTheSavedLoop() throws {
         var library = LoopLibrary()
         try library.add(StarterFixtures.memberLoop, at: Self.at(0))
