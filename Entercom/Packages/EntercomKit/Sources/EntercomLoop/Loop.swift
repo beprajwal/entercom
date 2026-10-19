@@ -49,7 +49,7 @@ public enum TemplateID: UInt8, CaseIterable, Sendable, Codable {
 /// `TextPreset`), so a label is whatever the loop's members agreed on.
 public struct PresetKey: Hashable, Sendable, Codable {
     /// Keeps a key readable on the grid and the preset payload tiny.
-    public static let maxLabelBytes = 16
+    public static let maxLabelBytes = TextPreset.maxLabelBytes
 
     public var label: String
     /// Urgent presets preempt clip playback and get the urgent colour.

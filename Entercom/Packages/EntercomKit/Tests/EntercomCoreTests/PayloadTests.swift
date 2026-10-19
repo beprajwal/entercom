@@ -3,18 +3,53 @@ import Testing
 @testable import EntercomCore
 
 @Suite struct PayloadTests {
-    @Test func presetRoundTripAndIds() throws {
-        #expect(Preset.allCases.map(\.rawValue) == [1, 2, 3, 4, 5, 6])
-        for preset in Preset.allCases {
-            #expect(try Preset.decode(preset.payload) == preset)
-        }
-        #expect(Preset.allCases.filter(\.isUrgent) == [.hazard])
+    @Test func textPresetIsFlagsThenLabel() throws {
+        #expect(TextPreset(label: "HAZARD", urgent: true).payload == Data([1]) + Data("HAZARD".utf8))
+        #expect(TextPreset(label: "LEFT", urgent: false).payload == Data([0]) + Data("LEFT".utf8))
+        #expect(try TextPreset.decode(Data([1]) + Data("HELP".utf8)) == TextPreset(label: "HELP", urgent: true))
+        #expect(TextPreset.maxLabelBytes == 16)
     }
 
-    @Test func presetRejectsBadPayloads() {
-        #expect(throws: PayloadError.unknownPreset(7)) { try Preset.decode(Data([7])) }
-        #expect(throws: PayloadError.malformed) { try Preset.decode(Data()) }
-        #expect(throws: PayloadError.malformed) { try Preset.decode(Data([1, 2])) }
+    @Test func textPresetTruncatesOnACharacterBoundary() throws {
+        // 5 × "🚨" = 20 bytes → 4 × "🚨" = 16 bytes.
+        let preset = TextPreset(label: String(repeating: "🚨", count: 5), urgent: true)
+        #expect(preset.label == String(repeating: "🚨", count: 4))
+        #expect(preset.payload.count == 17)
+        // "ABCDEFGHIJKLMNO" + "é" = 15 + 2 bytes → the é goes, not half of it.
+        let accent = TextPreset(label: "ABCDEFGHIJKLMNOé", urgent: false)
+        #expect(accent.label == "ABCDEFGHIJKLMNO")
+        #expect(try TextPreset.decode(accent.payload) == accent)
+        #expect(TextPreset(label: "SIXTEEN BYTES!!!", urgent: false).label == "SIXTEEN BYTES!!!")
+    }
+
+    @Test func textPresetIgnoresReservedFlagBits() throws {
+        #expect(try TextPreset.decode(Data([0xFE]) + Data("REST".utf8)) == TextPreset(label: "REST", urgent: false))
+        #expect(try TextPreset.decode(Data([0xFF]) + Data("REST".utf8)) == TextPreset(label: "REST", urgent: true))
+    }
+
+    @Test func textPresetRejectsBadPayloads() {
+        #expect(throws: PayloadError.malformed) { try TextPreset.decode(Data()) }
+        #expect(throws: PayloadError.malformed) { try TextPreset.decode(Data([1])) } // no label
+        #expect(throws: PayloadError.tooLong) { try TextPreset.decode(Data([0]) + Data(repeating: 0x41, count: 17)) }
+        #expect(throws: PayloadError.malformed) { try TextPreset.decode(Data([0, 0xFF, 0xFE])) }
+        // A multi-byte character cut in half on the wire is invalid UTF-8.
+        #expect(throws: PayloadError.malformed) { try TextPreset.decode(Data([0]) + Data("é".utf8).prefix(1)) }
+        // M1's one-byte preset ids are not text presets.
+        #expect(throws: PayloadError.malformed) { try TextPreset.decode(Data([2])) }
+    }
+
+    @Test func textPresetSpokenTextIsSentenceCase() {
+        #expect(TextPreset(label: "WHICH WAY?", urgent: false).spokenText == "Which way?")
+        #expect(TextPreset(label: "ON MY WAY", urgent: false).spokenText == "On my way")
+        #expect(TextPreset(label: "HAZARD", urgent: true).spokenText == "Hazard")
+        #expect(TextPreset(label: "ÜBER", urgent: false).spokenText == "Über")
+        #expect(TextPreset(label: "🚨 SOS", urgent: true).spokenText == "🚨 sos")
+    }
+
+    @Test func loopConfigIsTypeSixAndReliableLikePresets() {
+        #expect(MessageType.loopConfig.rawValue == 6)
+        #expect(MessageType.allReliable == [.preset, .loopConfig])
+        #expect(!MessageType.voiceClip.isReliable && !MessageType.ack.isReliable)
     }
 
     @Test func ackIsACountThenBigEndianMsgIds() throws {
