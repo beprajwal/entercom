@@ -254,8 +254,10 @@ import Testing
         // Plain flooding: 5 from node 1 + 4 from each of the 5 others = (N−1)² = 25.
         // Served-link pruning only: node 1 sends 5; node 2 (40 ms) relays to
         // 3–6: 4; node 3 (60 ms) heard 1 and 2, so sends to 4–6: 3; node 4: 2;
-        // node 5: 1; node 6: 0. 5 + 4 + 3 + 2 + 1 = 15.
-        #expect(worst <= 15)
+        // node 5: 1; node 6: 0. 5 + 4 + 3 + 2 + 1 = 15 when the real-time stagger
+        // holds. Under CPU contention relays can reorder (seen 1 in ~30 runs), so
+        // assert "clearly below the storm" with headroom rather than the exact 15.
+        #expect(worst <= 18)
         #expect(worst < 25)
     }
 
