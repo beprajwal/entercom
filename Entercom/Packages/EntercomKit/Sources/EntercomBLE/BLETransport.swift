@@ -20,7 +20,8 @@ enum EntercomGATT {
 /// 1. Central connects, discovers the service, reads CTRL → peer node ID and
 ///    loop tag (`BLECtrl`: `nodeId(8) · loopTag(4)`, M3). A tag that isn't
 ///    one of ours (`LoopTags.accepts`) is another loop's phone: we disconnect
-///    and ignore that peripheral for `ForeignPeers.ttl` (30 s), or until
+///    and ignore that peripheral for `ForeignPeers.ttl` (30 s; longer for a
+///    phone found foreign again: 2 min, then 10 min), or until
 ///    our advertised tag changes (UTC midnight), so strangers never take a
 ///    link slot — or until that phone, as a central, writes a CTRL with our
 ///    tag to us (it has just joined our loop): then it is forgotten at once.
@@ -464,16 +465,14 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
 
     /// A central with our tag wrote CTRL: that phone is in our loop now (a
     /// rider who just joined, refused a moment ago under its old loop's
-    /// tag). Forget every foreign or ignored mark on it — by its identifier
-    /// and by its node — so we may connect to it as central as well.
+    /// tag). Forget its foreign marks — by identifier and by node — and lift
+    /// `ignored` only where it was foreign (`ForeignPeers.forgetJoined`).
     private func forgetForeign(_ id: UUID, node: NodeID) {
-        let cleared = foreign.clear(id, node: node)
-        if !cleared.isEmpty {
+        let before = foreign.count
+        ForeignPeers.forgetJoined(id, node: node, foreign: &foreign, ignored: &ignored)
+        if foreign.count != before {
             EntercomLog.ble.notice("foreign cleared for node \(node.description, privacy: .public)")
         }
-        ignored.remove(id)
-        for other in cleared { ignored.remove(other) }
-        for (other, n) in peripheralNodes where n == node { ignored.remove(other) }
     }
 
     private func abandon(_ p: CBPeripheral, ignore: Bool = false) {
