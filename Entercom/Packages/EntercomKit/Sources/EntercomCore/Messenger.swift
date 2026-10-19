@@ -149,6 +149,15 @@ public struct BroadcastResult: Sendable, Equatable {
 /// (`BLETransport.setVerifiedCheck`). A link the radio doesn't name gets
 /// our hello only after its node's hello has verified it.
 ///
+/// **Hello retry.** A radio may drop the first frames of a link (MPC before
+/// its own `.connected`; a composite link that hides the second radio's
+/// linkUp), and a lost hello leaves the other side unverified for good. So
+/// while a link with a named peer stays unverified we resend our hello
+/// every `helloRetryInterval`, up to `helloAttempts` in all; and a hello
+/// arriving on a link already verified for that node — the peer is still
+/// waiting for ours — is answered with ours, at most once per
+/// `helloAnswerInterval` per link.
+///
 /// **Freshness.** A sealer rejects authentic frames older than its window
 /// (`LoopCipher`: 14 min, or 2 min ahead), so dedup must remember a msgId at
 /// least that long after first sight — window plus future skew — or a frame
@@ -174,6 +183,12 @@ public actor Messenger {
     public static let defaultLinkUpPresenceDelay: Duration = .milliseconds(1500)
     /// Gap between frames replayed to a newly linked neighbour.
     public static let defaultReplayPacing: Duration = .milliseconds(10)
+    /// Gap between hello resends on an unverified link (see "Hello retry").
+    public static let helloRetryInterval: Duration = .seconds(1)
+    /// Hellos sent on an unverified link in all, the first included.
+    public static let helloAttempts = 10
+    /// Least time between answers to hellos on one verified link.
+    public static let helloAnswerInterval: TimeInterval = 2
     /// How long ACKs are gathered (per destination: one direct peer, or the
     /// flood) before going out together in one envelope. A replay delivers
     /// many presets back to back; this turns their ACKs into one message.
@@ -287,6 +302,9 @@ public actor Messenger {
     /// two replays running to the same link.
     private var linkGenerations: [LinkID: UInt64] = [:]
     private var lastGeneration: UInt64 = 0
+    private let helloRetry: Duration?
+    /// When we last answered a hello on a verified link (rate limit).
+    private var helloAnswers: [LinkID: TimeInterval] = [:]
     private var dedup = DedupCache(capacity: Messenger.dedupCapacity, maxAge: Messenger.dedupRetention)
     /// Reliable msgIds only, kept longer than any reliable message lives
     /// (`reliableMaxOriginAge`), so other traffic pushing one out of the
@@ -335,6 +353,10 @@ public actor Messenger {
     /// another node, or from a node other than the one the radio named.
     /// The link stays unverified; a later valid hello can still verify it.
     public private(set) var rejectedHellos = 0
+    /// Hellos resent on a still-unverified link (`helloRetryInterval`).
+    public private(set) var helloRetries = 0
+    /// Hellos sent back for a hello on an already-verified link.
+    public private(set) var helloAnswersSent = 0
     /// Frames other than hello that arrived on a not-yet-verified link and
     /// were ignored (before dedup, so they can't burn a msgId).
     public private(set) var unverifiedFrames = 0
@@ -380,6 +402,8 @@ public actor Messenger {
     ///   - sealer: seals every payload we send and opens every one we get
     ///     (the loop's `LoopCipher`); nil sends and accepts plaintext.
     ///   - liveMaxOriginAge: the live window (see the static of that name).
+    ///   - helloRetry: gap between hello resends on an unverified link
+    ///     (see "Hello retry"); nil sends one hello only.
     public init(
         nodeId: NodeID,
         displayName: String,
@@ -395,8 +419,10 @@ public actor Messenger {
         ackJitter: @escaping @Sendable () -> Duration = { Messenger.randomAckJitter() },
         sleep: (@Sendable (Duration) async -> Void)? = nil,
         sealer: (any PayloadSealer)? = nil,
-        liveMaxOriginAge: TimeInterval = Messenger.liveMaxOriginAge
+        liveMaxOriginAge: TimeInterval = Messenger.liveMaxOriginAge,
+        helloRetry: Duration? = Messenger.helloRetryInterval
     ) {
+        self.helloRetry = helloRetry
         self.nodeId = nodeId
         self.displayName = displayName
         self.transport = transport
@@ -563,7 +589,20 @@ public actor Messenger {
                     self.taskFinished()
                 }
             }
+            EntercomLog.messenger.notice(
+                "linkUp \(info.id.raw, privacy: .public) peer \(info.peer?.description ?? "?", privacy: .public)"
+            )
+            if sealer != nil, helloRetry != nil, let peer = info.peer {
+                let generation = lastGeneration
+                pendingTasks += 1
+                Task {
+                    await self.retryHello(on: info.id, recipient: peer, generation: generation)
+                    self.taskFinished()
+                }
+            }
         case .linkDown(let id):
+            EntercomLog.messenger.notice("linkDown \(id.raw, privacy: .public)")
+            helloAnswers[id] = nil
             if unverified.removeValue(forKey: id) != nil {
                 linkGenerations[id] = nil
                 hellos[id] = nil
@@ -695,7 +734,13 @@ public actor Messenger {
                     return
                 }
                 (node, name) = (envelope.senderId, hello.name)
+                if peers[link]?.nodeId == node, unverified[link] == nil {
+                    answerHello(on: link, from: node, now: now)
+                }
                 if let radioNamed = unverified.removeValue(forKey: link) {
+                    EntercomLog.messenger.notice(
+                        "verified \(link.raw, privacy: .public) node \(node.description, privacy: .public)"
+                    )
                     order.append(link)
                     if radioNamed == nil {
                         // We couldn't address our hello at link-up; now we can.
@@ -1045,6 +1090,33 @@ public actor Messenger {
 
     // MARK: - Hello, presence, roster
 
+    /// Resends our hello while `link` (this incarnation) is unverified.
+    private func retryHello(on link: LinkID, recipient: NodeID, generation: UInt64) async {
+        guard let helloRetry else { return }
+        for _ in 1..<Self.helloAttempts {
+            await pause(helloRetry)
+            guard linkGenerations[link] == generation, unverified[link] != nil else { return }
+            helloRetries += 1
+            await sendHello(to: link, recipient: recipient)
+        }
+        if linkGenerations[link] == generation, unverified[link] != nil {
+            EntercomLog.messenger.notice("hello gave up \(link.raw, privacy: .public) after \(Self.helloAttempts) tries")
+        }
+    }
+
+    /// The peer on verified `link` said hello again: it hasn't verified us
+    /// (our hello was lost). Answer, at most once per `helloAnswerInterval`.
+    private func answerHello(on link: LinkID, from node: NodeID, now: TimeInterval) {
+        if let last = helloAnswers[link], now - last < Self.helloAnswerInterval { return }
+        helloAnswers[link] = now
+        helloAnswersSent += 1
+        pendingTasks += 1
+        Task {
+            await self.sendHello(to: link, recipient: node)
+            self.taskFinished()
+        }
+    }
+
     /// Sealed, the hello is addressed to `recipient` (`Hello.payload(displayName:recipient:)`).
     private func sendHello(to link: LinkID, recipient: NodeID?) async {
         let payload = if sealer != nil, let recipient {
@@ -1056,7 +1128,12 @@ public actor Messenger {
             type: .hello, ttl: 1, msgId: UInt64.random(in: 0...UInt64.max), senderId: nodeId,
             timestampMillis: wallClockMillis(), payload: payload
         )), let frame = try? envelope.encoded() else { return }
-        try? await transport.send(frame, to: link)
+        do {
+            try await transport.send(frame, to: link)
+            EntercomLog.messenger.notice("hello sent \(link.raw, privacy: .public)")
+        } catch {
+            EntercomLog.messenger.notice("hello failed \(link.raw, privacy: .public): \(String(describing: error), privacy: .public)")
+        }
     }
 
     /// Presence after a link comes up or goes down goes out once,

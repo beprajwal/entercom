@@ -4,7 +4,8 @@ import PackageDescription
 // EntercomKit — walkie-talkie slice libraries.
 // Dependency direction is enforced by target dependencies:
 // EntercomBLE / EntercomMPC / EntercomVoice → EntercomCore. Core imports
-// Foundation only (no CoreBluetooth, MultipeerConnectivity or AVFoundation).
+// Foundation (and os for logging) only (no CoreBluetooth, MultipeerConnectivity
+// or AVFoundation).
 let package = Package(
     name: "EntercomKit",
     platforms: [.macOS(.v14), .iOS(.v17)],

@@ -214,8 +214,16 @@ final class SimRadio: @unchecked Sendable {
     private var eventsYieldedLocked = 0
     private var inFlightLocked = 0
     private var transmissionsLocked: [Transmission] = []
+    private var dropFilter: (@Sendable (_ from: Int, _ to: Int, _ frame: Data) -> Bool)?
 
     private struct Directed: Hashable { let from: Int, to: Int }
+
+    /// Frames for which `filter` returns true are lost on the air (never
+    /// delivered, not counted as transmissions) — a radio dropping the first
+    /// frames of a fresh link, say.
+    func dropFrames(where filter: @escaping @Sendable (_ from: Int, _ to: Int, _ frame: Data) -> Bool) {
+        lock.withLock { dropFilter = filter }
+    }
 
     init(
         linkDelay: @escaping @Sendable (_ from: Int, _ to: Int) -> Duration = { _, _ in .zero },
@@ -339,6 +347,7 @@ final class SimRadio: @unchecked Sendable {
     private func deliverLocked(_ frame: Data, from node: Int, to target: Int) throws {
         try checkLocked(from: node, to: target)
         guard let destination = weakTransports[target]?.value else { throw TransportError.noSuchLink }
+        if let dropFilter, dropFilter(node, target, frame) { return }
         destination.receivedLocked.append(frame)
         transmissionsLocked.append(Transmission(from: node, to: target, frame: frame))
         yieldLocked(.frame(SimTransport.link(to: node), frame), to: destination)
