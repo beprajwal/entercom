@@ -91,8 +91,6 @@ public final class HandsFreeEngine {
     /// listen-open cue out (a beep, no words), so "entercom hazard" said in
     /// one breath still works.
     @ObservationIgnored public var isEcho: (() -> Bool)?
-    /// When (`systemUptime`) our own audio was last heard sounding.
-    public private(set) var lastOwnAudio: TimeInterval?
     /// How often `isEcho` is sampled while the mic runs.
     public static let echoSampling: Duration = .milliseconds(40)
 
@@ -263,7 +261,8 @@ public final class HandsFreeEngine {
         echoSampler?.cancel()
         echoSampler = Task { [weak self] in
             while !Task.isCancelled {
-                self?.sampleOwnAudio()
+                guard let self else { break }
+                self.sampleOwnAudio()
                 try? await Task.sleep(for: Self.echoSampling)
             }
         }
@@ -296,7 +295,6 @@ public final class HandsFreeEngine {
     private func sampleOwnAudio() {
         guard let pipeline else { return }
         let playing = isEcho?() ?? false
-        if playing { lastOwnAudio = now() }
         ownAudio.mark(playing: playing, at: pipeline.audioNow)
     }
 
