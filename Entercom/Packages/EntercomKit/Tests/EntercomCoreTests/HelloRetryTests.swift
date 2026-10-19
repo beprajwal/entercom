@@ -1,0 +1,95 @@
+import Foundation
+import Testing
+@testable import EntercomCore
+import EntercomLoop
+
+/// "Hello retry" (Messenger): a lost hello must not leave a link unverified.
+@Suite struct HelloRetryTests {
+    static func isHello(_ frame: Data) -> Bool {
+        (try? Envelope.decodeHeader(frame))?.rawType == MessageType.hello.rawValue
+    }
+
+    /// Lets through everything but the first `count` hellos from → to.
+    final class HelloDropper: @unchecked Sendable {
+        private let lock = NSLock()
+        private var left: Int
+        init(_ count: Int) { left = count }
+        func drop(_ frame: Data) -> Bool {
+            guard HelloRetryTests.isHello(frame) else { return false }
+            return lock.withLock {
+                guard left > 0 else { return false }
+                left -= 1
+                return true
+            }
+        }
+    }
+
+    @Test func aLostFirstHelloStillVerifiesBothSidesWithinSeconds() async {
+        let sim = MeshSim(count: 2)
+        let dropper = HelloDropper(1)
+        sim.radio.dropFrames { from, to, frame in from == 1 && to == 2 && dropper.drop(frame) }
+        sim.connect(1, 2)
+        #expect(await sim.settle()) // both list each other: both verified
+        #expect(sim[1].messenger.isVerified(NodeID(2)))
+        #expect(sim[2].messenger.isVerified(NodeID(1)))
+        // 2 never got 1's hello: it resent its own, and 1 answered.
+        #expect(await sim[2].messenger.helloRetries >= 1)
+        #expect(await sim[1].messenger.helloAnswersSent == 1)
+        #expect(sim.scheduler.now <= .seconds(3))
+        #expect(await sim.idle()) // retries stop once verified
+    }
+
+    @Test func severalLostHellosAreStillRecovered() async {
+        let sim = MeshSim(count: 2)
+        let dropper = HelloDropper(4)
+        sim.radio.dropFrames { _, _, frame in dropper.drop(frame) }
+        sim.connect(1, 2)
+        #expect(await sim.settle())
+        #expect(sim[1].messenger.isVerified(NodeID(2)) && sim[2].messenger.isVerified(NodeID(1)))
+        #expect(await sim.idle())
+    }
+
+    @Test func noRetriesWhenNothingIsLost() async {
+        let sim = MeshSim(count: 2)
+        sim.connect(1, 2)
+        #expect(await sim.settle())
+        #expect(await sim.idle())
+        for node in [sim[1], sim[2]] {
+            #expect(await node.messenger.helloRetries == 0)
+            #expect(await node.messenger.helloAnswersSent == 0)
+        }
+    }
+
+    @Test func aStrangerIsTriedTenTimesThenLeftAlone() async {
+        // Node 2 is in another loop: its hellos never open for node 1, and
+        // 1's never for 2. Each side gives up after `helloAttempts`.
+        let sim = MeshSim(count: 2, sealer: { $0 == 1 ? MeshSim.loopSealer : LoopMeshTests.otherLoop })
+        sim.connect(1, 2)
+        #expect(await sim.idle())
+        #expect(await sim[1].messenger.helloRetries == Messenger.helloAttempts - 1)
+        #expect(sim.radio.transmissions.filter { $0.from == 1 && Self.isHello($0.frame) }.count == Messenger.helloAttempts)
+        #expect(await sim[1].messenger.currentPeers.isEmpty)
+    }
+
+    @Test func helloAnswersAreRateLimitedPerLink() async throws {
+        let clock = ManualClock()
+        let (t, m, _) = SealingTests.scripted(clock: clock)
+        let link = VerificationTests.l1
+        #expect(try await VerificationTests.verified(link, as: 5, on: t, m))
+        func hellosSent() -> Int { t.sent.filter { $0.link == link && Self.isHello($0.frame) }.count }
+        #expect(await idle(m) { t.emittedFrames })
+        let base = hellosSent()
+        // 5 says hello again: it hasn't heard ours. Answered once…
+        t.emit(.frame(link, try VerificationTests.hello(from: 5, to: 1, msgId: 901)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(hellosSent() == base + 1)
+        t.emit(.frame(link, try VerificationTests.hello(from: 5, to: 1, msgId: 902)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(hellosSent() == base + 1) // …not again within 2 s
+        clock.advance(by: Messenger.helloAnswerInterval)
+        t.emit(.frame(link, try VerificationTests.hello(from: 5, to: 1, msgId: 903)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(hellosSent() == base + 2)
+        #expect(await m.helloAnswersSent == 2)
+    }
+}
