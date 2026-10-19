@@ -1,0 +1,31 @@
+Entercom/Packages/EntercomKit/Sources/EntercomMPC/MPCPairingRadio.swift
+  s_cc7d6cfac4ebeb::t_0e7fd5942ce7cc 1-192
+Entercom/Packages/EntercomKit/Tests/EntercomMPCTests/DiscoveryTests.swift
+  s_cc7d6cfac4ebeb::t_c8c7cd17eca994 25-36
+Entercom/Packages/EntercomKit/Sources/EntercomBLE/BLEPairingRadio.swift
+  s_cc7d6cfac4ebeb::t_f8e274e3812aed 1-292
+Entercom/Packages/EntercomKit/Sources/EntercomCore/PairingRadio.swift
+  s_cc7d6cfac4ebeb::t_47dcc6ffd3b7d2 1-46
+Entercom/Packages/EntercomKit/Tests/EntercomLoopTests/PairingLinkTests.swift
+  s_cc7d6cfac4ebeb::t_cb82c999c24373 1-238,244-301
+  s_cc7d6cfac4ebeb::t_c0793b03ed4101 239-243
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/PairingLink.swift
+  s_cc7d6cfac4ebeb::t_562805239dc37e 165-168
+  s_cc7d6cfac4ebeb::t_23306b561c8d47 1-164,169-277
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e817c54d8e10184e34ac63d9ae9b727caeb2cb9b",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
