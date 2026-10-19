@@ -105,7 +105,9 @@ public struct VoiceClip: Equatable, Sendable {
         var r = ByteReader(payload)
         guard let codec = r.u8(), let frameMs = r.u8(), let count = r.u16() else { throw PayloadError.malformed }
         var packets: [Data] = []
-        packets.reserveCapacity(Int(count))
+        // `count` comes from untrusted radio bytes: each packet needs ≥ 2 bytes
+        // (its length prefix), so never reserve more than the input can hold.
+        packets.reserveCapacity(min(Int(count), r.remaining / 2))
         for _ in 0..<count {
             guard let len = r.u16(), let bytes = r.bytes(Int(len)) else { throw PayloadError.malformed }
             packets.append(bytes)
