@@ -1,0 +1,109 @@
+@preconcurrency import AVFoundation
+import Foundation
+
+/// Captures the microphone as mono 16 kHz Float32 while PTT is held.
+/// Audio is collected in memory and encoded once on `stop()`.
+@MainActor
+public final class VoiceRecorder {
+    public static let maxSeconds: Double = 10
+    public static let minSeconds: Double = 0.3
+
+    public enum RecorderError: Error {
+        case converterUnavailable
+    }
+
+    private let engine = AVAudioEngine()
+    private var collector: SampleCollector?
+
+    public init() {}
+
+    public var isRecording: Bool { collector != nil }
+
+    public func start() throws {
+        guard collector == nil else { return }
+        let input = engine.inputNode
+        let inputFormat = input.outputFormat(forBus: 0)
+        guard let converter = AVAudioConverter(from: inputFormat, to: OpusCodec.pcmFormat) else {
+            throw RecorderError.converterUnavailable
+        }
+        let collector = SampleCollector(
+            converter: converter, maxSamples: Int(Self.maxSeconds * OpusCodec.sampleRate)
+        )
+        input.installTap(onBus: 0, bufferSize: 1_024, format: inputFormat) { buffer, _ in
+            collector.append(buffer)
+        }
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            throw error
+        }
+        self.collector = collector
+    }
+
+    /// Stops capture; returns everything recorded (capped at `maxSeconds`).
+    public func stop() -> [Float] {
+        guard let collector else { return [] }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        self.collector = nil
+        return collector.drain()
+    }
+}
+
+/// Resamples tap buffers to 16 kHz mono and accumulates them. The tap block
+/// runs on a real-time audio thread while `drain()` runs on the main actor,
+/// so state is lock-guarded — hence `@unchecked Sendable`.
+private final class SampleCollector: @unchecked Sendable {
+    private let lock = NSLock()
+    private let converter: AVAudioConverter
+    private let maxSamples: Int
+    private var samples: [Float] = []
+
+    init(converter: AVAudioConverter, maxSamples: Int) {
+        self.converter = converter
+        self.maxSamples = maxSamples
+        samples.reserveCapacity(maxSamples)
+    }
+
+    func append(_ buffer: AVAudioPCMBuffer) {
+        let ratio = OpusCodec.sampleRate / buffer.format.sampleRate
+        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 32
+        guard let out = AVAudioPCMBuffer(pcmFormat: OpusCodec.pcmFormat, frameCapacity: capacity) else { return }
+        let feed = OneShotFeed(buffer)
+        var error: NSError?
+        lock.lock()
+        defer { lock.unlock() }
+        // `.noDataNow` (not end-of-stream) keeps the converter's resampler
+        // state alive across tap buffers.
+        _ = converter.convert(to: out, error: &error) { _, status in feed.next(status) }
+        guard error == nil, out.frameLength > 0, samples.count < maxSamples else { return }
+        let take = min(Int(out.frameLength), maxSamples - samples.count)
+        samples.append(contentsOf: UnsafeBufferPointer(start: out.floatChannelData![0], count: take))
+    }
+
+    func drain() -> [Float] {
+        lock.lock()
+        defer { lock.unlock() }
+        defer { samples = [] }
+        return samples
+    }
+}
+
+/// Supplies one buffer to a converter input block, then `.noDataNow`.
+/// Only touched synchronously inside one `convert` call.
+private final class OneShotFeed: @unchecked Sendable {
+    private var buffer: AVAudioPCMBuffer?
+    init(_ buffer: AVAudioPCMBuffer) { self.buffer = buffer }
+
+    func next(_ status: UnsafeMutablePointer<AVAudioConverterInputStatus>) -> AVAudioBuffer? {
+        guard let b = buffer else {
+            status.pointee = .noDataNow
+            return nil
+        }
+        buffer = nil
+        status.pointee = .haveData
+        return b
+    }
+}
