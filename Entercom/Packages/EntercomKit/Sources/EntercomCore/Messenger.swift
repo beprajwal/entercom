@@ -156,6 +156,16 @@ public actor Messenger {
     /// silent longer are not counted against delivery.
     static let expectedMinSegments = 2
 
+    /// The default `sleep`: real time. Via `Task.sleep(nanoseconds:)`: with
+    /// this toolchain (Xcode's Swift 6.2), `Task.sleep(for:)` reached through
+    /// a stored async closure corrupts the task allocator ("freed pointer
+    /// was not the last allocation", SIGBUS).
+    public static func realSleep(_ duration: Duration) async {
+        let (seconds, attoseconds) = duration.components
+        let nanoseconds = max(0, seconds) * 1_000_000_000 + attoseconds / 1_000_000_000
+        try? await Task.sleep(nanoseconds: UInt64(nanoseconds))
+    }
+
     /// A uniformly random delay within `relayDelayRange`, at millisecond resolution.
     public static func randomRelayDelay() -> Duration { random(in: relayDelayRange) }
 
@@ -192,6 +202,9 @@ public actor Messenger {
     private let replayPacing: Duration
     private let ackWindow: Duration
     private let ackJitter: @Sendable () -> Duration
+    /// Every wait but the presence timer's: relay, link-up presence, ACK
+    /// window, replay pacing. Tests drive it from a virtual clock.
+    private nonisolated let sleeper: @Sendable (Duration) async -> Void
 
     private var peers: [LinkID: Peer] = [:]
     private var order: [LinkID] = []
@@ -242,8 +255,12 @@ public actor Messenger {
     /// Frames taken off the transport so far. Lets tests tell when a node has
     /// caught up with everything its radio delivered.
     private(set) var framesHandled = 0
-    /// Relay, hello and presence tasks spawned but not yet finished. Lets
-    /// tests wait for a node to go quiet without sleeping a fixed time.
+    /// Transport events (link changes and frames) taken off so far.
+    private(set) var eventsHandled = 0
+    /// Relay, hello, presence, ACK and replay tasks spawned but not yet
+    /// finished, plus broadcasts in progress. Lets tests wait for a node to
+    /// go quiet without sleeping a fixed time, and lets a simulator tell
+    /// that every unfinished task is parked in `sleep`.
     private(set) var pendingTasks = 0
 
     /// - Parameters:
@@ -256,6 +273,8 @@ public actor Messenger {
     ///     `presenceInterval`. Tests turn it off and call `tickPresence()`.
     ///   - ackWindow: how long ACKs to one destination are gathered into one envelope.
     ///   - ackJitter: extra random wait per ACK batch; `randomAckJitter()` by default.
+    ///   - sleep: how every wait except the presence timer's is slept
+    ///     (`Task.sleep` by default); a simulator can run them on virtual time.
     public init(
         nodeId: NodeID,
         displayName: String,
@@ -268,7 +287,8 @@ public actor Messenger {
         runsPresenceTimer: Bool = true,
         replayPacing: Duration = Messenger.defaultReplayPacing,
         ackWindow: Duration = Messenger.defaultAckWindow,
-        ackJitter: @escaping @Sendable () -> Duration = { Messenger.randomAckJitter() }
+        ackJitter: @escaping @Sendable () -> Duration = { Messenger.randomAckJitter() },
+        sleep: @escaping @Sendable (Duration) async -> Void = Messenger.realSleep
     ) {
         self.nodeId = nodeId
         self.displayName = displayName
@@ -282,6 +302,7 @@ public actor Messenger {
         self.replayPacing = replayPacing
         self.ackWindow = ackWindow
         self.ackJitter = ackJitter
+        sleeper = sleep
         roster = Roster(localNode: nodeId)
         reachability = ReachabilityView(now: monotonicSeconds)
         (events, continuation) = AsyncStream.makeStream(of: MessengerEvent.self)
@@ -336,6 +357,9 @@ public actor Messenger {
     /// goes out, so no ACK can arrive ahead of its tracking entry.
     @discardableResult
     public func broadcast(_ type: MessageType, payload: Data) async throws -> BroadcastResult {
+        // Counted like a spawned task while it sends.
+        pendingTasks += 1
+        defer { pendingTasks -= 1 }
         let envelope = Envelope(
             type: type, ttl: Self.defaultTTL, msgId: UInt64.random(in: 0...UInt64.max), senderId: nodeId,
             timestampMillis: wallClockMillis(), payload: payload
@@ -373,6 +397,7 @@ public actor Messenger {
     // MARK: - Inbound
 
     private func handle(_ event: TransportEvent) async {
+        eventsHandled += 1
         switch event {
         case .linkUp(let info):
             if peers[info.id] == nil { order.append(info.id) }
@@ -565,7 +590,7 @@ public actor Messenger {
         // not wait on any link's backpressure.
         pendingTasks += 1
         Task {
-            if delay > .zero { try? await Task.sleep(for: delay) }
+            if delay > .zero { await self.pause(delay) }
             await self.finishRelay(msgId: msgId, sender: sender, upstream: upstream, frame: frame)
             self.taskFinished()
         }
@@ -597,6 +622,9 @@ public actor Messenger {
     }
 
     private func taskFinished() { pendingTasks -= 1 }
+
+    /// Waits `duration` by the injected sleeper, off the actor.
+    private nonisolated func pause(_ duration: Duration) async { await sleeper(duration) }
 
     // MARK: - Reliable delivery
 
@@ -693,7 +721,7 @@ public actor Messenger {
             copy.flags |= Envelope.replayedFlag
             guard let frame = try? copy.encoded() else { continue }
             if sentAny, replayPacing > .zero {
-                try? await Task.sleep(for: replayPacing)
+                await pause(replayPacing)
                 guard linkGenerations[link] == generation else {
                     replayStore.modify(msgId, now: monotonicSeconds()) { _ = $0.holders.remove(peer) }
                     return
@@ -744,7 +772,7 @@ public actor Messenger {
         // any link's backpressure.
         pendingTasks += 1
         Task {
-            if wait > .zero { try? await Task.sleep(for: wait) }
+            if wait > .zero { await self.pause(wait) }
             await self.flushAcks(route)
             self.taskFinished()
         }
@@ -789,7 +817,7 @@ public actor Messenger {
         let delay = linkUpPresenceDelay
         pendingTasks += 1
         Task {
-            if delay > .zero { try? await Task.sleep(for: delay) }
+            if delay > .zero { await self.pause(delay) }
             self.linkUpPresencePending = false
             await self.broadcastPresence()
             self.taskFinished()

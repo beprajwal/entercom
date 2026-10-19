@@ -610,7 +610,7 @@ import Testing
         let count = try await Self.ackCostOfOnePreset(sim, riders: 5)
         print("ACK transmissions, full mesh of 6:", count)
         // Every rider is the sender's direct peer: one ttl-1 ACK each.
-        #expect(count <= 5)
+        #expect(count == 5)
     }
 
     /// Line 1 – … – n, preset from 1: rider k is k − 1 hops out. Rider 2 acks
