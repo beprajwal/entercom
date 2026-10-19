@@ -11,7 +11,7 @@ struct RideView: View {
     var body: some View {
         VStack(spacing: 14) {
             header
-            RosterStrip(peers: model.peers)
+            RosterStrip(roster: model.roster)
             TrafficLCD(lines: model.traffic)
             PresetGrid(enabled: model.canTalk) { model.send($0) }
             PTTPlate(
@@ -51,13 +51,15 @@ struct RideView: View {
     }
 }
 
-/// Zone A: one plate per connected rider. Link indicator = plate colour.
+/// Zone A: one plate per rider reachable across the mesh: call sign, then
+/// four signal-age bars (fresh 4, tan 2, orange 1 = lost rider), and a
+/// `·N` badge when the rider is more than one hop away.
 struct RosterStrip: View {
-    let peers: [Peer]
+    let roster: [RosterEntry]
 
     var body: some View {
         HStack(spacing: 8) {
-            if peers.isEmpty {
+            if roster.isEmpty {
                 Text("NO PEERS")
                     .font(Theme.operatorFont(15))
                     .tracking(3)
@@ -65,22 +67,58 @@ struct RosterStrip: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .background(Chamfer(cut: 6).fill(Theme.oliveDark))
             } else {
-                ForEach(peers, id: \.link) { peer in
-                    HStack(spacing: 6) {
-                        Rectangle().fill(Theme.fresh).frame(width: 8, height: 20)
-                        Text((peer.name ?? "…").uppercased())
-                            .font(Theme.operatorFont(15))
-                            .tracking(2)
-                            .lineLimit(1)
+                // Segment counts age without events; redraw every 5 s.
+                TimelineView(.periodic(from: .now, by: 5)) { _ in
+                    let now = ProcessInfo.processInfo.systemUptime
+                    HStack(spacing: 8) {
+                        ForEach(roster, id: \.nodeId) { entry in
+                            RosterPlate(entry: entry, segments: entry.segments(now: now))
+                        }
+                        Spacer(minLength: 0)
                     }
-                    .foregroundStyle(Theme.paper)
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 44)
-                    .background(Chamfer(cut: 6).fill(Theme.oliveDark))
                 }
-                Spacer(minLength: 0)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clipped()
+    }
+}
+
+struct RosterPlate: View {
+    let entry: RosterEntry
+    let segments: Int
+
+    private var fill: Color {
+        switch segments {
+        case 4...: Theme.fresh
+        case 2...: Theme.tan
+        default: Theme.signalOrange
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text((entry.name ?? "…").uppercased())
+                .font(Theme.operatorFont(15))
+                .tracking(2)
+                .lineLimit(1)
+            if entry.hops > 1 {
+                Text("·\(entry.hops)")
+                    .font(Theme.machineFont(11))
+                    .foregroundStyle(Theme.lcdText)
+            }
+            HStack(spacing: 2) {
+                ForEach(0..<4, id: \.self) { i in
+                    Rectangle()
+                        .fill(i < segments ? fill : Theme.olive)
+                        .frame(width: 3, height: 18)
+                }
+            }
+        }
+        .foregroundStyle(Theme.paper)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 44)
+        .background(Chamfer(cut: 6).fill(Theme.oliveDark))
     }
 }
 
