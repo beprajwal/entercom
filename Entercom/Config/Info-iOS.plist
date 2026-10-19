@@ -26,6 +26,8 @@
 	<array>
 		<string>_entercom._tcp</string>
 		<string>_entercom._udp</string>
+		<string>_entercom-pair._tcp</string>
+		<string>_entercom-pair._udp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Entercom finds nearby riders over the local network.</string>
