@@ -1,7 +1,8 @@
 import Foundation
 
-/// A neighbour as the message layer sees it. `nodeId`/`name` stay nil until
-/// that peer's hello arrives.
+/// A neighbour as the message layer sees it. `nodeId` comes from the link
+/// itself when the transport names its peer (`LinkInfo.peer`), else from the
+/// peer's hello; `name` always comes from hello. Both nil until known.
 public struct Peer: Sendable, Equatable {
     public var link: LinkID
     public var nodeId: NodeID?
@@ -346,7 +347,9 @@ public actor Messenger {
         switch event {
         case .linkUp(let info):
             if peers[info.id] == nil { order.append(info.id) }
-            peers[info.id] = Peer(link: info.id)
+            // Known at link-up when the radio names its peer, so ACK routing,
+            // originator skip and holder tracking work before any hello.
+            peers[info.id] = Peer(link: info.id, nodeId: info.peer)
             lastGeneration += 1
             let generation = lastGeneration
             linkGenerations[info.id] = generation
@@ -419,14 +422,17 @@ public actor Messenger {
                 return
             }
             guard var peer = peers[link] else { return } // checked above; unreachable
-            peer.nodeId = envelope.senderId
+            // The radio's own handshake outranks a claim inside a frame: a
+            // link the transport identified keeps that identity.
+            let node = peer.nodeId ?? envelope.senderId
+            peer.nodeId = node
             peer.name = name
             peers[link] = peer
             publishPeers()
             // Link-local by definition (sent with ttl 1), so always one hop.
             roster.heard(node: envelope.senderId, name: name, hops: 1, at: now)
             publishRosterIfChanged()
-            startReplay(to: link, peer: envelope.senderId, now: now)
+            startReplay(to: link, peer: node, now: now)
             return // never forwarded
         case .presence:
             guard let name = try? Presence.decode(envelope.payload) else {

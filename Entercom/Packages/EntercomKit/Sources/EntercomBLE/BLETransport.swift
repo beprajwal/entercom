@@ -149,7 +149,8 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
             linkDown(stale.id)
         }
         links[link.id] = link
-        continuation.yield(.linkUp(LinkInfo(id: link.id, capabilities: Self.capabilities)))
+        // The CTRL handshake already told us who this is.
+        continuation.yield(.linkUp(LinkInfo(id: link.id, capabilities: Self.capabilities, peer: link.peerNode)))
     }
 
     private func linkDown(_ id: LinkID) {

@@ -333,6 +333,42 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         }
     }
 
+    // MARK: - Link identity (M2.3 §1)
+
+    @Test func linkPeerNamesTheNodeBeforeHello() async throws {
+        let (t, m, _) = Self.scripted()
+        let l1 = LinkID("L1")
+        t.emit(.linkUp(LinkInfo(id: l1, capabilities: Self.caps, peer: NodeID(9))))
+        #expect(await eventually { await m.currentPeers.first { $0.link == l1 }?.nodeId == NodeID(9) })
+        #expect(await m.currentPeers.first?.name == nil) // the name still comes from hello
+    }
+
+    @Test func helloNamesButDoesNotOverrideTheLinkPeer() async throws {
+        let (t, m, _) = Self.scripted()
+        let l1 = LinkID("L1")
+        t.emit(.linkUp(LinkInfo(id: l1, capabilities: Self.caps, peer: NodeID(9))))
+        t.emit(.frame(l1, try Self.frame(.hello, msgId: 1, sender: 8, ttl: 1)))
+        #expect(await eventually { await m.currentPeers.first?.name == "N8" })
+        #expect(await m.currentPeers.first?.nodeId == NodeID(9))
+    }
+
+    @Test func linkPeerRoutesTheAckDirectlyWithoutHello() async throws {
+        let (t, m, _) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        t.emit(.linkUp(LinkInfo(id: l1, capabilities: Self.caps, peer: NodeID(9))))
+        t.emit(.linkUp(LinkInfo(id: l2, capabilities: Self.caps, peer: NodeID(5))))
+        #expect(await eventually { await m.currentPeers.count == 2 })
+        // Node 9's own preset, on its own link, before any hello from it.
+        t.emit(.frame(l1, try Self.frame(msgId: 700, sender: 9, ttl: 8)))
+
+        #expect(await idle(m) { t.emittedFrames })
+        let acks = t.sent.filter { Self.type(of: $0.frame) == .ack }
+        #expect(acks.map(\.link) == [l1])
+        #expect(acks.compactMap { try? Envelope.decode($0.frame).ttl } == [1])
+        // And the relay doesn't go back to the originator either.
+        #expect(t.sent(msgId: 700) == [l2])
+    }
+
     @Test func relayNeverGoesBackToTheOriginator() async throws {
         let (t, m, _) = Self.scripted()
         let l1 = LinkID("L1"), l2 = LinkID("L2"), l3 = LinkID("L3")
