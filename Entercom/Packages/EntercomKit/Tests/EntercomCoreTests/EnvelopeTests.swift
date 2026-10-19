@@ -86,6 +86,39 @@ import Testing
         #expect(throws: Envelope.EncodeError.payloadTooLarge(Envelope.maxPayload + 1)) { try e.encoded() }
     }
 
+    @Test func headerDecodeAcceptsUnknownTypes() throws {
+        var t9 = Self.golden
+        t9[1] = 9
+        Self.fixCRC(&t9)
+        let raw = try Envelope.decodeHeader(Data(t9))
+        #expect(raw.rawType == 9)
+        #expect(raw.ttl == 1)
+        #expect(raw.msgId == Self.sample.msgId)
+        #expect(raw.senderId == Self.sample.senderId)
+        #expect(raw.timestampMillis == Self.sample.timestampMillis)
+        #expect(raw.payload == Data([0x02]))
+        // Re-encodes byte for byte, so an unknown type can be relayed intact.
+        #expect(try raw.encoded() == Data(t9))
+    }
+
+    @Test func headerDecodeMatchesFullDecodeForKnownTypes() throws {
+        let raw = try Envelope.decodeHeader(Data(Self.golden))
+        #expect(raw.rawType == MessageType.preset.rawValue)
+        #expect(Envelope(raw) == Self.sample)
+    }
+
+    @Test func headerDecodeStillRejectsDamage() {
+        var corrupt = Self.golden
+        corrupt[5] ^= 0xFF
+        #expect(throws: Envelope.DecodeError.badCRC) { try Envelope.decodeHeader(Data(corrupt)) }
+        var v2 = Self.golden
+        v2[0] = 2
+        Self.fixCRC(&v2)
+        #expect(throws: Envelope.DecodeError.unsupportedVersion(2)) { try Envelope.decodeHeader(Data(v2)) }
+        #expect(throws: Envelope.DecodeError.lengthMismatch) { try Envelope.decodeHeader(Data(Self.golden + [0xAA])) }
+        #expect(throws: Envelope.DecodeError.tooShort) { try Envelope.decodeHeader(Data(Self.golden.prefix(31))) }
+    }
+
     /// Recomputes the header CRC after a deliberate field edit, so a test can
     /// reach the version/type checks that sit behind the CRC check.
     static func fixCRC(_ bytes: inout [UInt8]) {
