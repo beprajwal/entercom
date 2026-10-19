@@ -1,0 +1,30 @@
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/MessengerTests.swift
+  s_cc7d6cfac4ebeb::t_e531406185ef41 487-529
+Entercom/Packages/EntercomKit/Sources/EntercomCore/CompositeTransport.swift
+  s_cc7d6cfac4ebeb::t_69fec29b78f221 71-77
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Messenger.swift
+  s_cc7d6cfac4ebeb::t_69fec29b78f221 214-215,285,289-299,385,406,469,484,821-860
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/CompositeTransportTests.swift
+  s_cc7d6cfac4ebeb::t_e531406185ef41 112-123
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_c1e4539a5cfed8 132-134,136-143,145,149-154
+  s_cc7d6cfac4ebeb::t_aa3ef9515cfa22 135,144,146
+Entercom/Packages/EntercomKit/Sources/EntercomBLE/BLETransport.swift
+  s_cc7d6cfac4ebeb::t_c1e4539a5cfed8 83,135-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0df104bfd5038c659143a54718f635419802ea34",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
