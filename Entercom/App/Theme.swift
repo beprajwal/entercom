@@ -14,6 +14,9 @@ enum Theme {
     static let surface = Color(light: 0xE6DFC8, dark: 0x39422F)
     /// Roster plates, inset panels, key shadow base.
     static let panel = Color(light: 0xD6CEB4, dark: 0x272E21)
+    /// The 4 pt base edge under a pressable plate: always darker than the key,
+    /// so depth reads correctly in light mode too.
+    static let keyEdge = Color(light: 0xA39B80, dark: 0x272E21)
     /// Idle keys, SET.
     static let key = Color(light: 0xC9C1A6, dark: 0x4C5740)
     /// Text on surface, panels and keys.
@@ -28,7 +31,9 @@ enum Theme {
 
     /// Hold-to-talk plate at rest.
     static let pttFill = Color(light: 0x39422F, dark: 0xCF9B3A)
-    static let pttInk = Color(hex: 0xE6DFC8)
+    /// Dark ink on the tan dark-mode plate (5.6:1); paper on the olive light-mode plate (7.9:1).
+    /// Paper on tan was only 1.9:1 — illegible on the main control.
+    static let pttInk = Color(light: 0xE6DFC8, dark: 0x272E21)
 
     /// Urgent only: hazard key, ON AIR, lost rider. Light ink is white,
     /// the only ink that reaches 4.5:1 on this orange.
@@ -158,7 +163,7 @@ struct PlateButtonStyle: ButtonStyle {
             .foregroundStyle(ink)
             .frame(maxWidth: .infinity, minHeight: 64)
             .background(Chamfer().fill(fill))
-            .background(Chamfer().fill(Theme.panel).offset(y: pressed ? 0 : 4))
+            .background(Chamfer().fill(Theme.keyEdge).offset(y: pressed ? 0 : 4))
             .offset(y: pressed ? 4 : 0)
             .padding(.bottom, 4)
     }
