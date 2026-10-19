@@ -1,0 +1,25 @@
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/CompositeTransportTests.swift
+  s_cc7d6cfac4ebeb::t_3dc556cfe78f8f 86-95,104,126,128,146,148,165,174
+  s_cc7d6cfac4ebeb::t_256d9053dd25a4 156-158
+  s_cc7d6cfac4ebeb::t_2d71f9f13b1d93 1-85,96-103,105-125,127,129-145,147,149-155,159-164,166-173,175-263
+Entercom/Packages/EntercomKit/Sources/EntercomCore/CompositeTransport.swift
+  s_cc7d6cfac4ebeb::t_fd5efd6d6586c0 3-173
+  s_cc7d6cfac4ebeb::t_b30be4dc3104b9 1-2
+  s_cc7d6cfac4ebeb::t_424895db46ca38 174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "29ed039c5d639fbac38d44273418767e366f468f",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}

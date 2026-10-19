@@ -1,0 +1,26 @@
+Entercom/Packages/EntercomKit/Sources/EntercomBLE/LinkSelector.swift
+  s_cc7d6cfac4ebeb::t_94c45f001ddfd5 2-17,19-23,25-61
+  s_cc7d6cfac4ebeb::t_15fdfa8fcf4f45 1,18,24,62
+Entercom/Packages/EntercomKit/Tests/EntercomBLETests/LinkSelectorTests.swift
+  s_cc7d6cfac4ebeb::t_81912279bd70b5 1-51,53-108
+  s_cc7d6cfac4ebeb::t_e3c739644fd719 52
+Entercom/Packages/EntercomKit/Sources/EntercomBLE/BLETransport.swift
+  s_cc7d6cfac4ebeb::t_073a686a8b2e60 33-43,66-73,101-103,105,115,119-125,130-131,238-300,328-334,417-420
+  s_cc7d6cfac4ebeb::t_e2cca3d1ed30d4 421
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "75acee21bc5caeeb6da5d1887a9201cf00ad07dc",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
