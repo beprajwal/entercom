@@ -1,0 +1,26 @@
+Entercom/Packages/EntercomKit/Tests/EntercomLoopTests/LoopModelTests.swift
+  s_cc7d6cfac4ebeb::t_d1c2d72a480261 127-128,130-131,134-136,139-176,250-277,280-328
+  s_cc7d6cfac4ebeb::t_7a618a624dfa5e 278
+  s_cc7d6cfac4ebeb::t_32544ce1170d71 279
+  s_cc7d6cfac4ebeb::t_4eb66460132d31 329
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/LoopStore.swift
+  s_cc7d6cfac4ebeb::t_7a618a624dfa5e 30-32,34,36,38-40,55-61,78,82-89,102-103,105-110,118-134,141-144,147-149,163-165,167-172,186,188-193,196,201-202
+docs/superpowers/specs/2026-10-19-m3-loops-design.md
+  s_cc7d6cfac4ebeb::t_99875a6e324452 21-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1c1e0b2a6fa757fdc8324b90d963c2926badef2b",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
