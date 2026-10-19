@@ -119,7 +119,7 @@ struct ShowCodeView: View {
             VStack(spacing: 14) {
                 ScreenHeader(
                     title: model.loop?.name ?? "LOOP", subtitle: "SCAN TO JOIN · OR TYPE THE CODE",
-                    back: { model.closeCode(to: .loop) }
+                    back: { model.closeCode(to: model.codeOrigin) }
                 )
                 paperPlate
                 actions
@@ -137,13 +137,9 @@ struct ShowCodeView: View {
 
     private var paperPlate: some View {
         VStack(spacing: 12) {
-            if let qr = model.inviteQR {
-                Image(decorative: qr, scale: 1)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: 240, maxHeight: 240)
-                    .accessibilityLabel("Loop invite QR code")
+            if let modules = model.inviteModules {
+                QRCanvas(modules: modules)
+                    .frame(maxWidth: 230, maxHeight: 230)
             }
             if let session = model.codeSession {
                 Text(session.code.grouped)
@@ -161,7 +157,7 @@ struct ShowCodeView: View {
             }
         }
         .foregroundStyle(Theme.paperInk)
-        .padding(20)
+        .padding(22)
         .frame(maxWidth: .infinity)
         .background(Chamfer(cut: 14).fill(Theme.paper))
     }

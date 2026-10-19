@@ -21,9 +21,17 @@ struct ScreenHeader: View {
     var body: some View {
         HStack(spacing: 12) {
             if let back {
-                Button("BACK", action: back)
-                    .buttonStyle(PlateButtonStyle())
-                    .frame(width: 96)
+                Button(action: back) {
+                    Text("BACK")
+                        .font(Theme.operatorFont(13, bold: true))
+                        .tracking(1)
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 64, height: 44)
+                        .background(Chamfer(cut: 8).fill(Theme.key))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back")
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)

@@ -91,7 +91,9 @@ final class AppModel {
     /// L3: the code on screen and how its pairing is going.
     var codeSession: CodeSession?
     /// L3: the loop's QR (the whole invite), rendered once per visit.
-    var inviteQR: CGImage?
+    var inviteModules: QRModules?
+    /// Where L3's BACK returns: Talk after creating a loop, L5 after INVITE.
+    var codeOrigin: Route = .loop
     /// L3: devices admitted since L3 opened, across NEW CODEs.
     var joinedThisVisit = 0
     var pairingHost: PairingHost?
