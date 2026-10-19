@@ -213,12 +213,10 @@ final class MeshSim: Sendable {
     /// - Parameters:
     ///   - relayDelay: node number → its next relay wait.
     ///   - linkDelay: airtime of the directed link from → to.
-    ///   - suppressionThreshold: as `Messenger`'s.
     init(
         count: Int,
         relayDelay: @escaping @Sendable (_ node: Int) -> Duration = { _ in .zero },
-        linkDelay: @escaping @Sendable (_ from: Int, _ to: Int) -> Duration = { _, _ in .zero },
-        suppressionThreshold: Int = Messenger.defaultSuppressionThreshold
+        linkDelay: @escaping @Sendable (_ from: Int, _ to: Int) -> Duration = { _, _ in .zero }
     ) {
         let clock = clock
         let radio = SimRadio(linkDelay: linkDelay)
@@ -228,7 +226,7 @@ final class MeshSim: Sendable {
             let messenger = Messenger(
                 nodeId: NodeID(UInt64(i)), displayName: "N\(i)", transport: transport,
                 monotonicSeconds: { clock.now },
-                relayDelay: { relayDelay(i) }, suppressionThreshold: suppressionThreshold,
+                relayDelay: { relayDelay(i) },
                 // Short link-up presence delay and no real timer: tests drive ticks themselves.
                 linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false
             )
