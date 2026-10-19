@@ -57,16 +57,22 @@ extension AppModel {
 
     // MARK: - Lifecycle
 
-    /// Reads the stored loop. A throw is "try again" (L1 is never shown for
-    /// a loop we merely couldn't read; nothing is deleted).
+    /// How long an ended loop stays on air after its end is sent or heard,
+    /// so the end spreads (relays, ACKs, replays to a rider coming into
+    /// range) before this phone goes quiet (spec §8).
+    static let endGrace: Duration = .seconds(30)
+
+    /// Reads the stored loops. A throw is "try again" (L1 is never shown for
+    /// loops we merely couldn't read; nothing is deleted).
     func loadLoop() async {
         loopLoad = .loading
         let store = self.store
         do {
             let loaded = try await Task.detached { try store.load() }.value
+            library = loaded
             loopLoad = .ready
-            if let loaded {
-                activate(loaded, route: .talk)
+            if loaded.active != nil {
+                activate(route: .talk)
             } else {
                 route = .noLoop
             }
@@ -75,9 +81,14 @@ extension AppModel {
         }
     }
 
-    /// Makes `loop` the active one: new cipher, tags, Messenger, radios.
-    private func activate(_ loop: Loop, route: Route) {
-        self.loop = loop
+    /// Saves `next` and makes it current; on failure nothing changes.
+    private func commit(_ next: LoopLibrary) throws {
+        try store.save(next)
+        library = next
+    }
+
+    /// Puts the active loop on air: new cipher, tags, Messenger, radios.
+    private func activate(route: Route) {
         clearTraffic()
         self.route = route
         startTransport()
@@ -93,41 +104,161 @@ extension AppModel {
         return "STORAGE ERROR"
     }
 
-    /// L2 CREATE: a new loop with a fresh key, saved, then its code (L3).
+    /// L2 from L1 or My loops (optionally prefilled from a past loop).
+    func openStart(like past: PastLoop? = nil) {
+        loopError = nil
+        startDraft = past.flatMap { p in p.template.map { (p.name, $0) } }
+        if !route.isSubScreen { subOrigin = route }
+        route = .startLoop
+    }
+
+    /// L2 CREATE: a new loop with a fresh key and signing key (this phone
+    /// is its starter), saved and put on air, then its code (L3). Any loop
+    /// that was on air stays saved.
     func createLoop(name: String, template: LoopTemplate) {
         let fitted = LoopConfig.fittingName(name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
-        let loop = Loop.create(name: fitted, template: template, editor: nodeId)
+        let loop = Loop.create(name: fitted, template: template, editor: nodeId, starterName: displayName.uppercased())
+        var next = library
         do {
-            try store.save(loop)
+            try next.add(loop, at: Date())
+            try commit(next)
         } catch {
             loopError = "COULDN'T SAVE THE LOOP · \(Self.describe(error))"
             return
         }
         loopError = nil
-        activate(loop, route: .talk)
+        startDraft = nil
+        activate(route: .talk)
         log("LOOP \(loop.name) STARTED")
         openCode(from: .talk)
     }
 
-    /// L5 LEAVE LOOP: deletes the key and the config, stops the radios, L1.
-    func leaveLoop() {
-        closeCode(to: .loop)
-        stopTransport()
+    /// LP1 SWITCH: another saved loop goes on air (the current one stays
+    /// saved); cipher, tags, Messenger and radios are rebuilt for it.
+    func switchTo(_ id: LoopID) {
+        guard id != library.activeId else { route = .talk; return }
+        var next = library
+        guard next.activate(id, at: Date()) else { return }
         do {
-            try store.delete()
+            try commit(next)
         } catch {
-            // The store removes the file first, so a failed key delete may
-            // still have left us without a loop: believe the store.
-            if (try? store.load()) != nil {
-                loopError = "COULDN'T LEAVE · \(Self.describe(error))"
-                startTransport()
-                return
-            }
+            loopError = "COULDN'T SWITCH · \(Self.describe(error))"
+            return
         }
         loopError = nil
-        loop = nil
+        closeCode(to: .talk)
+        activate(route: .talk)
+        log("ON AIR · \(loop?.name ?? "")")
+    }
+
+    /// LP2 LEAVE LOOP: local only — the key is deleted, the loop moves to
+    /// PAST (YOU LEFT), the radios stop. No message: the others carry on.
+    func leaveLoop() {
+        guard let id = library.activeId else { return }
+        var next = library
+        next.retire(id, reason: .left, at: Date())
+        do {
+            try commit(next)
+        } catch {
+            loopError = "COULDN'T LEAVE · \(Self.describe(error))"
+            return
+        }
+        closeCode(to: .loop)
+        stopTransport()
+        loopError = nil
         clearTraffic()
-        route = .noLoop
+        route = hasOtherLoops ? .myLoops : .noLoop
+    }
+
+    /// LP3 END LOOP (starter only): the loop moves to PAST and its key is
+    /// deleted here first, then the signed end goes out on the loop's
+    /// radios, which stay up for `endGrace` so it spreads.
+    func endLoop() {
+        guard let loop, let messenger, loop.isStarter,
+              let payload = try? LoopEndMessage.payload(ending: loop, at: Date()) else { return }
+        var next = library
+        next.retire(loop.loopId, reason: .endedBy(loop.starter?.name ?? displayName.uppercased()), at: Date())
+        do {
+            try commit(next)
+        } catch {
+            loopError = "COULDN'T END THE LOOP · \(Self.describe(error))"
+            return
+        }
+        loopError = nil
+        closeCode(to: .myLoops)
+        clearTraffic()
+        Task { _ = try? await messenger.broadcast(.loopEnd, payload: payload) }
+        holdOnAir(messenger)
+        route = .myLoops
+    }
+
+    /// A loop end message on the loop on air: verified against the
+    /// starter's key from the invite. A valid one ends the loop here (key
+    /// deleted, PAST, LP4) and keeps the radios up for `endGrace` so this
+    /// phone relays it too; anything else is dropped and counted.
+    func receivedEnd(_ payload: Data, on messenger: Messenger) {
+        guard let id = library.activeId else { return }
+        var next = library
+        let past: PastLoop?
+        do {
+            past = try next.applyEnd(payload, to: id)
+        } catch {
+            rejectedEnds += 1
+            log("END IGNORED · NOT FROM THE STARTER")
+            return
+        }
+        guard past != nil else { return }
+        // Ended either way; a failed save is retried with the next one.
+        library = next
+        do {
+            try store.save(next)
+        } catch {
+            loopError = "KEY NOT DELETED YET · \(Self.describe(error))"
+        }
+        closeCode(to: .loopEnded(id))
+        pttUp()
+        clearTraffic()
+        holdOnAir(messenger)
+        route = .loopEnded(id)
+    }
+
+    /// Keeps an ended loop's radios up for `endGrace`, then stops them —
+    /// unless another loop went on air meanwhile (that rebuilt them).
+    private func holdOnAir(_ messenger: Messenger) {
+        let until = Date().addingTimeInterval(TimeInterval(Self.endGrace.components.seconds))
+        endingUntil = until
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.endGrace)
+            guard let self, self.messenger === messenger, self.loop == nil else { return }
+            self.stopTransport()
+        }
+    }
+
+    /// Riders heard while a loop is on air become its WHO WAS IN.
+    func noteMembers(_ entries: [RosterEntry]) {
+        guard let id = library.activeId else { return }
+        var next = library
+        guard next.noteMembers(entries.compactMap(\.name).map { $0.uppercased() }, in: id) else { return }
+        library = next
+        try? store.save(next)
+    }
+
+    /// LP5 REMOVE FROM HISTORY.
+    func removeFromHistory(_ id: LoopID) {
+        var next = library
+        next.removePast(id)
+        do {
+            try commit(next)
+        } catch {
+            loopError = "COULDN'T REMOVE · \(Self.describe(error))"
+            return
+        }
+        route = hasOtherLoops ? .myLoops : .noLoop
+    }
+
+    /// LP1 BACK: Talk, or L1 when no loop is on air.
+    func closeMyLoops() {
+        route = loop == nil ? .noLoop : .talk
     }
 
     // MARK: - Config edits
@@ -137,30 +268,33 @@ extension AppModel {
     @discardableResult
     func saveKeys(_ template: LoopTemplate) -> Bool {
         guard var loop, template != loop.config.template else { return true }
-        guard let next = try? loop.config.edited(by: nodeId, template: template) else { return false }
-        loop.config = next
+        guard let edited = try? loop.config.edited(by: nodeId, template: template) else { return false }
+        loop.config = edited
+        var next = library
+        next.update(loop)
         do {
-            try store.save(loop)
+            try commit(next)
         } catch {
             loopError = "COULDN'T SAVE THE KEYS · \(Self.describe(error))"
             return false
         }
         loopError = nil
-        self.loop = loop
         log("YOU · KEYS UPDATED")
         if let messenger {
-            Task { _ = try? await messenger.broadcast(.loopConfig, payload: LoopConfigMessage.payload(next)) }
+            Task { _ = try? await messenger.broadcast(.loopConfig, payload: LoopConfigMessage.payload(edited)) }
         }
         return true
     }
 
     /// A loop config message: last-writer-wins, editor must be the sender.
     func applyReceivedConfig(_ incoming: LoopConfig, sentBy sender: NodeID, who: String) {
-        guard var loop, let next = try? loop.config.applying(incoming, sentBy: sender) else { return }
-        loop.config = next
-        self.loop = loop
+        guard var loop, let config = try? loop.config.applying(incoming, sentBy: sender) else { return }
+        loop.config = config
+        var next = library
+        next.update(loop)
+        library = next
         do {
-            try store.save(loop)
+            try store.save(next)
         } catch {
             log("KEYS NOT SAVED · \(Self.describe(error))")
         }
@@ -267,12 +401,19 @@ extension AppModel {
     func openJoin() {
         loopError = nil
         joinPhase = .idle
+        if !route.isSubScreen { subOrigin = route }
         route = .join
     }
 
     func closeJoin() {
         cancelJoin()
-        route = .noLoop
+        route = subOrigin
+    }
+
+    /// L2 BACK.
+    func closeStart() {
+        startDraft = nil
+        route = subOrigin
     }
 
     /// A QR from the camera. The QR carries the whole invite: no handshake.
@@ -363,6 +504,12 @@ extension AppModel {
     }
 
     private func offer(_ loop: Loop, viaCode: Bool) {
+        // Its starter ended it: an old QR or code can't bring it back.
+        if let gone = library.past.first(where: { $0.loopId == loop.loopId }), case .endedBy = gone.reason {
+            cancelJoin()
+            joinPhase = .failed("\(loop.name) HAS ENDED · START A NEW LOOP")
+            return
+        }
         pendingJoin = (loop, viaCode)
         joinPhase = .confirm(loop.preview)
     }
@@ -372,8 +519,14 @@ extension AppModel {
     func confirmJoin() async {
         guard let pending = pendingJoin else { return }
         joinPhase = .saving
+        var next = library
         do {
-            try store.save(pending.loop)
+            try next.add(pending.loop, at: Date())
+            try commit(next)
+        } catch LoopLibraryError.ended {
+            cancelJoin()
+            joinPhase = .failed("\(pending.loop.name) HAS ENDED · START A NEW LOOP")
+            return
         } catch {
             cancelJoin()
             joinPhase = .failed("COULDN'T SAVE THE LOOP · \(Self.describe(error))")
@@ -391,7 +544,7 @@ extension AppModel {
         }
         pendingJoin = nil
         joinPhase = .idle
-        activate(pending.loop, route: .talk)
+        activate(route: .talk)
         log("JOINED \(pending.loop.name)")
     }
 
@@ -410,4 +563,9 @@ extension AppModel {
         guestRadio = nil
         pairingGuest = nil
     }
+}
+
+extension Route {
+    /// L2 and L4: screens opened from L1 or My loops that return there.
+    var isSubScreen: Bool { self == .startLoop || self == .join }
 }

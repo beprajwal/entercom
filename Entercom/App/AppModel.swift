@@ -15,10 +15,12 @@ struct TrafficLine: Identifiable, Equatable {
     let urgent: Bool
 }
 
-/// Where the app is. Without a loop only the L1/L2/L4 screens exist; with
-/// one, Talk and the screens hanging off it (L5, key editor, L3).
+/// Where the app is. Without a loop on air only the screens that don't
+/// need one exist (L1, L2, L4, My loops, a past loop, "has ended"); with
+/// one, also Talk and the screens hanging off it (L5/LP2, key editor, L3,
+/// end confirm).
 enum Route: Equatable {
-    /// L1: no loop.
+    /// L1: no loop on air.
     case noLoop
     /// L2: name + template.
     case startLoop
@@ -28,15 +30,23 @@ enum Route: Equatable {
     case showCode
     /// The Talk screen.
     case talk
-    /// L5: the loop, its riders, invite and leave.
+    /// L5 / LP2: the loop, its riders, invite, leave and end.
     case loop
     /// EDIT KEYS.
     case editKeys
+    /// LP1: the loop on air, the saved ones and PAST.
+    case myLoops
+    /// LP3: "END <NAME> FOR EVERYONE?" (starter only).
+    case endConfirm
+    /// LP4: the starter ended the loop that was on air.
+    case loopEnded(LoopID)
+    /// LP5: a loop in PAST, read-only.
+    case pastLoop(LoopID)
 
     var needsLoop: Bool {
         switch self {
-        case .noLoop, .startLoop, .join: false
-        case .showCode, .talk, .loop, .editKeys: true
+        case .noLoop, .startLoop, .join, .myLoops, .loopEnded, .pastLoop: false
+        case .showCode, .talk, .loop, .editKeys, .endConfirm: true
         }
     }
 }
@@ -79,12 +89,22 @@ final class AppModel {
 
     // MARK: Loop state (driven from AppModel+Loop.swift)
 
-    /// The production store: key in the Keychain, config in Application Support.
+    /// The production store: keys in the Keychain, the rest in Application Support.
     let store: any LoopStore = KeychainLoopStore()
-    /// The loop this device talks in, nil until one is created or joined.
-    /// Every payload is sealed with its key and the radios only link to its
-    /// members; with no loop no transport runs.
-    var loop: Loop?
+    /// Every loop on this device: saved ones, the one on air, PAST.
+    var library = LoopLibrary()
+    /// The loop on air, nil when none is. Every payload is sealed with its
+    /// key and the radios only link to its members; with no loop on air no
+    /// transport runs (except an ended loop's grace, see `endGrace`).
+    var loop: Loop? { library.active?.loop }
+    /// L2's starting point from LP5 "START A NEW LOOP LIKE THIS".
+    var startDraft: (name: String, template: LoopTemplate)?
+    /// Where L2's and L4's BACK return.
+    var subOrigin: Route = .noLoop
+    /// Until when an ended loop stays on air so its end spreads (spec §8).
+    var endingUntil: Date?
+    /// Loop end messages dropped because the starter didn't sign them.
+    var rejectedEnds = 0
     var loopLoad: LoopLoad = .loading
     /// Requested screen; `screen` keeps it consistent with `loop`.
     var route: Route = .noLoop
@@ -114,8 +134,11 @@ final class AppModel {
     /// (or we have one and the route is a no-loop screen).
     var screen: Route {
         if loop == nil { return route.needsLoop ? .noLoop : route }
-        return route.needsLoop ? route : .talk
+        return route == .noLoop ? .talk : route
     }
+
+    /// Whether My loops has anything beyond what L1 offers.
+    var hasOtherLoops: Bool { !library.saved.isEmpty || !library.past.isEmpty }
 
     /// The Talk screen's keys: the active loop's template.
     var presetKeys: [PresetKey] { loop?.config.template.keys ?? [] }
@@ -201,6 +224,7 @@ final class AppModel {
 
     /// Stops the radios and forgets everything learnt over them.
     func stopTransport() {
+        endingUntil = nil
         transport?.stop()
         eventTask?.cancel()
         transport = nil
@@ -287,7 +311,8 @@ final class AppModel {
             let who = Self.callSign(for: envelope.senderId, relayedBy: from, roster: roster)
             switch envelope.type {
             case .preset:
-                guard let preset = try? TextPreset.decode(envelope.payload) else { return }
+                // An ended loop's grace: still relaying, no longer listening.
+                guard loop != nil, let preset = try? TextPreset.decode(envelope.payload) else { return }
                 inArrivalOrder { [weak self] in
                     guard let self, self.messenger === messenger else { return }
                     // The urgent flag travels with the label: it preempts clips.
@@ -302,7 +327,7 @@ final class AppModel {
                 guard let incoming = try? LoopConfigMessage.decode(envelope.payload) else { return }
                 applyReceivedConfig(incoming, sentBy: envelope.senderId, who: who)
             case .voiceClip:
-                guard let clip = try? VoiceClip.decode(envelope.payload),
+                guard loop != nil, let clip = try? VoiceClip.decode(envelope.payload),
                       clip.codec == VoiceClip.codecOpus16kMono else { return }
                 let seconds = String(format: "%.1f", clip.durationSeconds)
                 inArrivalOrder { [weak self] in
@@ -313,13 +338,16 @@ final class AppModel {
                     self.playback.enqueueClip(samples)
                     self.log("\(who) · \(seconds) S CLIP")
                 }
-            case .hello, .presence, .ack, .loopEnd:
+            case .loopEnd:
+                receivedEnd(envelope.payload, on: messenger)
+            case .hello, .presence, .ack:
                 break
             }
         case .rosterChanged(let entries):
             let previous = roster
             roster = entries
             announceRosterChanges(from: previous, to: entries, messenger: messenger)
+            noteMembers(entries)
         case .delivery(let msgId, let acked, let expected):
             if let sent = sentLines[msgId] {
                 update(sent, acked: acked, expected: expected)
@@ -400,7 +428,8 @@ final class AppModel {
         ptt = .idle
         let samples = recorder.stop()
         let seconds = Double(samples.count) / OpusCodec.sampleRate
-        guard seconds >= VoiceRecorder.minSeconds, let messenger else { return }
+        // No loop on air (it just ended): stop recording, send nothing.
+        guard seconds >= VoiceRecorder.minSeconds, loop != nil, let messenger else { return }
 
         Task {
             do {

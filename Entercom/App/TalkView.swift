@@ -26,21 +26,44 @@ struct TalkView: View {
         .background(Theme.surface.ignoresSafeArea())
     }
 
+    /// T1: LOOPS (with the saved count) → My loops; the loop's name and
+    /// "TEMPLATE · RADIO" → the loop (LP2); SET → settings.
     private var header: some View {
-        HStack {
-            Text(model.loop?.name ?? "ENTERCOM")
-                .font(Theme.operatorFont(20, bold: true))
-                .tracking(5)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+        HStack(spacing: 10) {
+            Button { model.loopError = nil; model.route = .myLoops } label: {
+                VStack(spacing: 0) {
+                    Text("LOOPS")
+                        .font(Theme.operatorFont(12, bold: true))
+                        .tracking(1)
+                    Text("\(model.library.saved.count)")
+                        .font(Theme.machineFont(13))
+                }
                 .foregroundStyle(Theme.ink)
-            Text(model.transportKind.label)
-                .font(Theme.machineFont(13))
-                .foregroundStyle(Theme.lcdText)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Theme.lcdGlass)
-            Spacer()
+                .frame(width: 64, height: 44)
+                .background(Chamfer(cut: 8).fill(Theme.key))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("My loops, \(model.library.saved.count) saved")
+
+            Button { model.loopError = nil; model.route = .loop } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.loop?.name ?? "ENTERCOM")
+                        .font(Theme.operatorFont(20, bold: true))
+                        .tracking(4)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .foregroundStyle(Theme.ink)
+                    Text("\(model.loop?.template.id.displayName ?? "") · \(model.transportKind.label)")
+                        .font(Theme.machineFont(12))
+                        .foregroundStyle(Theme.inkMuted)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows the loop, its riders, invite and leave")
+
             Button("SET", action: openSettings)
                 .buttonStyle(PlateButtonStyle())
                 .frame(width: 72)
