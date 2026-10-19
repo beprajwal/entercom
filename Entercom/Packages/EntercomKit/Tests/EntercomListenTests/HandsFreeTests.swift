@@ -17,7 +17,6 @@ final class FakeBackend: HandsFreeBackend {
     var level: Float = 0
     var windowDeadline: TimeInterval?
     var isWakeListeningEnabled = false
-    var lastOwnAudio: TimeInterval?
 
     /// Permissions granted before (no prompt needed).
     @ObservationIgnored var granted = false
@@ -200,42 +199,28 @@ func eventually(_ condition: () -> Bool) async -> Bool {
         rig.current.release()
     }
 
-    @Test func aPresetHeardWhileOurOwnAudioPlaysIsNotResent() async {
+    @Test func theEngineIsToldWhenOurOwnAudioPlays() async {
+        // Echo is filtered in the engine, by audio time (OwnAudioTimeline):
+        // the coordinator only hands it the "own audio is sounding" check.
         let rig = Rig()
         rig.configure = { $0.granted = true }
         rig.handsFree.rebuild(labels: Self.keys)
-        rig.handsFree.configure(active: true, earbud: true, wake: false)
-        #expect(await eventually { rig.trigger.isArmed })
-        rig.trigger.press()
-        #expect(await eventually { rig.handsFree.isListening })
-
-        // An urgent preset arrives and is read out while the window is open;
-        // the mic matches "HAZARD" off the speaker.
         rig.ownAudio = true
-        rig.current.close(with: .preset("HAZARD"))
-        #expect(rig.results == [.cancelled])
-        #expect(rig.current.isEcho?() == true) // the engine ignores what it hears, too
-
-        // The rider saying it with nothing playing is sent.
+        #expect(rig.current.isEcho?() == true)
         rig.ownAudio = false
-        rig.trigger.press()
-        #expect(await eventually { rig.handsFree.isListening })
-        rig.current.close(with: .preset("HAZARD"))
-        #expect(rig.results == [.cancelled, .preset("HAZARD")])
+        #expect(rig.current.isEcho?() == false)
     }
 
-    @Test func aPresetMatchedRightAfterOurAudioStoppedIsStillEcho() async {
-        // The final result of a hazard read out arrives after the speech
-        // ended: within the echo tail it is still not sent.
+    @Test func aPresetSaidRightAfterOurAudioEndsIsDelivered() async {
+        // "entercom hazard" right after a roger: the engine's audio-time
+        // filter already dropped any echo words; a match that arrives is
+        // the rider's and must go out.
         let rig = Rig()
         rig.handsFree.rebuild(labels: Self.keys)
-        rig.ownAudio = false
-        rig.current.lastOwnAudio = ProcessInfo.processInfo.systemUptime - 0.5
+        rig.ownAudio = true // the roger…
+        rig.ownAudio = false // …ended a moment ago
         rig.current.close(with: .preset("HAZARD"))
-        #expect(rig.results == [.cancelled])
-        rig.current.lastOwnAudio = ProcessInfo.processInfo.systemUptime - HandsFree.echoTail - 0.1
-        rig.current.close(with: .preset("HAZARD"))
-        #expect(rig.results == [.cancelled, .preset("HAZARD")])
+        #expect(rig.results == [.preset("HAZARD")])
     }
 
     @Test func aClipIsNotTreatedAsEcho() async {
@@ -390,6 +375,20 @@ func eventually(_ condition: () -> Bool) async -> Bool {
         #expect(t.filter(Self.seg([("hazard", 11.6, 12.0)])) == nil) // within the margin
         let riders = Self.seg([("regroup", 13, 13.5)])
         #expect(t.filter(riders) == riders)
+    }
+
+    @Test func theSlackIsLongerAfterOurAudioThanBefore() {
+        var t = OwnAudioTimeline() // 0.25 s before, 0.5 s after
+        t.mark(playing: true, at: 10)
+        t.mark(playing: false, at: 11)
+        #expect(t.filter(Self.seg([("hazard", 9.6, 9.7)])) != nil)  // 0.3 s before: the rider
+        #expect(t.filter(Self.seg([("hazard", 9.7, 9.8)])) == nil)  // 0.2 s before: ours
+        #expect(t.filter(Self.seg([("hazard", 11.4, 11.6)])) == nil) // 0.4 s after: ring-out
+        #expect(t.filter(Self.seg([("hazard", 11.6, 11.9)])) != nil) // 0.6 s after: the rider
+        let samples = (0..<60).map(Float.init) // 6 s from 8 s at 10 Hz
+        let cut = t.removingOwnAudio(from: samples, startingAt: 8, sampleRate: 10)
+        // Cut from 9.75 (index 17, rounded down) to 11.5 (index 35).
+        #expect(cut == Array(samples[0..<17]) + Array(samples[35..<60]))
     }
 
     @Test func aMixedSegmentKeepsOnlyTheRidersWords() {
