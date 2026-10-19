@@ -82,12 +82,19 @@ public final class HandsFreeEngine {
     @ObservationIgnored public var onWindowOpened: ((ListenTrigger) -> Void)?
     /// A window closed with this result.
     @ObservationIgnored public var onResult: ((CommandResult, ListenTrigger) -> Void)?
-    /// Our own audio is sounding (a clip, a preset read out, an earcon):
-    /// what the mic hears then — and for `EchoGate.tail` after — is ignored:
-    /// it can't wake the engine nor feed an open window. The app leaves its
-    /// own listen-open cue out (a beep, no words), so "entercom hazard" said
-    /// in one breath still works.
+    /// Our own audio is sounding (a clip, a preset read out, an earcon).
+    /// Sampled every `echoSampling` while the mic runs and stamped on the
+    /// pipeline's audio clock (`OwnAudioTimeline`): words the recognizer
+    /// times inside those stretches are dropped — they can't wake the
+    /// engine nor match a command, however late their result arrives — and
+    /// the stretches are cut out of a window's clip. The app leaves its own
+    /// listen-open cue out (a beep, no words), so "entercom hazard" said in
+    /// one breath still works.
     @ObservationIgnored public var isEcho: (() -> Bool)?
+    /// When (`systemUptime`) our own audio was last heard sounding.
+    public private(set) var lastOwnAudio: TimeInterval?
+    /// How often `isEcho` is sampled while the mic runs.
+    public static let echoSampling: Duration = .milliseconds(40)
 
     /// Input level of the latest mic buffer (0…1); poll for a meter.
     public var level: Float { pipeline?.level ?? 0 }
@@ -105,7 +112,8 @@ public final class HandsFreeEngine {
     @ObservationIgnored private var startTask: Task<Void, any Error>?
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
     @ObservationIgnored private let now: () -> TimeInterval
-    @ObservationIgnored private var echoGate = EchoGate()
+    @ObservationIgnored private var ownAudio = OwnAudioTimeline()
+    @ObservationIgnored private var echoSampler: Task<Void, Never>?
 
     public init(labels: [String], wakeVariants: [String] = WakeWordDetector.defaultVariants) {
         let clock = { ProcessInfo.processInfo.systemUptime }
@@ -251,12 +259,22 @@ public final class HandsFreeEngine {
         pipeline = p
         // The new pipeline's audio clock starts at 0.
         detector.resetAudioClock()
+        ownAudio.reset(playingNow: isEcho?() ?? false)
+        echoSampler?.cancel()
+        echoSampler = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.sampleOwnAudio()
+                try? await Task.sleep(for: Self.echoSampling)
+            }
+        }
         state = listener.map { .listening($0.trigger) } ?? (isWakeListeningEnabled ? .wakeListening : .idle)
     }
 
     private func stopPipeline() async {
         guard let p = pipeline else { return }
         pipeline = nil
+        echoSampler?.cancel()
+        echoSampler = nil
         await p.stop()
     }
 
@@ -274,10 +292,19 @@ public final class HandsFreeEngine {
 
     // MARK: Results
 
-    private func handle(_ segment: TranscriptSegment) {
-        if echoGate.isEcho(ownAudioPlaying: isEcho?() ?? false, at: now()) {
-            // Our speaker, not the rider: no wake word, no command from it.
-            if let pipeline { detector.suppress(through: pipeline.audioNow) }
+    /// Stamps a start or stop of our own audio on the audio clock.
+    private func sampleOwnAudio() {
+        guard let pipeline else { return }
+        let playing = isEcho?() ?? false
+        if playing { lastOwnAudio = now() }
+        ownAudio.mark(playing: playing, at: pipeline.audioNow)
+    }
+
+    private func handle(_ incoming: TranscriptSegment) {
+        sampleOwnAudio()
+        // Our speaker's words, not the rider's: no wake word, no command.
+        guard let segment = ownAudio.filter(incoming) else {
+            detector.suppress(through: incoming.end)
             return
         }
         if let listener {
@@ -298,7 +325,14 @@ public final class HandsFreeEngine {
             matcher: matcher, boundary: boundary, trigger: trigger, timing: timing,
             now: now,
             audioNow: { [weak self] in self?.pipeline?.audioNow ?? 0 },
-            cutClip: { [weak self] from, to in self?.pipeline?.clip(from: from, to: to) ?? [] },
+            // Our own audio played during the window is cut out: a received
+            // clip or preset must not go back out in ours.
+            cutClip: { [weak self] from, to in
+                guard let self, let pipeline = self.pipeline else { return [] }
+                return self.ownAudio.removingOwnAudio(
+                    from: pipeline.clip(from: from, to: to), startingAt: from, sampleRate: ListenPipeline.clipSampleRate
+                )
+            },
             onFinish: { [weak self] result in self?.windowClosed(result, trigger: trigger) }
         )
         self.listener = listener

@@ -28,9 +28,11 @@ import Observation
 /// coordinator re-checks those and stops the engine again if one happened
 /// meanwhile, so a start in flight can't leave the mic on behind them.
 ///
-/// **Echo.** While our own audio sounds (`isOwnAudioPlaying`: a clip or a
-/// preset read out, an earcon) the engine ignores what it hears — no wake
-/// word, no command — and a preset match that still arrives then is
+/// **Echo.** Our own audio (`isOwnAudioPlaying`: a clip or a preset read
+/// out, an earcon) is stamped on the mic's audio clock by the engine, which
+/// drops the words heard in it and cuts it out of window clips (see
+/// `OwnAudioTimeline`). As a last guard, a preset match delivered while our
+/// audio plays or within `echoTail` after (results trail the audio) is
 /// discarded (reported as `.cancelled`), so a hazard read out by the
 /// speaker while a window is open is not sent back to the loop.
 ///
@@ -65,6 +67,8 @@ public final class HandsFree {
     @ObservationIgnored public var shouldOpenWindow: (() -> Bool)?
     /// Our own audio is sounding (see the type's doc on echo).
     @ObservationIgnored public var isOwnAudioPlaying: (() -> Bool)?
+    /// How long after our own audio a preset match is still treated as echo.
+    public static let echoTail: TimeInterval = 2
 
     private var backend: (any HandsFreeBackend)?
     /// A model download (or permission prompt) is running.
@@ -257,8 +261,15 @@ public final class HandsFree {
         )
     }
 
+    /// Our audio is sounding, or sounded within `echoTail`.
+    private var ownAudioRecently: Bool {
+        if isOwnAudioPlaying?() ?? false { return true }
+        guard let last = backend?.lastOwnAudio else { return false }
+        return ProcessInfo.processInfo.systemUptime - last < Self.echoTail
+    }
+
     private func deliver(_ result: CommandResult) {
-        if case .preset = result, isOwnAudioPlaying?() ?? false {
+        if case .preset = result, ownAudioRecently {
             // Matched on our own speaker (a preset read out, a clip): not
             // the rider. Closed like a cancel; nothing is sent.
             onResult?(.cancelled)
@@ -415,6 +426,8 @@ public protocol HandsFreeBackend: AnyObject, Sendable {
     var level: Float { get }
     var windowDeadline: TimeInterval? { get }
     var isWakeListeningEnabled: Bool { get }
+    /// When (`systemUptime`) our own audio was last seen sounding.
+    var lastOwnAudio: TimeInterval? { get }
     /// `isEcho`: our own audio is sounding — ignore what is heard.
     func setCallbacks(opened: @escaping () -> Void, result: @escaping (CommandResult) -> Void,
                       isEcho: @escaping () -> Bool)
@@ -456,23 +469,5 @@ extension HandsFreeEngine: HandsFreeBackend {
         onWindowOpened = { _ in opened() }
         onResult = { r, _ in result(r) }
         self.isEcho = isEcho
-    }
-}
-
-/// Our own speaker as heard by the mic: echo while it sounds and for `tail`
-/// seconds after (results trail the audio they describe). Pure, testable.
-public struct EchoGate: Sendable {
-    public var tail: TimeInterval
-    private var lastOwnAudio = -TimeInterval.infinity
-
-    public init(tail: TimeInterval = 0.8) { self.tail = tail }
-
-    /// Whether what is heard at `t` may be our own audio.
-    public mutating func isEcho(ownAudioPlaying: Bool, at t: TimeInterval) -> Bool {
-        if ownAudioPlaying {
-            lastOwnAudio = t
-            return true
-        }
-        return t - lastOwnAudio < tail
     }
 }
