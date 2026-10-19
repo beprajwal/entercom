@@ -97,12 +97,20 @@ final class Probe {
         Task { await startPipeline() }
     }
 
+    /// TCC calls this back on a background queue. A closure written inside this
+    /// @MainActor class would be main-actor isolated and trap at runtime under
+    /// Swift 6 (crashed on device right after the permission prompt), so it is
+    /// built in a nonisolated context.
+    private nonisolated static func requestSpeechAuthorization() async -> SFSpeechRecognizerAuthorizationStatus {
+        await withCheckedContinuation { c in
+            SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0) }
+        }
+    }
+
     private func startPipeline() async {
         do {
             guard await AVAudioApplication.requestRecordPermission() else { throw ProbeError("mic permission denied") }
-            let auth = await withCheckedContinuation { c in
-                SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0) }
-            }
+            let auth = await Self.requestSpeechAuthorization()
             if auth != .authorized { status = "SPEECH AUTH \(auth.rawValue) — continuing" }
 
             let session = AVAudioSession.sharedInstance()
