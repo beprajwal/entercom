@@ -23,12 +23,16 @@ struct NoLoopView: View {
                 .tracking(6)
                 .foregroundStyle(Theme.ink)
             LCDReadout(lines: [
-                "NO LOOP",
+                "NO LOOP ON AIR",
                 "CALL SIGN · \(model.displayName.uppercased())",
-                "RADIOS OFF · START OR JOIN A LOOP",
+                model.hasOtherLoops ? "RADIOS OFF · SWITCH, START OR JOIN" : "RADIOS OFF · START OR JOIN A LOOP",
             ])
             Spacer(minLength: 0)
-            Button("START A LOOP") { model.loopError = nil; model.route = .startLoop }
+            if model.hasOtherLoops {
+                Button("MY LOOPS · \(model.library.saved.count) SAVED") { model.loopError = nil; model.route = .myLoops }
+                    .buttonStyle(PlateButtonStyle())
+            }
+            Button("START A LOOP") { model.openStart() }
                 .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
             Button(Self.joinLabel) { model.openJoin() }
                 .buttonStyle(PlateButtonStyle())
@@ -54,18 +58,28 @@ struct NoLoopView: View {
 // MARK: - L2 start a loop
 
 /// L2: name the loop and say what it's for; the template sets its keys.
+/// From LP5 "START A NEW LOOP LIKE THIS" it starts with that loop's name,
+/// template and keys (a new loop all the same: new key, new starter).
 struct StartLoopView: View {
     let model: AppModel
-    @State private var name = ""
-    @State private var choice: TemplateID = .ride
-    @State private var draft = KeyDraft(.ride)
+    @State private var name: String
+    @State private var choice: TemplateID
+    @State private var draft: KeyDraft
+
+    init(model: AppModel) {
+        self.model = model
+        let template = model.startDraft?.template ?? .ride
+        _name = State(initialValue: model.startDraft?.name ?? "")
+        _choice = State(initialValue: template.id)
+        _draft = State(initialValue: KeyDraft(template))
+    }
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                ScreenHeader(title: "START A LOOP", back: { model.route = .noLoop })
+                ScreenHeader(title: "START A LOOP", back: { model.closeStart() })
 
                 SectionLabel("LOOP NAME")
                 LCDField(placeholder: "SUNDAY RIDE", text: Binding(
