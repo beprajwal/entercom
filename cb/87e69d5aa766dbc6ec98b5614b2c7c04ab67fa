@@ -1,0 +1,30 @@
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Messenger.swift
+  s_cc7d6cfac4ebeb::t_76e9ac8cc305c8 42-44,46-52,56-57,346-348
+docs/superpowers/specs/2026-10-19-m2.1-relay-design.md
+  s_cc7d6cfac4ebeb::t_4d45e19372e615 25,65,86
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/RelayTests.swift
+  s_cc7d6cfac4ebeb::t_c8e2208819577a 279-295,297-301,303-309
+  s_cc7d6cfac4ebeb::t_c0e0714449176b 244-253,255-259
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_6ed8356d452c87 61-63
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/MessengerTests.swift
+  s_cc7d6cfac4ebeb::t_b02772f34b00fc 361,368,371
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/MeshSim.swift
+  s_cc7d6cfac4ebeb::t_6ed8356d452c87 219,229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cb87e69d5aa766dbc6ec98b5614b2c7c04ab67fa",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
