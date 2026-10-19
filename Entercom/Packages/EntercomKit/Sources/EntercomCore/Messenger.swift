@@ -21,9 +21,9 @@ public enum MessengerEvent: Sendable, Equatable {
     /// Full current peer list (direct links only; sealed: verified ones),
     /// in link-up order (sealed: verification order).
     case peersChanged([Peer])
-    /// A voice clip, preset or loop config, deduplicated. `from` is the direct link it
-    /// arrived on — for a relayed message that is the relay, not the
-    /// originator; `envelope.senderId` names the originator.
+    /// A voice clip, preset, loop config or loop end, deduplicated. `from`
+    /// is the direct link it arrived on — for a relayed message that is the
+    /// relay, not the originator; `envelope.senderId` names the originator.
     case received(Envelope, from: Peer)
     /// Everyone heard across the mesh, nearest first. Emitted when
     /// membership, a name, hops or a signal-age segment count changes — not
@@ -92,7 +92,8 @@ public struct BroadcastResult: Sendable, Equatable {
 /// Sends to several links (broadcast or relay) go out concurrently; each
 /// transport keeps its own per-link FIFO order.
 ///
-/// **Reliable tier.** Reliable types (`MessageType.isReliable`: presets) are
+/// **Reliable tier.** Reliable types (`MessageType.isReliable`: presets,
+/// loop configs, loop ends) are
 /// acknowledged: a node that delivers one for the first time sends an `ack`
 /// naming its msgId — over the direct link with ttl 1 when the originator is
 /// a direct peer, else flooded with ttl = hops the message travelled + 1 —
@@ -747,7 +748,7 @@ public actor Messenger {
                     syncReachability()
                 }
             }
-        case .voiceClip, .preset, .loopConfig:
+        case .voiceClip, .preset, .loopConfig, .loopEnd:
             if live { heard(envelope.senderId, name: nil, hops: hops, now: now) }
             let from = peers[link] ?? Peer(link: link, nodeId: envelope.senderId)
             continuation.yield(.received(envelope, from: from))
