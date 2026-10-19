@@ -144,7 +144,7 @@ final class AppModel {
                     self.playback.enqueueClip(samples)
                     self.log("\(who) · \(seconds) S CLIP")
                 }
-            case .hello:
+            case .hello, .presence:
                 break
             }
         }
