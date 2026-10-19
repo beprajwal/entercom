@@ -82,6 +82,12 @@ public final class HandsFreeEngine {
     @ObservationIgnored public var onWindowOpened: ((ListenTrigger) -> Void)?
     /// A window closed with this result.
     @ObservationIgnored public var onResult: ((CommandResult, ListenTrigger) -> Void)?
+    /// Our own audio is sounding (a clip, a preset read out, an earcon):
+    /// what the mic hears then — and for `EchoGate.tail` after — is ignored:
+    /// it can't wake the engine nor feed an open window. The app leaves its
+    /// own listen-open cue out (a beep, no words), so "entercom hazard" said
+    /// in one breath still works.
+    @ObservationIgnored public var isEcho: (() -> Bool)?
 
     /// Input level of the latest mic buffer (0…1); poll for a meter.
     public var level: Float { pipeline?.level ?? 0 }
@@ -99,6 +105,7 @@ public final class HandsFreeEngine {
     @ObservationIgnored private var startTask: Task<Void, any Error>?
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
     @ObservationIgnored private let now: () -> TimeInterval
+    @ObservationIgnored private var echoGate = EchoGate()
 
     public init(labels: [String], wakeVariants: [String] = WakeWordDetector.defaultVariants) {
         let clock = { ProcessInfo.processInfo.systemUptime }
@@ -121,6 +128,13 @@ public final class HandsFreeEngine {
         // later if the framework enforces it.
         speechAuthorized = await ListenPermissions.requestSpeechAuthorization() == .authorized
         try await installModel()
+    }
+
+    /// Mic and speech already granted (no prompt); updates `speechAuthorized`.
+    public func adoptGrantedPermissions() -> Bool {
+        guard ListenPermissions.microphoneGranted, ListenPermissions.speechStatus == .authorized else { return false }
+        speechAuthorized = true
+        return true
     }
 
     /// Current model status without downloading anything.
@@ -261,6 +275,11 @@ public final class HandsFreeEngine {
     // MARK: Results
 
     private func handle(_ segment: TranscriptSegment) {
+        if echoGate.isEcho(ownAudioPlaying: isEcho?() ?? false, at: now()) {
+            // Our speaker, not the rider: no wake word, no command from it.
+            if let pipeline { detector.suppress(through: pipeline.audioNow) }
+            return
+        }
         if let listener {
             listener.ingest(segment)
             if listener.isOpen { heard = listener.heard }

@@ -17,7 +17,15 @@ import MediaPlayer
 /// publishes Now Playing info while armed. Caveat: if another app is playing
 /// non-mixable audio (the rider's music), that app is Now Playing and gets the
 /// press instead — Entercom's session is mixable by design, so the button is
-/// only reliably ours when nothing else is playing. Untested on device.
+/// only reliably ours when nothing else is playing.
+///
+/// **Device test pending.** iOS rarely (if ever) makes an app with a
+/// *mixable* session the Now Playing app — `.mixWithOthers` and
+/// `.duckOthers` sessions are both mixable — so presses may never arrive
+/// even with nothing else playing. Hence the Settings row is BETA and off
+/// by default. If the device test confirms it, the fallback is a
+/// non-mixable session while armed (which would stop the rider's music),
+/// or dropping tier 2 on iOS.
 ///
 /// macOS: the same MediaPlayer API exists (keyboard media keys, headsets);
 /// on platforms without MediaPlayer this is a no-op.

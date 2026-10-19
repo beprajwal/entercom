@@ -191,7 +191,7 @@ final class AppModel {
     /// The short UI sounds (Earcons board), muted by the Earcons toggle.
     let earcons = EarconPlayer()
     /// Earbud button + wake word for the loop on air.
-    let handsFree = HandsFree()
+    let handsFree = HandsFree.live()
     /// The loop the hands-free engine was built for; `nil` before launch.
     @ObservationIgnored private var handsFreeLoop: LoopID??
     /// The audio session category is set (launch done).

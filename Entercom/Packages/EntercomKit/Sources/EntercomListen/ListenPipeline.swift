@@ -23,6 +23,17 @@ public enum ListenError: Error, Sendable, Equatable {
 /// One pipeline serves wake listening *and* command windows: re-creating the
 /// analyzer between "entercom" and the command would drop the words said in
 /// the same breath, and add start-up latency.
+///
+/// **No voice processing (deliberately).** `inputNode.setVoiceProcessingEnabled`
+/// needs no category change, but it would not cancel our echo: an
+/// AVAudioEngine's echo canceller only subtracts what *that engine* plays,
+/// and our sound comes from other engines (EntercomVoice's clip player and
+/// earcons) and AVSpeechSynthesizer. It would also duck all "other audio" —
+/// the rider's music — for as long as the mic is live (the whole ride in
+/// wake mode), reconfigure the hardware I/O under those running engines,
+/// and lower playback quality. Echo is handled by gating instead: while our
+/// own audio sounds the engine ignores what it hears (`HandsFreeEngine.isEcho`,
+/// `EchoGate`). Revisit with a device test if speaker bleed still matches.
 @available(iOS 26.0, macOS 26.0, *)
 @MainActor
 final class ListenPipeline {
