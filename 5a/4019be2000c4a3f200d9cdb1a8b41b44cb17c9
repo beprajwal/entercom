@@ -1,0 +1,30 @@
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/FreshnessTests.swift
+  s_cc7d6cfac4ebeb::t_3cbf5247a04755 1-142
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Messenger.swift
+  s_cc7d6cfac4ebeb::t_e85cbb8556b56f 218-224,268-270,371,388,846-848
+  s_cc7d6cfac4ebeb::t_65032027b25cc1 341
+  s_cc7d6cfac4ebeb::t_bd38e96d07f12d 389-390
+  s_cc7d6cfac4ebeb::t_e8df1b9a0e3e83 759-760
+  s_cc7d6cfac4ebeb::t_13843676af74b1 116-117,155-161,194-203,333-336,338-340,342,374,406,611,622-628,630-632,708-711,713-722,750-758
+  s_cc7d6cfac4ebeb::t_39c4643052aab8 337
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/MessengerTests.swift
+  s_cc7d6cfac4ebeb::t_6078e80d6a8c8b 763,766,774-775,786
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/ReliableTests.swift
+  s_cc7d6cfac4ebeb::t_c5d91992582e98 583-584,588
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5a4019be2000c4a3f200d9cdb1a8b41b44cb17c9",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
