@@ -9,6 +9,9 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
     private let player = AVAudioPlayerNode()
     private let synthesizer = AVSpeechSynthesizer()
     private var clipStartFrame = 0
+    /// Total frames of the clip in progress, so a pause never reports a
+    /// position past its end.
+    private var clipLength = 0
     private var speechDone: (@MainActor () -> Void)?
 
     public override init() {
@@ -16,6 +19,20 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: OpusCodec.pcmFormat)
         synthesizer.delegate = self
+        // A route or format change (headphones in/out, another engine
+        // grabbing the hardware) stops the engine without completing the
+        // scheduled buffer, so the queue would wait forever. Stopping the
+        // player fires that completion and the queue moves on. Longer term,
+        // one shared engine for record + play is likely the real fix —
+        // to be checked on device.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(engineConfigurationChanged),
+            name: .AVAudioEngineConfigurationChange, object: engine
+        )
+    }
+
+    @objc private nonisolated func engineConfigurationChanged(_ note: Notification) {
+        Task { @MainActor in self.player.stop() }
     }
 
     public func playClip(_ samples: [Float], from frame: Int, onFinish: @escaping @MainActor () -> Void) {
@@ -30,7 +47,13 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
         if !engine.isRunning {
             do { try engine.start() } catch { return onFinish() }
         }
+        // `playerTime.sampleTime` counts from the player's first `play()` and
+        // keeps running across clips; stopping resets it so `pauseClip` reads
+        // a position within this clip. Nothing is pending here — any
+        // completion this fires belongs to a retired queue token and is ignored.
+        player.stop()
         clipStartFrame = frame
+        clipLength = samples.count
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in
             Task { @MainActor in onFinish() }
         }
@@ -43,7 +66,7 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
             played = max(0, Int(playerTime.sampleTime))
         }
         player.stop()
-        return clipStartFrame + played
+        return min(clipStartFrame + played, clipLength)
     }
 
     public func speak(_ text: String, onFinish: @escaping @MainActor () -> Void) {
@@ -70,8 +93,11 @@ extension SystemAudioOutput: AVSpeechSynthesizerDelegate {
 
 /// Platform audio setup and permissions.
 public enum AudioSetup {
-    /// iOS: record + play together, echo-cancelled voice mode, Bluetooth
-    /// headphones allowed, speaker by default. macOS needs no session.
+    /// iOS: record + play together in `.voiceChat` mode, Bluetooth
+    /// headphones allowed, speaker by default. `.voiceChat` alone does not
+    /// turn on echo cancellation for AVAudioEngine (that needs
+    /// `setVoiceProcessingEnabled` on the I/O node), so none is applied yet.
+    /// macOS needs no session.
     public static func configureSession() throws {
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()

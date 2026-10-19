@@ -87,6 +87,21 @@ final class FakeOutput: AudioOutput {
         #expect(out.log.last == "clip10@0")
     }
 
+    @Test func twoUrgentBehindSpeechKeepArrivalOrder() {
+        let out = FakeOutput()
+        let q = PlaybackQueue(output: out)
+        q.enqueueSpeech("Stopping", urgent: false)
+        q.enqueueClip([Float](repeating: 0, count: 10))
+        q.enqueueSpeech("Hazard left", urgent: true)
+        q.enqueueSpeech("Hazard right", urgent: true)
+        out.finishCurrent()
+        #expect(out.log.last == "say:Hazard left")
+        out.finishCurrent()
+        #expect(out.log.last == "say:Hazard right")
+        out.finishCurrent()
+        #expect(out.log.last == "clip10@0")
+    }
+
     @Test func urgentWhenIdlePlaysImmediately() {
         let out = FakeOutput()
         let q = PlaybackQueue(output: out)
