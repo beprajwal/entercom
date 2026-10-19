@@ -33,19 +33,51 @@ public struct BroadcastResult: Sendable, Equatable {
 }
 
 /// Flood-relay message layer: sends to every live link, deduplicates
-/// inbound, exchanges link-local hellos, forwards everything else once to
-/// every other link while `ttl` lasts, floods presence, keeps the roster, and
-/// hands typed messages up.
+/// inbound, exchanges link-local hellos, relays everything else while `ttl`
+/// lasts, floods presence, keeps the roster, and hands typed messages up.
 ///
-/// All delivery is best-effort: no ACKs, no retries.
+/// **Relay rule.** A new message (not a hello) with `ttl > 1` is relayed at
+/// most once, with `ttl − 1`, after a random wait in `relayDelayRange`:
+/// - every copy that arrives is remembered with its link (duplicates too),
+///   and no link a copy came in on is sent to — that neighbour has it;
+/// - the link to the originator itself (a direct peer with that node ID) is
+///   never sent to;
+/// - *counter-based suppression*: if `suppressionThreshold` duplicates
+///   arrive during the wait, the relay is cancelled — neighbours have
+///   evidently covered the area already.
+///
+/// Why: plain "forward once to every other link" makes a fully connected
+/// group of N send (N−1)² copies of every message (25 for six riders), all
+/// on the same air. With the rules above a dense group sends a handful,
+/// while sparse chains — where nobody hears duplicates — still relay
+/// everything.
+///
+/// **Ordering.** Relays wait independently random delays, and different
+/// paths have different lengths, so two messages from the same sender may
+/// arrive in a different order than they were sent. Nothing reorders them.
+///
+/// Sends to several links (broadcast or relay) go out concurrently; each
+/// transport keeps its own per-link FIFO order. All delivery is best-effort:
+/// no ACKs, no retries.
 public actor Messenger {
     /// TTL on our own broadcasts; also the radius of the mesh in hops.
     public static let defaultTTL: UInt8 = 8
     /// How often presence is flooded (and the roster swept) by `run()`.
     public static let presenceInterval: Duration = .seconds(10)
-    /// Random 0–50 ms delay before relaying, so neighbours that heard the
-    /// same message don't all transmit at once.
-    public static func randomJitter() -> Duration { .milliseconds(Int.random(in: 0...50)) }
+    /// Bounds of the random wait before relaying a new message.
+    public static let relayDelayRange: ClosedRange<Duration> = .milliseconds(20) ... .milliseconds(150)
+    /// Duplicates heard during the relay wait that cancel the relay.
+    public static let defaultSuppressionThreshold = 2
+    /// Wait between a link coming up and the (single, coalesced) presence it triggers.
+    public static let defaultLinkUpPresenceDelay: Duration = .milliseconds(1500)
+
+    /// A uniformly random delay within `relayDelayRange`, at millisecond resolution.
+    public static func randomRelayDelay() -> Duration {
+        let low = relayDelayRange.lowerBound.components, high = relayDelayRange.upperBound.components
+        let lowMs = Int(low.seconds) * 1000 + Int(low.attoseconds / 1_000_000_000_000_000)
+        let highMs = Int(high.seconds) * 1000 + Int(high.attoseconds / 1_000_000_000_000_000)
+        return .milliseconds(Int.random(in: lowMs...highMs))
+    }
 
     /// Hops an envelope has travelled, from its remaining `ttl`: 1 = direct
     /// neighbour. Clamped to 1…`defaultTTL` for out-of-range ttls from
@@ -63,12 +95,21 @@ public actor Messenger {
     private let displayName: String
     private let monotonicSeconds: @Sendable () -> TimeInterval
     private let wallClockMillis: @Sendable () -> UInt64
-    private let jitter: @Sendable () -> Duration
+    private let relayDelay: @Sendable () -> Duration
+    private let suppressionThreshold: Int
+    private let presencePeriod: Duration
+    private let linkUpPresenceDelay: Duration
     private let runsPresenceTimer: Bool
 
     private var peers: [LinkID: Peer] = [:]
     private var order: [LinkID] = []
     private var dedup = DedupCache()
+    /// Links each recent message arrived on, so relays skip them.
+    private var arrivals = ArrivalLinks()
+    /// Relays waiting out their delay: msgId → duplicates heard meanwhile.
+    private var pendingRelays: [UInt64: Int] = [:]
+    /// A link-up presence is scheduled; further link-ups share it.
+    private var linkUpPresencePending = false
     private var roster: Roster
     /// What the last `rosterChanged` showed, to suppress no-op events.
     private var publishedRoster: [RosterSignature] = []
@@ -81,10 +122,18 @@ public actor Messenger {
     /// Frames taken off the transport so far. Lets tests tell when a node has
     /// caught up with everything its radio delivered.
     private(set) var framesHandled = 0
+    /// Relay, hello and presence tasks spawned but not yet finished. Lets
+    /// tests wait for a node to go quiet without sleeping a fixed time.
+    private(set) var pendingTasks = 0
 
     /// - Parameters:
     ///   - monotonicSeconds: clock for dedup ageing and the roster's signal age.
-    ///   - jitter: delay before each relay; `randomJitter()` by default.
+    ///   - relayDelay: wait before each relay; `randomRelayDelay()` by default.
+    ///   - suppressionThreshold: duplicates heard during that wait that cancel
+    ///     the relay.
+    ///   - presenceInterval: period of the presence timer `run()` drives.
+    ///   - linkUpPresenceDelay: how long after a link comes up the coalesced
+    ///     presence goes out.
     ///   - runsPresenceTimer: whether `run()` floods presence every
     ///     `presenceInterval`. Tests turn it off and call `tickPresence()`.
     public init(
@@ -93,7 +142,10 @@ public actor Messenger {
         transport: Transport,
         monotonicSeconds: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         wallClockMillis: @escaping @Sendable () -> UInt64 = { UInt64(Date().timeIntervalSince1970 * 1000) },
-        jitter: @escaping @Sendable () -> Duration = { Messenger.randomJitter() },
+        relayDelay: @escaping @Sendable () -> Duration = { Messenger.randomRelayDelay() },
+        suppressionThreshold: Int = Messenger.defaultSuppressionThreshold,
+        presenceInterval: Duration = Messenger.presenceInterval,
+        linkUpPresenceDelay: Duration = Messenger.defaultLinkUpPresenceDelay,
         runsPresenceTimer: Bool = true
     ) {
         self.nodeId = nodeId
@@ -101,7 +153,10 @@ public actor Messenger {
         self.transport = transport
         self.monotonicSeconds = monotonicSeconds
         self.wallClockMillis = wallClockMillis
-        self.jitter = jitter
+        self.relayDelay = relayDelay
+        self.suppressionThreshold = suppressionThreshold
+        self.presencePeriod = presenceInterval
+        self.linkUpPresenceDelay = linkUpPresenceDelay
         self.runsPresenceTimer = runsPresenceTimer
         roster = Roster(localNode: nodeId)
         (events, continuation) = AsyncStream.makeStream(of: MessengerEvent.self)
@@ -115,7 +170,7 @@ public actor Messenger {
         running = true
         let timer: Task<Void, Never>? = runsPresenceTimer ? Task {
             while true {
-                do { try await Task.sleep(for: Self.presenceInterval) } catch { return } // cancelled
+                do { try await Task.sleep(for: self.presencePeriod) } catch { return } // cancelled
                 await self.tickPresence()
             }
         } : nil
@@ -151,16 +206,23 @@ public actor Messenger {
         _ = dedup.insertIfNew(envelope.msgId, now: monotonicSeconds())
 
         let targets = order
-        var delivered = 0
-        for link in targets {
-            do {
-                try await transport.send(frame, to: link)
-                delivered += 1
-            } catch {
-                // Best-effort tier: a failed link is reported via the count, never retried.
-            }
-        }
+        // Best-effort tier: a failed link is reported via the count, never retried.
+        let delivered = await send(frame, to: targets)
         return BroadcastResult(attempted: targets.count, delivered: delivered)
+    }
+
+    /// Sends `frame` to every link in `links` at once, so one link's
+    /// backpressure doesn't hold up the rest. Returns how many succeeded.
+    private func send(_ frame: Data, to links: [LinkID]) async -> Int {
+        let transport = transport
+        return await withTaskGroup(of: Bool.self) { group in
+            for link in links {
+                group.addTask { (try? await transport.send(frame, to: link)) != nil }
+            }
+            var delivered = 0
+            for await ok in group where ok { delivered += 1 }
+            return delivered
+        }
     }
 
     // MARK: - Inbound
@@ -173,12 +235,12 @@ public actor Messenger {
             publishPeers()
             // Fire-and-forget: awaiting it inline would stall every inbound
             // frame (on all links) behind this link's BLE backpressure.
-            // Presence right away, rather than at the next tick, so the
-            // newcomer (and everyone behind it) sees us within a second.
+            pendingTasks += 1
             Task {
                 await self.sendHello(to: info.id)
-                await self.broadcastPresence()
+                self.taskFinished()
             }
+            scheduleLinkUpPresence()
         case .linkDown(let id):
             guard peers.removeValue(forKey: id) != nil else { return }
             order.removeAll { $0 == id }
@@ -199,9 +261,14 @@ public actor Messenger {
         // copy, and isn't counted as a decode failure.
         guard peers[link] != nil else { return }
         guard envelope.senderId != nodeId else { return }
-        // Dedup is also what stops relay loops: each node forwards a msgId once.
-        guard dedup.insertIfNew(envelope.msgId, now: monotonicSeconds()) else { return }
         let now = monotonicSeconds()
+        // Every copy, duplicates included, marks its link as already served.
+        arrivals.record(envelope.msgId, on: link, now: now)
+        // Dedup is also what stops relay loops: each node relays a msgId once.
+        guard dedup.insertIfNew(envelope.msgId, now: now) else {
+            pendingRelays[envelope.msgId]? += 1
+            return
+        }
 
         switch envelope.type {
         case .hello:
@@ -231,35 +298,46 @@ public actor Messenger {
             let from = peers[link] ?? Peer(link: link, nodeId: envelope.senderId)
             continuation.yield(.received(envelope, from: from))
         }
-        relay(envelope, arrivedOn: link)
+        relay(envelope)
     }
 
     // MARK: - Relay
 
-    /// Forwards `envelope` once, unchanged but for `ttl − 1`, to every live
-    /// link except the one it came in on. A ttl above `defaultTTL` (never
-    /// sent by us) is capped so a stray value can't widen the flood.
-    private func relay(_ envelope: Envelope, arrivedOn link: LinkID) {
+    /// Schedules the relay of a new `envelope`, unchanged but for
+    /// `ttl − 1`, by the rule in the type's doc comment. A ttl above
+    /// `defaultTTL` (never sent by us) is capped so a stray value can't
+    /// widen the flood.
+    private func relay(_ envelope: Envelope) {
         guard envelope.ttl > 1 else { return }
         var copy = envelope
         copy.ttl = min(envelope.ttl, Self.defaultTTL) - 1
         guard let frame = try? copy.encoded() else { return }
-        let delay = jitter()
+        let msgId = envelope.msgId, sender = envelope.senderId
+        let delay = relayDelay()
+        pendingRelays[msgId] = 0
         // Fire-and-forget for the same reason as hello: inbound handling must
-        // not wait on any link's backpressure. Targets are read after the
-        // jitter, so links that dropped meanwhile are skipped.
+        // not wait on any link's backpressure.
+        pendingTasks += 1
         Task {
             if delay > .zero { try? await Task.sleep(for: delay) }
-            await self.send(frame, toAllExcept: link)
+            await self.finishRelay(msgId: msgId, sender: sender, frame: frame)
+            self.taskFinished()
         }
     }
 
-    private func send(_ frame: Data, toAllExcept excluded: LinkID) async {
-        for link in order where link != excluded {
-            // Best-effort: a failed hop is neither retried nor reported.
-            try? await transport.send(frame, to: link)
-        }
+    /// After the relay wait: gives up if enough duplicates were heard, else
+    /// sends to the live links that still lack the message. Targets are read
+    /// now, so links that dropped or delivered a copy meanwhile are skipped.
+    private func finishRelay(msgId: UInt64, sender: NodeID, frame: Data) async {
+        let duplicates = pendingRelays.removeValue(forKey: msgId) ?? 0
+        guard duplicates < suppressionThreshold else { return }
+        let served = arrivals.links(for: msgId)
+        let targets = order.filter { !served.contains($0) && peers[$0]?.nodeId != sender }
+        // Best-effort: a failed hop is neither retried nor reported.
+        _ = await send(frame, to: targets)
     }
+
+    private func taskFinished() { pendingTasks -= 1 }
 
     // MARK: - Hello, presence, roster
 
@@ -270,6 +348,22 @@ public actor Messenger {
         )
         guard let frame = try? envelope.encoded() else { return }
         try? await transport.send(frame, to: link)
+    }
+
+    /// Presence after a link-up goes out once, `linkUpPresenceDelay` later,
+    /// however many links came up meanwhile — a node joining a group of N
+    /// raises N links at once, and each would otherwise flood its own presence.
+    private func scheduleLinkUpPresence() {
+        guard !linkUpPresencePending else { return }
+        linkUpPresencePending = true
+        let delay = linkUpPresenceDelay
+        pendingTasks += 1
+        Task {
+            if delay > .zero { try? await Task.sleep(for: delay) }
+            self.linkUpPresencePending = false
+            await self.broadcastPresence()
+            self.taskFinished()
+        }
     }
 
     private func broadcastPresence() async {
@@ -299,4 +393,36 @@ public actor Messenger {
         publishedRoster = signature
         continuation.yield(.rosterChanged(entries))
     }
+}
+
+/// The links each recent msgId arrived on, forgotten after the same window
+/// (age and count) as `DedupCache`, so it can't grow without bound.
+struct ArrivalLinks: Sendable {
+    private let capacity: Int
+    private let maxAge: TimeInterval
+    private var byMessage: [UInt64: Set<LinkID>] = [:]
+    private var order: [(msgId: UInt64, firstSeen: TimeInterval)] = [] // oldest first
+
+    init(capacity: Int = DedupCache().capacity, maxAge: TimeInterval = DedupCache().maxAge) {
+        self.capacity = capacity
+        self.maxAge = maxAge
+    }
+
+    var count: Int { byMessage.count }
+
+    mutating func record(_ msgId: UInt64, on link: LinkID, now: TimeInterval) {
+        var drop = 0
+        while drop < order.count, now - order[drop].firstSeen > maxAge {
+            byMessage[order[drop].msgId] = nil
+            drop += 1
+        }
+        if drop > 0 { order.removeFirst(drop) }
+        if byMessage[msgId] == nil {
+            order.append((msgId, now))
+            if order.count > capacity { byMessage[order.removeFirst().msgId] = nil }
+        }
+        byMessage[msgId, default: []].insert(link)
+    }
+
+    func links(for msgId: UInt64) -> Set<LinkID> { byMessage[msgId] ?? [] }
 }

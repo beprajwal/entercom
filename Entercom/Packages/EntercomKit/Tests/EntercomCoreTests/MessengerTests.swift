@@ -25,13 +25,19 @@ actor EventRecorder<Event: Sendable> {
     }
 }
 
-/// Transport whose events are driven by the test. `failSends` makes every
-/// `send` throw. Mutable state is guarded by `lock`, hence `@unchecked Sendable`.
+/// Transport whose events are driven by the test. Records every send;
+/// `failSends` makes every `send` throw; `hold(_:)` parks sends to one link
+/// until `release(_:)`. Mutable state is guarded by `lock`, hence
+/// `@unchecked Sendable`.
 final class ScriptedTransport: Transport, @unchecked Sendable {
     let events: AsyncStream<TransportEvent>
     private let continuation: AsyncStream<TransportEvent>.Continuation
     private let lock = NSLock()
     private var _failSends = false
+    private var _sent: [(link: LinkID, frame: Data)] = []
+    private var _emittedFrames = 0
+    private var held: Set<LinkID> = []
+    private var parked: [LinkID: [CheckedContinuation<Void, Never>]] = [:]
 
     init() {
         (events, continuation) = AsyncStream.makeStream(of: TransportEvent.self)
@@ -42,14 +48,67 @@ final class ScriptedTransport: Transport, @unchecked Sendable {
         set { lock.withLock { _failSends = newValue } }
     }
 
-    func emit(_ event: TransportEvent) { continuation.yield(event) }
+    /// Every frame handed to `send` (and not failed), in order.
+    var sent: [(link: LinkID, frame: Data)] { lock.withLock { _sent } }
+
+    /// `.frame` events emitted so far — what the messenger should handle.
+    var emittedFrames: Int { lock.withLock { _emittedFrames } }
+
+    /// Sent frames carrying `msgId`, by link.
+    func sent(msgId: UInt64) -> [LinkID] {
+        sent.filter { MeshSim.msgId(of: $0.frame) == msgId }.map(\.link)
+    }
+
+    func emit(_ event: TransportEvent) {
+        lock.withLock {
+            if case .frame = event { _emittedFrames += 1 }
+            continuation.yield(event)
+        }
+    }
+
+    /// Sends to `link` block until `release(link)`.
+    func hold(_ link: LinkID) { lock.withLock { _ = held.insert(link) } }
+
+    func release(_ link: LinkID) {
+        let waiting = lock.withLock {
+            held.remove(link)
+            return parked.removeValue(forKey: link) ?? []
+        }
+        for continuation in waiting { continuation.resume() }
+    }
 
     func start() {}
     func stop() { continuation.finish() }
 
     func send(_ frame: Data, to link: LinkID) async throws {
         if lock.withLock({ _failSends }) { throw TransportError.linkLost }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let park = lock.withLock {
+                guard held.contains(link) else { return false }
+                parked[link, default: []].append(continuation)
+                return true
+            }
+            if !park { continuation.resume() }
+        }
+        lock.withLock { _sent.append((link, frame)) }
     }
+}
+
+/// Waits until `messenger` has handled every frame its transport delivered
+/// (`delivered()`) and has no relay, hello or presence pending, stable over
+/// two polls in a row — instead of sleeping a fixed time before a negative
+/// assertion.
+func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
+    var quietPolls = 0
+    for _ in 0..<300 {
+        let handled = await messenger.framesHandled
+        let pending = await messenger.pendingTasks
+        let quiet = handled == delivered() && pending == 0
+        quietPolls = quiet ? quietPolls + 1 : 0
+        if quietPolls >= 2 { return true }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    return false
 }
 
 @Suite struct MessengerTests {
@@ -64,8 +123,12 @@ final class ScriptedTransport: Transport, @unchecked Sendable {
 
     static func rig() -> Rig {
         let (loopA, loopB) = LoopbackTransport.pair()
-        let a = Messenger(nodeId: NodeID(1), displayName: "Alice", transport: loopA)
-        let b = Messenger(nodeId: NodeID(2), displayName: "Bob", transport: loopB)
+        let a = Messenger(
+            nodeId: NodeID(1), displayName: "Alice", transport: loopA, linkUpPresenceDelay: .milliseconds(20)
+        )
+        let b = Messenger(
+            nodeId: NodeID(2), displayName: "Bob", transport: loopB, linkUpPresenceDelay: .milliseconds(20)
+        )
         let rig = Rig(
             loopA: loopA, loopB: loopB, a: a, b: b,
             eventsA: EventRecorder(a.events), eventsB: EventRecorder(b.events)
@@ -128,7 +191,7 @@ final class ScriptedTransport: Transport, @unchecked Sendable {
         r.loopB.inject(frame)
 
         #expect(await r.eventsB.wait { Self.received($0).count == 1 })
-        try await Task.sleep(for: .milliseconds(100))
+        #expect(await idle(r.b) { r.loopA.sentFrames.count + 2 })
         #expect(Self.received(await r.eventsB.events).count == 1)
     }
 
@@ -143,7 +206,7 @@ final class ScriptedTransport: Transport, @unchecked Sendable {
         ).encoded()
         r.loopB.inject(echo)
 
-        try await Task.sleep(for: .milliseconds(100))
+        #expect(await idle(r.b) { r.loopA.sentFrames.count + 2 })
         #expect(await r.b.droppedFrames == 1)
         #expect(Self.received(await r.eventsB.events).isEmpty)
     }
@@ -176,9 +239,18 @@ final class ScriptedTransport: Transport, @unchecked Sendable {
 
     static let caps = LinkCapabilities(maxFrameBytes: 1 << 20, approxKbps: 1_000, reliable: true)
 
-    static func scripted() -> (ScriptedTransport, Messenger, EventRecorder<MessengerEvent>) {
+    static func scripted(
+        relayDelay: Duration = .zero,
+        linkUpPresenceDelay: Duration = .milliseconds(20),
+        presenceInterval: Duration = Messenger.presenceInterval,
+        runsPresenceTimer: Bool = false
+    ) -> (ScriptedTransport, Messenger, EventRecorder<MessengerEvent>) {
         let t = ScriptedTransport()
-        let m = Messenger(nodeId: NodeID(1), displayName: "Alice", transport: t)
+        let m = Messenger(
+            nodeId: NodeID(1), displayName: "Alice", transport: t,
+            relayDelay: { relayDelay }, presenceInterval: presenceInterval,
+            linkUpPresenceDelay: linkUpPresenceDelay, runsPresenceTimer: runsPresenceTimer
+        )
         let rec = EventRecorder(m.events)
         Task { await m.run() }
         return (t, m, rec)
@@ -196,9 +268,8 @@ final class ScriptedTransport: Transport, @unchecked Sendable {
         t.emit(.frame(l2, frame))
 
         #expect(await rec.wait { Self.received($0).count == 1 })
-        try await Task.sleep(for: .milliseconds(100))
+        #expect(await idle(m) { t.emittedFrames })
         #expect(Self.received(await rec.events).count == 1)
-        _ = m
     }
 
     @Test func failedSendReportsNotDelivered() async throws {
@@ -227,7 +298,7 @@ final class ScriptedTransport: Transport, @unchecked Sendable {
         t.emit(.frame(l9, frame))
 
         #expect(await rec.wait { Self.received($0).count == 1 })
-        try await Task.sleep(for: .milliseconds(100))
+        #expect(await idle(m) { t.emittedFrames })
         let events = await rec.events
         #expect(Self.received(events).count == 1)
         #expect(await m.droppedFrames == 0)
@@ -238,5 +309,173 @@ final class ScriptedTransport: Transport, @unchecked Sendable {
         }
         let receivedIndex = events.firstIndex { if case .received = $0 { true } else { false } }
         #expect(linkUpIndex != nil && receivedIndex != nil && linkUpIndex! < receivedIndex!)
+    }
+
+    // MARK: - Relay rules (scripted)
+
+    static func frame(_ type: MessageType = .preset, msgId: UInt64, sender: UInt64, ttl: UInt8 = 8) throws -> Data {
+        let payload = switch type {
+        case .hello, .presence: Hello.payload(displayName: "N\(sender)")
+        default: Preset.left.payload
+        }
+        return try Envelope(
+            type: type, ttl: ttl, msgId: msgId, senderId: NodeID(sender), timestampMillis: 0, payload: payload
+        ).encoded()
+    }
+
+    /// Raises `links` and waits until the messenger lists them all.
+    static func up(_ links: [LinkID], on t: ScriptedTransport, _ m: Messenger) async -> Bool {
+        for link in links { t.emit(.linkUp(LinkInfo(id: link, capabilities: caps))) }
+        return await eventually {
+            let peers = await m.currentPeers.map(\.link)
+            return links.allSatisfy(peers.contains)
+        }
+    }
+
+    @Test func relayNeverGoesBackToTheOriginator() async throws {
+        let (t, m, _) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2"), l3 = LinkID("L3")
+        #expect(await Self.up([l1, l2, l3], on: t, m))
+        // L1's peer is node 9 itself...
+        t.emit(.frame(l1, try Self.frame(.hello, msgId: 1, sender: 9, ttl: 1)))
+        #expect(await eventually { await m.currentPeers.first { $0.link == l1 }?.nodeId == NodeID(9) })
+        // ...so node 9's message relayed to us over L2 must not go back to it.
+        t.emit(.frame(l2, try Self.frame(msgId: 500, sender: 9, ttl: 7)))
+
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(t.sent(msgId: 500) == [l3])
+    }
+
+    @Test func relaySkipsEveryLinkACopyArrivedOn() async throws {
+        let (t, m, _) = Self.scripted(relayDelay: .milliseconds(150))
+        let l1 = LinkID("L1"), l2 = LinkID("L2"), l3 = LinkID("L3")
+        #expect(await Self.up([l1, l2, l3], on: t, m))
+        let frame = try Self.frame(msgId: 501, sender: 9)
+        t.emit(.frame(l1, frame))
+        t.emit(.frame(l2, frame)) // a duplicate during the relay wait: L2 already has it
+
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(t.sent(msgId: 501) == [l3])
+    }
+
+    @Test func enoughDuplicatesCancelTheRelay() async throws {
+        let (t, m, rec) = Self.scripted(relayDelay: .milliseconds(150))
+        let links = (1...4).map { LinkID("L\($0)") }
+        #expect(await Self.up(links, on: t, m))
+        let frame = try Self.frame(msgId: 502, sender: 9)
+        t.emit(.frame(links[0], frame))
+        t.emit(.frame(links[1], frame))
+        t.emit(.frame(links[2], frame)) // second duplicate: threshold reached
+
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(t.sent(msgId: 502).isEmpty) // not even L4
+        #expect(Self.received(await rec.events).count == 1) // still delivered locally once
+    }
+
+    @Test func oneDuplicateDoesNotCancelTheRelay() async throws {
+        let (t, m, _) = Self.scripted(relayDelay: .milliseconds(150))
+        let links = (1...4).map { LinkID("L\($0)") }
+        #expect(await Self.up(links, on: t, m))
+        let frame = try Self.frame(msgId: 503, sender: 9)
+        t.emit(.frame(links[0], frame))
+        t.emit(.frame(links[1], frame))
+
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(t.sent(msgId: 503).sorted { $0.raw < $1.raw } == [links[2], links[3]])
+    }
+
+    @Test func ttlAboveDefaultIsCapped() async throws {
+        let (t, m, _) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1, l2], on: t, m))
+        t.emit(.frame(l1, try Self.frame(msgId: 504, sender: 9, ttl: 200)))
+        t.emit(.frame(l1, try Self.frame(msgId: 505, sender: 9, ttl: 9)))
+
+        #expect(await idle(m) { t.emittedFrames })
+        let relayed = t.sent.filter { $0.link == l2 }.compactMap { try? Envelope.decode($0.frame) }
+            .filter { $0.type == .preset }
+        #expect(relayed.map(\.msgId).sorted() == [504, 505])
+        #expect(relayed.allSatisfy { $0.ttl == Messenger.defaultTTL - 1 })
+    }
+
+    @Test func linkDroppedDuringRelayWaitIsSkipped() async throws {
+        let (t, m, _) = Self.scripted(relayDelay: .milliseconds(150))
+        let l1 = LinkID("L1"), l2 = LinkID("L2"), l3 = LinkID("L3")
+        #expect(await Self.up([l1, l2, l3], on: t, m))
+        t.emit(.frame(l1, try Self.frame(msgId: 506, sender: 9)))
+        t.emit(.linkDown(l2))
+
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(t.sent(msgId: 506) == [l3])
+        #expect(await m.droppedFrames == 0)
+    }
+
+    @Test func broadcastSendsToAllLinksConcurrently() async throws {
+        let (t, m, _) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1, l2], on: t, m))
+        #expect(await idle(m) { t.emittedFrames })
+        t.hold(l1) // a link stuck in backpressure must not stall the others
+        let sending = Task { try await m.broadcast(.preset, payload: Preset.left.payload) }
+
+        #expect(await eventually {
+            t.sent.contains { $0.link == l2 && (try? Envelope.decode($0.frame))?.type == .preset }
+        })
+        t.release(l1)
+        #expect(try await sending.value == BroadcastResult(attempted: 2, delivered: 2))
+    }
+
+    @Test func relaySendsToAllLinksConcurrently() async throws {
+        let (t, m, _) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2"), l3 = LinkID("L3")
+        #expect(await Self.up([l1, l2, l3], on: t, m))
+        #expect(await idle(m) { t.emittedFrames })
+        t.hold(l1)
+        t.emit(.frame(l3, try Self.frame(msgId: 507, sender: 9)))
+
+        #expect(await eventually { t.sent(msgId: 507) == [l2] })
+        t.release(l1)
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(Set(t.sent(msgId: 507)) == [l1, l2])
+    }
+
+    @Test func linkUpsShareOneDelayedPresence() async throws {
+        let (t, m, _) = Self.scripted(linkUpPresenceDelay: .milliseconds(300))
+        let links = (1...3).map { LinkID("L\($0)") }
+        #expect(await Self.up(links, on: t, m))
+
+        // Hello is immediate, one per link...
+        #expect(await eventually { t.sent.filter { Self.type(of: $0.frame) == .hello }.count == 3 })
+        #expect(!t.sent.contains { Self.type(of: $0.frame) == .presence })
+        // ...presence comes once, later, for all three link-ups.
+        #expect(await idle(m) { t.emittedFrames })
+        let presence = t.sent.filter { Self.type(of: $0.frame) == .presence }
+        #expect(presence.count == 3)
+        #expect(Set(presence.map(\.link)) == Set(links))
+        #expect(Set(presence.compactMap { MeshSim.msgId(of: $0.frame) }).count == 1)
+    }
+
+    static func type(of frame: Data) -> MessageType? { try? Envelope.decode(frame).type }
+
+    @Test func presenceTimerRunsUntilTheTransportStops() async throws {
+        let interval = Duration.milliseconds(30)
+        let t = ScriptedTransport()
+        let m = Messenger(
+            nodeId: NodeID(1), displayName: "Alice", transport: t,
+            presenceInterval: interval, linkUpPresenceDelay: .zero, runsPresenceTimer: true
+        )
+        let runner = Task { await m.run() }
+        #expect(await Self.up([LinkID("L1")], on: t, m))
+        let presenceCount = { Set(t.sent.filter { Self.type(of: $0.frame) == .presence }
+            .compactMap { MeshSim.msgId(of: $0.frame) }).count }
+        // The link-up presence plus at least two timer ticks.
+        #expect(await eventually { presenceCount() >= 3 })
+
+        t.stop()
+        await runner.value // run() returns once the transport stream ends, cancelling the timer
+        try await Task.sleep(for: interval * 3) // let a tick that was mid-flight finish
+        let afterStop = presenceCount()
+        try await Task.sleep(for: interval * 5)
+        #expect(presenceCount() == afterStop)
     }
 }
