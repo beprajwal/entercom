@@ -90,9 +90,13 @@ public struct BroadcastResult: Sendable, Equatable {
 ///
 /// **Store-and-forward.** Instead, every node keeps each reliable envelope
 /// it originates or delivers for `reliableRetention` (at most
-/// `reliableCapacity`), and when a link comes up it replays them, newest
-/// first and `replayPacing` apart, to that link only. A newly formed link is
-/// exactly when a rider cut off by a partition becomes reachable. Replayed
+/// `reliableCapacity`), and when a new link's peer says hello it replays
+/// them, newest first and `replayPacing` apart, to that link only — all but
+/// those the peer is known to hold (each stored message keeps a holder set:
+/// originator, sender, relay/replay targets, ackers overheard). A newly
+/// formed link is exactly when a rider cut off by a partition becomes
+/// reachable. A replay stops once its link drops or comes back up (a
+/// per-link generation), so a flapping link never runs two at once. Replayed
 /// frames are relays (`ttl − 1` from the stored ttl), so the receiver
 /// handles them like any frame: dedup drops what it has, and anything new
 /// is delivered, acked, stored and relayed on into its side of the mesh.
@@ -179,6 +183,12 @@ public actor Messenger {
 
     private var peers: [LinkID: Peer] = [:]
     private var order: [LinkID] = []
+    /// Bumped (from one counter, so never reused) each time a link comes
+    /// up. A replay started for one incarnation of a link stops as soon as
+    /// the link has dropped or come back as another: a flap must not leave
+    /// two replays running to the same link.
+    private var linkGenerations: [LinkID: UInt64] = [:]
+    private var lastGeneration: UInt64 = 0
     private var dedup = DedupCache()
     /// Reliable msgIds only, kept longer than any reliable message lives
     /// (`reliableMaxOriginAge`), so other traffic pushing one out of the
@@ -191,11 +201,14 @@ public actor Messenger {
     private var roster: Roster
     /// What the last `rosterChanged` showed, to suppress no-op events.
     private var publishedRoster: [RosterSignature] = []
-    /// Reliable envelopes to replay on link-up, by msgId, with the ttl they
-    /// arrived with (`defaultTTL` for our own). Aged by origin timestamp.
-    private var replayStore = ExpiringStore<RawEnvelope>(
+    /// Reliable envelopes to replay, by msgId, with the ttl they arrived
+    /// with (`defaultTTL` for our own) and who is known to hold them. Aged
+    /// by origin timestamp.
+    private var replayStore = ExpiringStore<StoredFrame>(
         capacity: Messenger.reliableCapacity, maxAge: Messenger.reliableMaxOriginAge
     )
+    /// Our hello on each link, so that link's replay can follow it.
+    private var hellos: [LinkID: Task<Void, Never>] = [:]
     /// Our ACKs not yet sent, by destination (see `queueAck`).
     private var pendingAcks: [AckRoute: AckBatch] = [:]
     /// Our own reliable messages awaiting ACKs, by msgId.
@@ -303,25 +316,26 @@ public actor Messenger {
         if type.isReliable {
             _ = reliableDedup.insertIfNew(envelope.msgId, now: now)
             track(envelope.msgId, now: now)
-            store(RawEnvelope(envelope), now: now, age: 0)
+            store(RawEnvelope(envelope), holders: [nodeId], now: now, age: 0)
         }
 
         let targets = order
         // A failed link is reported via the count, never retried.
         let delivered = await send(frame, to: targets)
-        return BroadcastResult(msgId: envelope.msgId, attempted: targets.count, delivered: delivered)
+        if type.isReliable { addHolders(of: envelope.msgId, on: delivered) }
+        return BroadcastResult(msgId: envelope.msgId, attempted: targets.count, delivered: delivered.count)
     }
 
     /// Sends `frame` to every link in `links` at once, so one link's
-    /// backpressure doesn't hold up the rest. Returns how many succeeded.
-    private func send(_ frame: Data, to links: [LinkID]) async -> Int {
+    /// backpressure doesn't hold up the rest. Returns the links that took it.
+    private func send(_ frame: Data, to links: [LinkID]) async -> [LinkID] {
         let transport = transport
-        return await withTaskGroup(of: Bool.self) { group in
+        return await withTaskGroup(of: LinkID?.self) { group in
             for link in links {
-                group.addTask { (try? await transport.send(frame, to: link)) != nil }
+                group.addTask { (try? await transport.send(frame, to: link)) != nil ? link : nil }
             }
-            var delivered = 0
-            for await ok in group where ok { delivered += 1 }
+            var delivered: [LinkID] = []
+            for await link in group { if let link { delivered.append(link) } }
             return delivered
         }
     }
@@ -333,20 +347,23 @@ public actor Messenger {
         case .linkUp(let info):
             if peers[info.id] == nil { order.append(info.id) }
             peers[info.id] = Peer(link: info.id)
+            lastGeneration += 1
+            let generation = lastGeneration
+            linkGenerations[info.id] = generation
             publishPeers()
-            // Snapshot now, so the catch-up is what we held when the link formed.
-            let replay = replayFrames(now: monotonicSeconds())
             // Fire-and-forget: awaiting it inline would stall every inbound
-            // frame (on all links) behind this link's BLE backpressure.
+            // frame (on all links) behind this link's BLE backpressure. The
+            // catch-up replay waits for the peer's hello (see `startReplay`).
             pendingTasks += 1
-            Task {
+            hellos[info.id] = Task {
                 await self.sendHello(to: info.id)
-                await self.replay(replay, to: info.id)
                 self.taskFinished()
             }
             scheduleLinkUpPresence()
         case .linkDown(let id):
             guard peers.removeValue(forKey: id) != nil else { return }
+            linkGenerations[id] = nil
+            hellos[id] = nil
             order.removeAll { $0 == id }
             publishPeers()
         case .frame(let link, let data):
@@ -382,6 +399,8 @@ public actor Messenger {
         guard isNew(raw, reliable: reliable, now: now) else {
             // A duplicate may have come a shorter way; the roster keeps the minimum.
             if live { heard(raw.senderId, name: nil, hops: hops, now: now) }
+            // Whoever sent us a copy holds it.
+            if reliable { addHolders(of: raw.msgId, on: [link]) }
             return
         }
 
@@ -407,6 +426,7 @@ public actor Messenger {
             // Link-local by definition (sent with ttl 1), so always one hop.
             roster.heard(node: envelope.senderId, name: name, hops: 1, at: now)
             publishRosterIfChanged()
+            startReplay(to: link, peer: envelope.senderId, now: now)
             return // never forwarded
         case .presence:
             guard let name = try? Presence.decode(envelope.payload) else {
@@ -419,7 +439,9 @@ public actor Messenger {
             let from = peers[link] ?? Peer(link: link, nodeId: envelope.senderId)
             continuation.yield(.received(envelope, from: from))
             if envelope.type.isReliable {
-                store(raw, now: now, age: originAge)
+                var holders: Set<NodeID> = [raw.senderId]
+                if let neighbour = peers[link]?.nodeId { holders.insert(neighbour) }
+                store(raw, holders: holders, now: now, age: originAge)
                 queueAck(for: raw)
             }
         case .ack:
@@ -428,8 +450,12 @@ public actor Messenger {
                 return
             }
             if live { heard(envelope.senderId, name: nil, hops: hops, now: now) }
-            // A no-op for msgIds that aren't ours.
-            for msgId in acked { recordAck(of: msgId, by: envelope.senderId, now: now) }
+            for msgId in acked {
+                // A no-op for msgIds that aren't ours.
+                recordAck(of: msgId, by: envelope.senderId, now: now)
+                // Whoever acks a message has it: no need to replay it there.
+                replayStore.modify(msgId, now: now) { $0.holders.insert(envelope.senderId) }
+            }
         }
         relay(raw)
     }
@@ -496,7 +522,8 @@ public actor Messenger {
         let served = arrivals.links(for: msgId)
         let targets = order.filter { !served.contains($0) && peers[$0]?.nodeId != sender }
         // Best-effort: a failed hop is neither retried nor reported.
-        _ = await send(frame, to: targets)
+        let delivered = await send(frame, to: targets)
+        addHolders(of: msgId, on: delivered)
     }
 
     private func taskFinished() { pendingTasks -= 1 }
@@ -532,35 +559,83 @@ public actor Messenger {
         continuation.yield(.delivery(msgId: msgId, acked: counts.acked, expected: counts.expected))
     }
 
-    /// Keeps a reliable envelope for replay, as it arrived (first copy
-    /// wins), `age` seconds old already by its origin timestamp.
-    private func store(_ envelope: RawEnvelope, now: TimeInterval, age: TimeInterval) {
-        replayStore.insert(envelope.msgId, envelope, now: now, age: age)
+    /// A stored reliable envelope and the nodes known to hold it: its
+    /// originator, the neighbour it came from, neighbours it was relayed or
+    /// replayed to or a copy came from, and anyone overheard acking it.
+    private struct StoredFrame: Sendable {
+        var envelope: RawEnvelope
+        var holders: Set<NodeID>
     }
 
-    /// Stored envelopes still within `reliableMaxOriginAge` (by the store's
-    /// clock and, in case the wall clock moved differently, by origin
-    /// timestamp too), newest first, encoded as relays: `ttl − 1` from the
-    /// stored ttl (capped like any relay), skipping those whose ttl would
-    /// reach 0.
-    private func replayFrames(now: TimeInterval) -> [Data] {
-        replayStore.newestFirst(now: now).compactMap { envelope in
-            guard envelope.ttl > 1, originAge(of: envelope) <= Self.reliableMaxOriginAge else { return nil }
-            var copy = envelope
-            copy.ttl = min(envelope.ttl, Self.defaultTTL) - 1
-            copy.flags |= Envelope.replayedFlag
-            return try? copy.encoded()
+    /// Keeps a reliable envelope for replay, as it arrived (first copy
+    /// wins), `age` seconds old already by its origin timestamp.
+    private func store(_ envelope: RawEnvelope, holders: Set<NodeID>, now: TimeInterval, age: TimeInterval) {
+        replayStore.insert(envelope.msgId, StoredFrame(envelope: envelope, holders: holders), now: now, age: age)
+    }
+
+    /// Records that the peers on `links` (those whose hello named them)
+    /// hold stored message `msgId`; a no-op for anything not stored.
+    private func addHolders(of msgId: UInt64, on links: [LinkID]) {
+        let nodes = links.compactMap { peers[$0]?.nodeId }
+        guard !nodes.isEmpty else { return }
+        replayStore.modify(msgId, now: monotonicSeconds()) { $0.holders.formUnion(nodes) }
+    }
+
+    /// `peer`'s hello arrived on `link`: replays to it every stored message
+    /// it isn't known to hold. Started at hello rather than link-up because
+    /// only then do we know who the peer is, and so what it already has.
+    private func startReplay(to link: LinkID, peer: NodeID, now: TimeInterval) {
+        guard let generation = linkGenerations[link] else { return }
+        // Snapshot now, newest first: the catch-up is what we held when the peer said hello.
+        let msgIds = replayStore.newestFirst(now: now)
+            .filter { !$0.holders.contains(peer) }
+            .map(\.envelope.msgId)
+        guard !msgIds.isEmpty else { return }
+        let hello = hellos[link]
+        pendingTasks += 1
+        Task {
+            await hello?.value // our hello goes first: the peer learns who we are before the catch-up
+            await self.replay(msgIds, to: link, peer: peer, generation: generation)
+            self.taskFinished()
         }
     }
 
-    /// Sends `frames` to `link` alone, `replayPacing` apart so a fresh BLE
-    /// link isn't hit with a burst. Stops if the link goes down meanwhile.
-    private func replay(_ frames: [Data], to link: LinkID) async {
-        for (index, frame) in frames.enumerated() {
-            if index > 0, replayPacing > .zero { try? await Task.sleep(for: replayPacing) }
-            guard peers[link] != nil else { return }
-            // Best-effort like a relay: the next link-up replays again.
-            try? await transport.send(frame, to: link)
+    /// Sends the stored messages `msgIds` to `link` alone, `replayPacing`
+    /// apart so a fresh BLE link isn't hit with a burst, as relays: `ttl − 1`
+    /// from the stored ttl (capped like any relay), flagged as replayed,
+    /// skipping those whose ttl would reach 0, that have expired (by the
+    /// store's clock or, in case the wall clock moved differently, by origin
+    /// timestamp) or that `peer` has since been found to hold. Stops once
+    /// this incarnation of the link (`generation`) is gone.
+    private func replay(_ msgIds: [UInt64], to link: LinkID, peer: NodeID, generation: UInt64) async {
+        var sentAny = false
+        for msgId in msgIds {
+            guard linkGenerations[link] == generation else { return }
+            // Claim it for `peer` before sending (the send suspends), so
+            // nothing else replays it there meanwhile.
+            let claimed = replayStore.modify(msgId, now: monotonicSeconds()) { stored -> RawEnvelope? in
+                guard stored.envelope.ttl > 1, stored.holders.insert(peer).inserted else { return nil }
+                return stored.envelope
+            }
+            guard let envelope = claimed ?? nil, originAge(of: envelope) <= Self.reliableMaxOriginAge else { continue }
+            var copy = envelope
+            copy.ttl = min(envelope.ttl, Self.defaultTTL) - 1
+            copy.flags |= Envelope.replayedFlag
+            guard let frame = try? copy.encoded() else { continue }
+            if sentAny, replayPacing > .zero {
+                try? await Task.sleep(for: replayPacing)
+                guard linkGenerations[link] == generation else {
+                    replayStore.modify(msgId, now: monotonicSeconds()) { _ = $0.holders.remove(peer) }
+                    return
+                }
+            }
+            sentAny = true
+            do {
+                try await transport.send(frame, to: link)
+            } catch {
+                // Not delivered: let a later hello from this peer try again.
+                replayStore.modify(msgId, now: monotonicSeconds()) { _ = $0.holders.remove(peer) }
+            }
         }
     }
 
