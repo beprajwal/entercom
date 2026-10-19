@@ -235,6 +235,9 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
             return retire(link)
         }
         links[link.id] = link
+        EntercomLog.ble.notice(
+            "linkUp \(link.id.raw, privacy: .public) node \(link.peerNode.description, privacy: .public)"
+        )
         // The CTRL handshake already told us who this is.
         continuation.yield(.linkUp(LinkInfo(id: link.id, capabilities: Self.capabilities, peer: link.peerNode)))
         // Up before down: over the composite, the node never looks unreachable.
@@ -252,6 +255,7 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
 
     private func linkDown(_ id: LinkID) {
         guard let link = links.removeValue(forKey: id) else { return }
+        EntercomLog.ble.notice("linkDown \(id.raw, privacy: .public)")
         for out in link.outbox { out.done.resume(throwing: TransportError.linkLost) }
         continuation.yield(.linkDown(id))
     }
@@ -452,6 +456,7 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
 
     /// Another loop's phone: not connected again for a while (`foreign`).
     private func markForeign(_ p: CBPeripheral, ctrl: Data? = nil) {
+        EntercomLog.ble.notice("markForeign \(p.identifier.uuidString, privacy: .public)")
         foreign.insert(p.identifier, node: BLECtrl.decode(ctrl)?.node, now: Self.now())
         discovered[p.identifier] = nil
         selector.forget(p.identifier)
@@ -463,6 +468,9 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
     /// and by its node — so we may connect to it as central as well.
     private func forgetForeign(_ id: UUID, node: NodeID) {
         let cleared = foreign.clear(id, node: node)
+        if !cleared.isEmpty {
+            EntercomLog.ble.notice("foreign cleared for node \(node.description, privacy: .public)")
+        }
         ignored.remove(id)
         for other in cleared { ignored.remove(other) }
         for (other, n) in peripheralNodes where n == node { ignored.remove(other) }
@@ -499,10 +507,14 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
             // Lower node ID should be central. If the peer is lower, it will
             // connect to us instead: back off — unless it hasn't for too long
             // and we still have no verified link to it (the lonely fallback).
-            switch BLELinkRules.onCtrlRead(
+            let decision = BLELinkRules.onCtrlRead(
                 characteristic.value, us: nodeId, tags: loopTags, lonely: selector.isLonely(p.identifier, now: now),
                 verifiedLink: hasVerifiedLink(to:)
-            ) {
+            )
+            EntercomLog.ble.notice(
+                "ctrl read \(p.identifier.uuidString, privacy: .public): \(String(describing: decision), privacy: .public)"
+            )
+            switch decision {
             case .malformed:
                 return abandon(p)
             case .foreignLoop:
@@ -555,6 +567,9 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
     /// peripheral manager can't drop the connection itself. Cancelling here
     /// triggers didDisconnect → linkDown → rescan.
     public func peripheral(_ p: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
+        EntercomLog.ble.notice(
+            "didModifyServices \(p.identifier.uuidString, privacy: .public): \(invalidatedServices.map(\.uuid.uuidString), privacy: .public)"
+        )
         if invalidatedServices.contains(where: { $0.uuid == EntercomGATT.service }) { abandon(p) }
     }
 
@@ -624,7 +639,13 @@ extension BLETransport: CBPeripheralManagerDelegate {
             case EntercomGATT.ctrl:
                 // A higher-ID central is a lonely fallback: refused if we
                 // already hold a verified link to that node (one link per pair).
-                switch BLELinkRules.onCtrlWrite(request.value, us: nodeId, tags: loopTags, verifiedLink: hasVerifiedLink(to:)) {
+                let decision = BLELinkRules.onCtrlWrite(
+                    request.value, us: nodeId, tags: loopTags, verifiedLink: hasVerifiedLink(to:)
+                )
+                EntercomLog.ble.notice(
+                    "ctrl write \(request.central.identifier.uuidString, privacy: .public): \(String(describing: decision), privacy: .public)"
+                )
+                switch decision {
                 case .accept(let node):
                     centralNodes[request.central.identifier] = node
                     ctrlResult = ctrlResult ?? .success
