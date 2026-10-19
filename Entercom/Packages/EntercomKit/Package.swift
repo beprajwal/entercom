@@ -24,7 +24,7 @@ let package = Package(
         // Its own target so Core stays Foundation-only.
         .target(name: "EntercomLoop", dependencies: ["EntercomCore"]),
         .testTarget(name: "EntercomCoreTests", dependencies: ["EntercomCore"]),
-        .testTarget(name: "EntercomBLETests", dependencies: ["EntercomBLE"]),
+        .testTarget(name: "EntercomBLETests", dependencies: ["EntercomBLE", "EntercomCore"]),
         .testTarget(name: "EntercomVoiceTests", dependencies: ["EntercomVoice"]),
         .testTarget(name: "EntercomLoopTests", dependencies: ["EntercomLoop"]),
     ]
