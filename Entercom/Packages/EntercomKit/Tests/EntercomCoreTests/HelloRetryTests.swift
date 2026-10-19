@@ -39,6 +39,25 @@ import EntercomLoop
         #expect(await sim.idle()) // retries stop once verified
     }
 
+    @Test func storedMessagesStillReachAPeerWhoseFirstHelloFromUsWasLost() async throws {
+        // Node 1 holds a preset and a loop config from before the link. Its
+        // hello to 2 is lost, so 2 drops the catch-up replayed right after
+        // (unverified link) — the replay must run again once 2 verifies us.
+        let sim = MeshSim(count: 2)
+        let preset = try await sim[1].messenger.broadcast(.preset, payload: Data("HAZARD".utf8))
+        let config = try await sim[1].messenger.broadcast(.loopConfig, payload: Data("CFG".utf8))
+        let dropper = HelloDropper(1)
+        sim.radio.dropFrames { from, to, frame in from == 1 && to == 2 && dropper.drop(frame) }
+        sim.connect(1, 2)
+        #expect(await sim.settle())
+        let got = await sim[2].events.wait { events in
+            Set(MessengerTests.received(events).map(\.msgId)).isSuperset(of: [preset.msgId, config.msgId])
+        }
+        #expect(got)
+        #expect(await sim[2].messenger.unverifiedFrames > 0) // the first replay was dropped
+        #expect(await sim.idle())
+    }
+
     @Test func severalLostHellosAreStillRecovered() async {
         let sim = MeshSim(count: 2)
         let dropper = HelloDropper(4)
@@ -69,6 +88,28 @@ import EntercomLoop
         #expect(await sim[1].messenger.helloRetries == Messenger.helloAttempts - 1)
         #expect(sim.radio.transmissions.filter { $0.from == 1 && Self.isHello($0.frame) }.count == Messenger.helloAttempts)
         #expect(await sim[1].messenger.currentPeers.isEmpty)
+    }
+
+    final class WeakBox: @unchecked Sendable {
+        weak var value: Messenger?
+    }
+
+    @Test func helloRetriesStopWithTheTransportAndDontKeepTheMessengerAlive() async throws {
+        let box = WeakBox()
+        do {
+            let (t, m, _) = SealingTests.scripted(helloRetry: .milliseconds(20))
+            box.value = m
+            // Node 9 never answers: the link stays unverified.
+            t.emit(.linkUp(LinkInfo(id: VerificationTests.l1, capabilities: VerificationTests.caps, peer: NodeID(9))))
+            #expect(await eventually { await m.helloRetries >= 1 })
+            t.stop() // the app's stopTransport
+            #expect(await eventually { await m.pendingTasks == 0 })
+            let retries = await m.helloRetries
+            try await Task.sleep(for: .milliseconds(150))
+            #expect(await m.helloRetries == retries)
+            #expect(retries < Messenger.helloAttempts - 1)
+        }
+        #expect(await eventually { box.value == nil })
     }
 
     @Test func helloAnswersAreRateLimitedPerLink() async throws {

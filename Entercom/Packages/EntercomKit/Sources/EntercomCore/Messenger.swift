@@ -156,7 +156,10 @@ public struct BroadcastResult: Sendable, Equatable {
 /// every `helloRetryInterval`, up to `helloAttempts` in all; and a hello
 /// arriving on a link already verified for that node — the peer is still
 /// waiting for ours — is answered with ours, at most once per
-/// `helloAnswerInterval` per link.
+/// `helloAnswerInterval` per link. Such a hello also proves the peer
+/// dropped whatever we replayed to it meanwhile (unverified link), so the
+/// holder claims that replay made for it are undone and the catch-up runs
+/// again behind our answer.
 ///
 /// **Freshness.** A sealer rejects authentic frames older than its window
 /// (`LoopCipher`: 14 min, or 2 min ahead), so dedup must remember a msgId at
@@ -305,6 +308,11 @@ public actor Messenger {
     private let helloRetry: Duration?
     /// When we last answered a hello on a verified link (rate limit).
     private var helloAnswers: [LinkID: TimeInterval] = [:]
+    /// msgIds a replay on each link claimed for its peer (holder added),
+    /// undone if the peer turns out not to have verified us yet.
+    private var replayClaims: [LinkID: Set<UInt64>] = [:]
+    /// `run()` ended (transport stopped): retries stop.
+    private var stopped = false
     private var dedup = DedupCache(capacity: Messenger.dedupCapacity, maxAge: Messenger.dedupRetention)
     /// Reliable msgIds only, kept longer than any reliable message lives
     /// (`reliableMaxOriginAge`), so other traffic pushing one out of the
@@ -479,6 +487,7 @@ public actor Messenger {
         for await event in transport.events {
             await handle(event)
         }
+        stopped = true
         timer?.cancel()
         continuation.finish()
     }
@@ -559,6 +568,7 @@ public actor Messenger {
         case .linkUp(let info):
             lastGeneration += 1
             linkGenerations[info.id] = lastGeneration
+            replayClaims[info.id] = nil
             if sealer != nil {
                 // Sealed: the radio's name for the peer is only a claim. The
                 // link joins `peers` when that node's hello opens on it.
@@ -592,17 +602,13 @@ public actor Messenger {
             EntercomLog.messenger.notice(
                 "linkUp \(info.id.raw, privacy: .public) peer \(info.peer?.description ?? "?", privacy: .public)"
             )
-            if sealer != nil, helloRetry != nil, let peer = info.peer {
-                let generation = lastGeneration
-                pendingTasks += 1
-                Task {
-                    await self.retryHello(on: info.id, recipient: peer, generation: generation)
-                    self.taskFinished()
-                }
+            if sealer != nil, let helloRetry, let peer = info.peer {
+                startHelloRetry(on: info.id, recipient: peer, every: helloRetry)
             }
         case .linkDown(let id):
             EntercomLog.messenger.notice("linkDown \(id.raw, privacy: .public)")
             helloAnswers[id] = nil
+            replayClaims[id] = nil
             if unverified.removeValue(forKey: id) != nil {
                 linkGenerations[id] = nil
                 hellos[id] = nil
@@ -1009,6 +1015,7 @@ public actor Messenger {
                 return stored.envelope
             }
             guard let envelope = claimed ?? nil, originAge(of: envelope) <= Self.reliableMaxOriginAge else { continue }
+            replayClaims[link, default: []].insert(msgId)
             var copy = envelope
             copy.ttl = min(envelope.ttl, Self.defaultTTL) - 1
             copy.flags |= Envelope.replayedFlag
@@ -1017,6 +1024,7 @@ public actor Messenger {
                 await pause(replayPacing)
                 guard linkGenerations[link] == generation else {
                     replayStore.modify(msgId, now: monotonicSeconds()) { _ = $0.holders.remove(peer) }
+                    replayClaims[link]?.remove(msgId)
                     return
                 }
             }
@@ -1026,6 +1034,7 @@ public actor Messenger {
             } catch {
                 // Not delivered: let a later hello from this peer try again.
                 replayStore.modify(msgId, now: monotonicSeconds()) { _ = $0.holders.remove(peer) }
+                replayClaims[link]?.remove(msgId)
             }
         }
     }
@@ -1090,28 +1099,51 @@ public actor Messenger {
 
     // MARK: - Hello, presence, roster
 
-    /// Resends our hello while `link` (this incarnation) is unverified.
-    private func retryHello(on link: LinkID, recipient: NodeID, generation: UInt64) async {
-        guard let helloRetry else { return }
-        for _ in 1..<Self.helloAttempts {
-            await pause(helloRetry)
-            guard linkGenerations[link] == generation, unverified[link] != nil else { return }
-            helloRetries += 1
-            await sendHello(to: link, recipient: recipient)
+    /// Resends our hello while `link` (this incarnation) is unverified. The
+    /// waits hold the messenger only weakly, and the loop ends once the
+    /// messenger is gone, stopped, or the task cancelled.
+    private func startHelloRetry(on link: LinkID, recipient: NodeID, every interval: Duration) {
+        let generation = lastGeneration
+        let sleeper = self.sleeper
+        pendingTasks += 1
+        Task { [weak self] in
+            for attempt in 2...Self.helloAttempts {
+                if let sleeper { await sleeper(interval) } else { await Messenger.realSleep(interval) }
+                guard !Task.isCancelled, let self,
+                      await self.resendHello(on: link, recipient: recipient, generation: generation, attempt: attempt)
+                else { break }
+            }
+            await self?.taskFinished()
         }
-        if linkGenerations[link] == generation, unverified[link] != nil {
-            EntercomLog.messenger.notice("hello gave up \(link.raw, privacy: .public) after \(Self.helloAttempts) tries")
+    }
+
+    /// One retry: false once the link is verified, gone, or we stopped.
+    private func resendHello(on link: LinkID, recipient: NodeID, generation: UInt64, attempt: Int) async -> Bool {
+        guard !stopped, linkGenerations[link] == generation, unverified[link] != nil else { return false }
+        helloRetries += 1
+        await sendHello(to: link, recipient: recipient)
+        if attempt == Self.helloAttempts {
+            EntercomLog.messenger.notice("hello gave up \(link.raw, privacy: .public) after \(attempt) tries")
         }
+        return true
     }
 
     /// The peer on verified `link` said hello again: it hasn't verified us
     /// (our hello was lost). Answer, at most once per `helloAnswerInterval`.
+    /// It also dropped what we replayed to it: those claims are undone, and
+    /// the `startReplay` that follows this hello sends them again — after
+    /// our answer (`hellos[link]`), so they arrive on a verified link.
     private func answerHello(on link: LinkID, from node: NodeID, now: TimeInterval) {
         if let last = helloAnswers[link], now - last < Self.helloAnswerInterval { return }
         helloAnswers[link] = now
         helloAnswersSent += 1
+        for msgId in replayClaims.removeValue(forKey: link) ?? [] {
+            replayStore.modify(msgId, now: now) { _ = $0.holders.remove(node) }
+        }
+        let previous = hellos[link]
         pendingTasks += 1
-        Task {
+        hellos[link] = Task {
+            await previous?.value
             await self.sendHello(to: link, recipient: node)
             self.taskFinished()
         }
