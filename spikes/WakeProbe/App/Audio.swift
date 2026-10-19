@@ -56,7 +56,68 @@ enum Vocab {
                 }
             }
         }
-        return best?.0
+        return best?.0 ?? fuzzyKey(in: norm)
+    }
+
+    /// Sound-alike fallback for accents and mishearings seen on device
+    /// ("hazard" heard as "hajjad" / "ajarred"). Each word (and each adjacent
+    /// pair, for splits like "re group") is reduced to a rough sound skeleton and
+    /// compared with every key's skeleton; the closest key wins only if it is
+    /// close (≥ 0.7 similarity) and clearly ahead of the runner-up (≥ 0.15).
+    static func fuzzyKey(in norm: String) -> String? {
+        let words = norm.split(separator: " ").map(String.init)
+        var candidates = words
+        if words.count > 1 { candidates += zip(words, words.dropFirst()).map { $0 + $1 } }
+        var scores: [(key: String, score: Double)] = []
+        for (key, _) in rideKeys {
+            let target = skeleton(key)
+            let best = candidates.map { similarity(skeleton($0), target) }.max() ?? 0
+            scores.append((key, best))
+        }
+        scores.sort { $0.score > $1.score }
+        guard let top = scores.first, top.score >= 0.7 else { return nil }
+        let runnerUp = scores.dropFirst().first?.score ?? 0
+        return top.score - runnerUp >= 0.15 ? top.key : nil
+    }
+
+    /// h dropped; j/z/s/c(h)/g(e) → s; k/q/c → k; f/ph/v → f; vowels and y → a;
+    /// doubled letters collapsed.
+    static func skeleton(_ word: String) -> String {
+        var s = word.lowercased().filter(\.isLetter)
+        if s.hasPrefix("wr") { s.removeFirst() }          // write → rite
+        for (from, to) in [("gh", ""), ("ph", "f"), ("ch", "s"), ("ck", "k"), ("ge", "se"), ("gi", "si")] {
+            s = s.replacingOccurrences(of: from, with: to)
+        }
+        if s.count > 2, s.hasSuffix("e") { s.removeLast() } // silent final e
+        var out = ""
+        for c in s {
+            let m: Character
+            switch c {
+            case "h": continue
+            case "j", "z", "s", "x": m = "s"
+            case "c", "q", "k": m = "k"
+            case "v", "f": m = "f"
+            case "a", "e", "i", "o", "u", "y": m = "a"
+            default: m = c
+            }
+            if out.last != m { out.append(m) }
+        }
+        return out
+    }
+
+    /// 1 − normalized Levenshtein distance.
+    static func similarity(_ a: String, _ b: String) -> Double {
+        let x = Array(a), y = Array(b)
+        guard !x.isEmpty || !y.isEmpty else { return 1 }
+        var prev = Array(0...y.count)
+        for i in 1...max(x.count, 1) where !x.isEmpty {
+            var cur = [i] + Array(repeating: 0, count: y.count)
+            for j in stride(from: 1, through: y.count, by: 1) {
+                cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] == y[j - 1] ? 0 : 1))
+            }
+            prev = cur
+        }
+        return 1 - Double(prev[y.count]) / Double(max(x.count, y.count))
     }
 }
 
