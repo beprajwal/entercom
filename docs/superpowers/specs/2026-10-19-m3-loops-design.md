@@ -1,0 +1,67 @@
+# M3 Loops & Security — Design Spec
+
+Date: 2026-10-19
+Status: approved direction (screens L1–L5 + Loop templates board approved; "loop" naming; template per loop; any member may edit)
+Milestone **M3 · Loops & security**. Issues: #26 (QR pairing + loop key), #27 (AES-GCM), #47 (templates + text presets), #28 (loop setup screens — the Settings screen part stays M4).
+
+## Summary
+
+A **loop** is the set of people who can hear each other. Someone starts a loop (name + template), shows its QR; others scan it (or paste the invite code on a Mac) and join. Every payload is encrypted with the loop's key, so phones outside the loop can't read anything — and don't relay it. Presets come from the loop's template and travel as short text, so RIDE, TREK, HOME and CUSTOM loops all work on the same wire.
+
+## 1. Loop model
+
+| Field | Size | Notes |
+|---|---|---|
+| `loopId` | 16 B random | identity of the loop |
+| `key` | 32 B random | AES-256-GCM key; never leaves the device except in the invite |
+| `name` | ≤ 32 B UTF-8 | e.g. "SUNDAY RIDE" |
+| `template` | id (1 B) + 6 keys | RIDE / TREK / HOME / CUSTOM; each key = label ≤ 16 B + urgent flag; exactly one urgent |
+| `configVersion` | UInt32 + editor NodeID | last-writer-wins: higher version, then higher NodeID |
+
+- One active loop per device in M3. Storage: key in the Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so it works while locked after first unlock); the rest as JSON in Application Support.
+- Leaving deletes the key and the config.
+- With no loop, transports don't start; the app shows L1.
+
+## 2. Invite (QR + paste code)
+
+- Invite payload (binary): `version(1)=1 · loopId(16) · key(32) · configVersion(4) · editor(8) · nameLen(1) · name · template(1) · 6 × (flags(1) · len(1) · label)`.
+- **QR:** `entercom://join/<base64url(payload)>`, generated with CoreImage `CIQRCodeGenerator`, error correction M, shown on a paper plate (L3).
+- **Scan:** iOS `AVCaptureSession` + `AVCaptureMetadataOutput` (`.qr`); camera usage string. The QR carries the whole invite — no handshake needed.
+- **Short code (user decision: short, readable, typeable):** L3 shows a 12-character Crockford base32 code (`K7QM-4XRD-P2`, 60 bits), **valid 10 minutes, single use**, regenerated each time L3 opens. The code does **not** carry the key; it authorises a radio handshake:
+  1. Inviter's device enters *pairing mode*: `pairingTag = first 4 B of HMAC-SHA256(Kc, "entercom-pair")` where `Kc = PBKDF2-HMAC-SHA256(code, salt "entercom-pair-v1", iterations 600 000, 32 B)` via CommonCrypto `CCKeyDerivationPBKDF` (CryptoKit has no scrypt; no third-party crypto) — deliberately slow (~100–200 ms on a phone) so offline guessing is impractical. It advertises/accepts links carrying `pairingTag` (BLE CTRL value / MPC discovery info) alongside its normal loop traffic.
+  2. Joiner types the code, derives the same `Kc`/`pairingTag`, starts a pairing-only transport, finds the inviter.
+  3. Joiner → inviter: `PAIR1 = ephemeral X25519 pub A`. Inviter → joiner: `PAIR2 = ephemeral pub B · AES-GCM(Kp, invite)` with `Kp = HKDF-SHA256(ikm: X25519(a,B), salt: Kc, info: "entercom-pair" · A · B)`. Joiner decrypts with the same `Kp`; success proves both knew the code. Joiner → inviter: `PAIR3 = HMAC(Kp, "ok")`; the inviter then invalidates the code.
+  4. Wrong code → decryption fails; the inviter allows **5 failed attempts** per code, then expires it.
+  - Security (threat model: bystanders): a passive listener gets nothing (needs the ECDH secret); an active impostor must know the code at handshake time (1 in 2^60 guess); offline guessing after capturing a failed impostor run costs 2^60 PBKDF2 evaluations. Not a formal PAKE; documented trade-off accepted for usability.
+  - macOS joins with the code (no camera needed); it can also start loops and show the QR + code.
+- Joining = storing the loop; the normal transport starts; the joiner's hello/presence appear for others as usual.
+
+## 3. Encryption
+
+- Envelope header (32 B) stays in clear — relays need ttl/msgId/sender — and is used as **AAD** (with `ttl` zeroed, since relays change it).
+- Payload on the wire: `loopTag(4) · nonce(12) · ciphertext · tag(16)` (CryptoKit `AES.GCM`). `loopTag` = first 4 bytes of `HMAC-SHA256(key, "entercom-loop-tag")` — lets a receiver reject other loops without trying to decrypt.
+- **All** message types are encrypted (hello and presence carry names; ACKs carry msgIds). Overhead: 32 B per message.
+- Frames with a foreign loop tag or failing authentication are dropped, counted, **not relayed**, and never touch the roster.
+- Nonces are random 96-bit; at the message rates here, collision risk is negligible.
+- Transports: MPC adds `loop=<hex loopTag>` to discovery info and only invites/accepts matching peers. BLE: the CTRL handshake value becomes `nodeId(8) · loopTag(4)`; a mismatch disconnects and ignores that peripheral for the session. Strangers' phones therefore never use up BLE link slots.
+- Threat model (unchanged from v1): privacy from bystanders, not targeted adversaries. A leaked invite = leaked loop; leave and start a new one.
+
+## 4. Templates and text presets (#47)
+
+- Preset payload (inside encryption): `flags(1: bit0 urgent) · label(UTF-8 ≤ 16 B)`. Receivers speak the label (lower-cased sentence form for TTS) and treat `urgent` as preempting.
+- Built-in templates: RIDE (STOPPING, **HAZARD**, REGROUP, PUNCTURE, LEFT, RIGHT), TREK (WAIT UP, **HELP**, WATER, REST, WHICH WAY?, ALL GOOD), HOME (DINNER, **HELP**, COME HERE, ON MY WAY, CALL ME, DOOR), CUSTOM (user-edited six, one urgent).
+- **Loop config message** (new type 6, reliable, stored/replayed like presets): the full config (name, template, keys, version, editor). Any member can edit keys/template/name (L5 → EDIT KEYS); it bumps `configVersion` and floods. Receivers apply it if newer (LWW). The app's key grid and urgent colour follow the active config.
+- Copy: "Ride screen" → **Talk screen**; header shows the loop name.
+
+## 5. Screens (approved designs)
+
+L1 no loop · L2 start a loop (name + WHAT'S IT FOR? picker) · L3 loop QR + grouped code + COPY · L4 scan (iOS) / paste code (both) · L5 loop: template + EDIT KEYS, riders (direct / hops / last heard + bars), INVITE, LEAVE LOOP · key editor (CUSTOM or editing any template: six labels ≤ 16 chars, pick the urgent one). Talk screen header = loop name.
+
+## 6. Testing
+
+Unit: invite encode/decode golden + base32 round trip; tamper/short/unknown-version rejection; AEAD round trip; wrong key / wrong loop tag / modified header (non-ttl) rejected; ttl change still authenticates; relays drop foreign-loop frames (simulator: two loops in one mesh never deliver or relay each other's frames); config LWW (concurrent edits converge); text preset encode/decode incl. urgent and 16-byte limit with UTF-8 boundary.
+Device: phone A starts a RIDE loop, phone B scans and joins, Mac pastes the code; presets/clips flow; a fourth device in a different loop nearby hears nothing and takes no BLE slot; editing keys on B updates A and the Mac; leave loop on the Mac → it stops hearing.
+
+## Out of scope
+
+Multiple simultaneous loops, member removal/key rotation, short-code PAKE pairing, invite expiry.
