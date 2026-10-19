@@ -18,7 +18,7 @@ public struct Peer: Sendable, Equatable {
 public enum MessengerEvent: Sendable, Equatable {
     /// Full current peer list (direct links only), in link-up order.
     case peersChanged([Peer])
-    /// A voice clip or preset, deduplicated. `from` is the direct link it
+    /// A voice clip, preset or loop config, deduplicated. `from` is the direct link it
     /// arrived on — for a relayed message that is the relay, not the
     /// originator; `envelope.senderId` names the originator.
     case received(Envelope, from: Peer)
@@ -513,7 +513,7 @@ public actor Messenger {
                 coverage[sender] = presence.neighbours.map { (Set($0), now, envelope.timestampMillis) }
                 syncReachability()
             }
-        case .voiceClip, .preset:
+        case .voiceClip, .preset, .loopConfig:
             if live { heard(envelope.senderId, name: nil, hops: hops, now: now) }
             let from = peers[link] ?? Peer(link: link, nodeId: envelope.senderId)
             continuation.yield(.received(envelope, from: from))

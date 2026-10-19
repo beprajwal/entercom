@@ -326,7 +326,7 @@ final class FakeRadio: Transport, @unchecked Sendable {
         #expect(await eventually { await m1.currentPeers.map(\.name) == ["N2"] })
 
         mpcAir.disconnect(1, 2)
-        try await m1.broadcast(.preset, payload: Preset.hazard.payload)
+        try await m1.broadcast(.preset, payload: TextPreset.hazard.payload)
         #expect(await rec2.wait { $0.contains { if case .received = $0 { true } else { false } } })
         // Node 1 never lost node 2: every peer list it published after the first named one had it.
         let lists = await rec1.events.compactMap { if case .peersChanged(let p) = $0 { return p } else { return nil } }

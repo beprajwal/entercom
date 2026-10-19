@@ -29,7 +29,7 @@ import Testing
         defer { sim.shutdown() }
         #expect(await sim.settle())
 
-        try await sim[1].messenger.broadcast(.preset, payload: Preset.regroup.payload)
+        try await sim[1].messenger.broadcast(.preset, payload: TextPreset.regroup.payload)
 
         #expect(await Self.waitForReceived(sim, nodes: 2...5))
         #expect(await sim.idle())
@@ -50,8 +50,8 @@ import Testing
         defer { sim.shutdown() }
         #expect(await sim.settle())
 
-        try await sim[1].messenger.broadcast(.preset, payload: Preset.left.payload)
-        try await sim[4].messenger.broadcast(.preset, payload: Preset.right.payload)
+        try await sim[1].messenger.broadcast(.preset, payload: TextPreset.left.payload)
+        try await sim[4].messenger.broadcast(.preset, payload: TextPreset.right.payload)
 
         #expect(await Self.waitForReceived(sim, nodes: [2, 3, 5, 6], count: 2))
         #expect(await Self.waitForReceived(sim, nodes: [1, 4], count: 1))
@@ -69,7 +69,7 @@ import Testing
         defer { sim.shutdown() }
         #expect(await sim.settle())
 
-        try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
+        try await sim[1].messenger.broadcast(.preset, payload: TextPreset.hazard.payload)
 
         #expect(await Self.waitForReceived(sim, nodes: 2...9))
         #expect(await sim.idle())
@@ -106,7 +106,7 @@ import Testing
         sim.disconnect(2, 3)
         sim.disconnect(3, 4)
         #expect(await sim.settle())
-        try await sim[1].messenger.broadcast(.preset, payload: Preset.stopping.payload)
+        try await sim[1].messenger.broadcast(.preset, payload: TextPreset.stopping.payload)
 
         #expect(await Self.waitForReceived(sim, nodes: [2]))
         #expect(await sim.idle())
@@ -216,7 +216,7 @@ import Testing
     static func floodOnce(_ sim: MeshSim) async throws -> [SimRadio.Transmission] {
         #expect(await sim.settle())
         #expect(await sim.idle())
-        try await sim[1].messenger.broadcast(.preset, payload: Preset.regroup.payload)
+        try await sim[1].messenger.broadcast(.preset, payload: TextPreset.regroup.payload)
         let others = 2...sim.nodes.count
         #expect(await waitForReceived(sim, nodes: others))
         #expect(await sim.idle())
@@ -317,7 +317,7 @@ import Testing
         let messages = 20
         var msgIds: [UInt64] = []
         for n in 1...messages {
-            let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.regroup.payload)
+            let result = try await sim[1].messenger.broadcast(.preset, payload: TextPreset.regroup.payload)
             msgIds.append(result.msgId)
             #expect(await Self.waitForReceived(sim, nodes: [5], count: n), "message \(n) never reached rider 5")
             #expect(await sim.idle())
@@ -343,7 +343,7 @@ import Testing
         #expect(await sim.settle())
         #expect(await sim.idle())
 
-        try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
+        try await sim[1].messenger.broadcast(.preset, payload: TextPreset.hazard.payload)
         #expect(await Self.waitForReceived(sim, nodes: [2, 3]))
     }
 
@@ -356,7 +356,7 @@ import Testing
             await Self.exchangePresence(sim)
             let start = sim.radio.transmissions.count
             for n in 1...5 {
-                try await sim[1 + n % 3].messenger.broadcast(.preset, payload: Preset.left.payload)
+                try await sim[1 + n % 3].messenger.broadcast(.preset, payload: TextPreset.left.payload)
                 #expect(await Self.waitForReceived(sim, nodes: [5], count: n))
                 #expect(await sim.idle())
             }

@@ -87,7 +87,7 @@ import Testing
         // move the clock past the later ones' times) before the rest are in.
         sim.scheduler.hold()
         for node in sim.nodes {
-            for (type, payload) in [(MessageType.preset, Preset.hazard.payload), (.voiceClip, clip)] {
+            for (type, payload) in [(MessageType.preset, TextPreset.hazard.payload), (.voiceClip, clip)] {
                 let at = start + .milliseconds(Int.random(in: 0...2000, using: &rng))
                 let messenger = node.messenger
                 sim.scheduler.spawn(at: at, tag: node.number) {

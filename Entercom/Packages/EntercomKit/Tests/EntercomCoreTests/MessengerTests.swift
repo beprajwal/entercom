@@ -165,7 +165,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         r.loopA.connect()
         _ = await r.eventsA.wait(until: Self.named("Bob", 2))
 
-        let result = try await r.a.broadcast(.preset, payload: Preset.hazard.payload)
+        let result = try await r.a.broadcast(.preset, payload: TextPreset.hazard.payload)
         #expect(result.attempted == 1 && result.delivered == 1)
 
         #expect(await r.eventsB.wait { !Self.received($0).isEmpty })
@@ -174,7 +174,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
             if case .received = $0 { true } else { false }
         }) else { Issue.record("no received event"); return }
         #expect(envelope.type == .preset)
-        #expect(try Preset.decode(envelope.payload) == .hazard)
+        #expect(try TextPreset.decode(envelope.payload) == .hazard)
         #expect(envelope.senderId == NodeID(1))
         #expect(envelope.msgId == result.msgId)
         #expect(from.name == "Alice")
@@ -186,7 +186,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         _ = await r.eventsB.wait(until: Self.named("Alice", 1))
 
         let frame = try Envelope(
-            type: .preset, msgId: 99, senderId: NodeID(1), timestampMillis: wallNowMillis(), payload: Preset.left.payload
+            type: .preset, msgId: 99, senderId: NodeID(1), timestampMillis: wallNowMillis(), payload: TextPreset.left.payload
         ).encoded()
         r.loopB.inject(frame)
         r.loopB.inject(frame)
@@ -203,7 +203,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
 
         r.loopB.inject(Data([0xDE, 0xAD]))
         let echo = try Envelope(
-            type: .preset, msgId: 5, senderId: NodeID(2), timestampMillis: wallNowMillis(), payload: Preset.left.payload
+            type: .preset, msgId: 5, senderId: NodeID(2), timestampMillis: wallNowMillis(), payload: TextPreset.left.payload
         ).encoded()
         r.loopB.inject(echo)
 
@@ -222,7 +222,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
             if case .peersChanged(let peers)? = events.last { return peers.isEmpty }
             return false
         })
-        let result = try await r.a.broadcast(.preset, payload: Preset.stopping.payload)
+        let result = try await r.a.broadcast(.preset, payload: TextPreset.stopping.payload)
         #expect(result.attempted == 0 && result.delivered == 0)
     }
 
@@ -266,7 +266,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         t.emit(.linkUp(LinkInfo(id: l1, capabilities: Self.caps)))
         t.emit(.linkUp(LinkInfo(id: l2, capabilities: Self.caps)))
         let frame = try Envelope(
-            type: .preset, msgId: 42, senderId: NodeID(9), timestampMillis: wallNowMillis(), payload: Preset.left.payload
+            type: .preset, msgId: 42, senderId: NodeID(9), timestampMillis: wallNowMillis(), payload: TextPreset.left.payload
         ).encoded()
         t.emit(.frame(l1, frame))
         t.emit(.frame(l2, frame))
@@ -287,7 +287,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         }
         #expect(up)
         t.failSends = true
-        let result = try await m.broadcast(.preset, payload: Preset.hazard.payload)
+        let result = try await m.broadcast(.preset, payload: TextPreset.hazard.payload)
         #expect(result.attempted == 1 && result.delivered == 0)
     }
 
@@ -295,7 +295,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         let (t, m, rec) = Self.scripted()
         let l9 = LinkID("L9")
         let frame = try Envelope(
-            type: .preset, msgId: 77, senderId: NodeID(9), timestampMillis: wallNowMillis(), payload: Preset.left.payload
+            type: .preset, msgId: 77, senderId: NodeID(9), timestampMillis: wallNowMillis(), payload: TextPreset.left.payload
         ).encoded()
         t.emit(.frame(l9, frame))
         t.emit(.linkUp(LinkInfo(id: l9, capabilities: Self.caps)))
@@ -320,7 +320,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
     static func frame(_ type: MessageType = .preset, msgId: UInt64, sender: UInt64, ttl: UInt8 = 8) throws -> Data {
         let payload = switch type {
         case .hello, .presence: Hello.payload(displayName: "N\(sender)")
-        default: Preset.left.payload
+        default: TextPreset.left.payload
         }
         return try Envelope(
             type: type, ttl: ttl, msgId: msgId, senderId: NodeID(sender), timestampMillis: wallNowMillis(), payload: payload
@@ -452,7 +452,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         // A replay goes to one link only: node 2 did not send it to node 3.
         let replayed = try Envelope(
             type: .preset, ttl: 7, flags: Envelope.replayedFlag, msgId: 811, senderId: NodeID(9),
-            timestampMillis: wallNowMillis(), payload: Preset.left.payload
+            timestampMillis: wallNowMillis(), payload: TextPreset.left.payload
         ).encoded()
         t.emit(.frame(Self.l2, replayed))
         #expect(await idle(m) { t.emittedFrames })
@@ -667,7 +667,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         #expect(await Self.up([l1, l2], on: t, m))
         #expect(await idle(m) { t.emittedFrames })
         t.hold(l1) // a link stuck in backpressure must not stall the others
-        let sending = Task { try await m.broadcast(.preset, payload: Preset.left.payload) }
+        let sending = Task { try await m.broadcast(.preset, payload: TextPreset.left.payload) }
 
         #expect(await eventually {
             t.sent.contains { $0.link == l2 && (try? Envelope.decode($0.frame))?.type == .preset }

@@ -688,3 +688,13 @@ func eventually(_ condition: () async -> Bool) async -> Bool {
     }
     return await condition()
 }
+
+/// The RIDE keys as text presets, for tests that just need some preset.
+extension TextPreset {
+    static let stopping = TextPreset(label: "STOPPING", urgent: false)
+    static let hazard = TextPreset(label: "HAZARD", urgent: true)
+    static let regroup = TextPreset(label: "REGROUP", urgent: false)
+    static let puncture = TextPreset(label: "PUNCTURE", urgent: false)
+    static let left = TextPreset(label: "LEFT", urgent: false)
+    static let right = TextPreset(label: "RIGHT", urgent: false)
+}
