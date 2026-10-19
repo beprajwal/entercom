@@ -313,7 +313,7 @@ final class AppModel {
                     self.playback.enqueueClip(samples)
                     self.log("\(who) · \(seconds) S CLIP")
                 }
-            case .hello, .presence, .ack:
+            case .hello, .presence, .ack, .loopEnd:
                 break
             }
         case .rosterChanged(let entries):

@@ -30,15 +30,20 @@ public enum MessageType: UInt8, Sendable {
     /// `LoopConfig.applying(_:sentBy: envelope.senderId)`. M2 builds relay it
     /// as an unknown type.
     case loopConfig = 6
+    /// The loop's starter ended it for everyone (M3.1 spec §8): `loopId ·
+    /// endedAt · Ed25519 signature` by the starter's key from the invite.
+    /// Opaque to Core: the codec and the check are `LoopEndMessage` in
+    /// EntercomLoop. M3 builds relay it as an unknown type.
+    case loopEnd = 7
 
     /// Reliable types are acknowledged by every recipient and kept for
-    /// store-and-forward replay: presets and loop configs. Both are small and
-    /// still matter minutes later (a rider who was out of range must still
-    /// get the edited keys). A voice clip goes stale, and hello, presence and
+    /// store-and-forward replay: presets, loop configs and loop ends. All are
+    /// small and still matter minutes later (a rider who was out of range
+    /// must still get the edited keys, or learn the loop has ended). A voice clip goes stale, and hello, presence and
     /// ack are control traffic that is either link-local or re-sent anyway.
     public var isReliable: Bool { Self.allReliable.contains(self) }
 
-    public static let allReliable: [MessageType] = [.preset, .loopConfig]
+    public static let allReliable: [MessageType] = [.preset, .loopConfig, .loopEnd]
 }
 
 /// Wire envelope: fixed 32-byte big-endian header + opaque payload.
