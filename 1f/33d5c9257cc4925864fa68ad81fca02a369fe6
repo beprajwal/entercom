@@ -1,0 +1,21 @@
+Entercom/project.yml
+  s_cc7d6cfac4ebeb::t_c8a09c7c1bf83e 81-85
+Entercom/Config/EntercomMac.entitlements
+  s_cc7d6cfac4ebeb::t_c8a09c7c1bf83e 15-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1f33d5c9257cc4925864fa68ad81fca02a369fe6",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
