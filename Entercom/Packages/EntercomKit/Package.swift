@@ -23,7 +23,9 @@ let package = Package(
         // Loops & security (M3): CryptoKit, CommonCrypto, Security, CoreImage.
         // Its own target so Core stays Foundation-only.
         .target(name: "EntercomLoop", dependencies: ["EntercomCore"]),
-        .testTarget(name: "EntercomCoreTests", dependencies: ["EntercomCore"]),
+        // Core's tests also run the mesh with the real LoopCipher sealing
+        // payloads (Core itself only sees the PayloadSealer protocol).
+        .testTarget(name: "EntercomCoreTests", dependencies: ["EntercomCore", "EntercomLoop"]),
         .testTarget(name: "EntercomBLETests", dependencies: ["EntercomBLE", "EntercomCore"]),
         .testTarget(name: "EntercomVoiceTests", dependencies: ["EntercomVoice"]),
         .testTarget(name: "EntercomLoopTests", dependencies: ["EntercomLoop"]),

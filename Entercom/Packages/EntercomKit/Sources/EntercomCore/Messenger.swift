@@ -115,6 +115,26 @@ public struct BroadcastResult: Sendable, Equatable {
 /// Replayed frames carry `Envelope.replayedFlag` (kept by later relays), and
 /// neither they nor reliable frames more than `liveMaxOriginAge` old by
 /// origin timestamp refresh the roster: a carried message is no sign of life.
+///
+/// **Sealing (M3).** Given a `PayloadSealer` (the loop's `LoopCipher`), every
+/// payload we originate — hello, presence, ACK, preset, clip, loop config —
+/// is sealed against its final header, and every inbound frame is opened
+/// before anything else looks at it (dedup, arrivals, roster, relay). A
+/// frame that doesn't open (another loop, tampered, stale, unsealed) is
+/// dropped and counted in `sealFailures`; it never reaches dedup, so a
+/// forged copy can't suppress the genuine one. Relays and replays forward
+/// the sealed bytes untouched (only ttl, CRC and the replayed flag change,
+/// which the sealer leaves out of its authentication), so relays never need
+/// to re-seal. Without a sealer everything is plaintext, as in M1/M2.
+///
+/// **Freshness.** A sealer rejects authentic frames older than its window
+/// (`LoopCipher`: 14 min, or 2 min ahead), so dedup must remember a msgId at
+/// least that long after first sight — window plus future skew — or a frame
+/// captured and replayed after eviction would be delivered again. Hence
+/// `dedupRetention` (17 min) and a `dedupCapacity` (16 384) no real loop
+/// fills inside it: only frames that opened are inserted, so strangers can't
+/// flush it. Store-and-forward replays stay younger than the window
+/// (`reliableMaxOriginAge` + skew = 11 min).
 public actor Messenger {
     /// TTL on our own broadcasts; also the radius of the mesh in hops.
     public static let defaultTTL: UInt8 = 8
@@ -151,6 +171,15 @@ public actor Messenger {
     /// delivered but is no sign of life from its sender (it was carried, not
     /// heard live), so it doesn't refresh the roster.
     public static let liveMaxOriginAge: TimeInterval = 15
+    /// How long the shared dedup remembers a msgId: longer than a sealed
+    /// frame stays openable (14 min + 2 min future skew, see the type doc).
+    public static let dedupRetention: TimeInterval = 17 * 60
+    /// Most msgIds the shared dedup holds: ~16 messages a second for all of
+    /// `dedupRetention`, far beyond a loop of walkie-talkies.
+    public static let dedupCapacity = 16_384
+    /// The reliable-only dedup: outlives every reliable message
+    /// (`reliableMaxOriginAge`) and, like the shared one, the sealing window.
+    public static let reliableDedupRetention: TimeInterval = 17 * 60
     /// Riders whose roster entry shows at least this many signal-age bars
     /// (heard within the last minute) are expected to ACK. Riders gone
     /// silent longer are not counted against delivery.
@@ -214,11 +243,13 @@ public actor Messenger {
     /// two replays running to the same link.
     private var linkGenerations: [LinkID: UInt64] = [:]
     private var lastGeneration: UInt64 = 0
-    private var dedup = DedupCache()
+    private var dedup = DedupCache(capacity: Messenger.dedupCapacity, maxAge: Messenger.dedupRetention)
     /// Reliable msgIds only, kept longer than any reliable message lives
     /// (`reliableMaxOriginAge`), so other traffic pushing one out of the
     /// shared `dedup` can't make it look new when a neighbour replays it.
-    private var reliableDedup = DedupCache(capacity: 2048, maxAge: 15 * 60)
+    private var reliableDedup = DedupCache(capacity: 2048, maxAge: Messenger.reliableDedupRetention)
+    /// Seals our payloads and opens everyone's; nil = plaintext.
+    private let sealer: (any PayloadSealer)?
     /// Links each recent message arrived on, so relays skip them.
     private var arrivals = ArrivalLinks()
     /// Each direct neighbour's own neighbours, from its latest presence, when
@@ -252,6 +283,12 @@ public actor Messenger {
 
     /// Frames dropped for failing envelope or payload decoding.
     public private(set) var droppedFrames = 0
+    /// Frames whose payload didn't open, by reason (sealed messengers only).
+    /// Not part of `droppedFrames`: another loop's traffic nearby is normal.
+    public private(set) var sealFailures: [PayloadSealError: Int] = [:]
+    /// Largest payload `broadcast` accepts: the envelope's limit less the
+    /// sealer's overhead (a 10 s voice clip is ~13 KB, well inside).
+    public nonisolated let maxPayload: Int
     /// Frames taken off the transport so far. Lets tests tell when a node has
     /// caught up with everything its radio delivered.
     private(set) var framesHandled = 0
@@ -275,6 +312,8 @@ public actor Messenger {
     ///   - ackJitter: extra random wait per ACK batch; `randomAckJitter()` by default.
     ///   - sleep: how every wait except the presence timer's is slept
     ///     (`Task.sleep` by default); a simulator can run them on virtual time.
+    ///   - sealer: seals every payload we send and opens every one we get
+    ///     (the loop's `LoopCipher`); nil sends and accepts plaintext.
     public init(
         nodeId: NodeID,
         displayName: String,
@@ -288,7 +327,8 @@ public actor Messenger {
         replayPacing: Duration = Messenger.defaultReplayPacing,
         ackWindow: Duration = Messenger.defaultAckWindow,
         ackJitter: @escaping @Sendable () -> Duration = { Messenger.randomAckJitter() },
-        sleep: @escaping @Sendable (Duration) async -> Void = Messenger.realSleep
+        sleep: @escaping @Sendable (Duration) async -> Void = Messenger.realSleep,
+        sealer: (any PayloadSealer)? = nil
     ) {
         self.nodeId = nodeId
         self.displayName = displayName
@@ -303,6 +343,8 @@ public actor Messenger {
         self.ackWindow = ackWindow
         self.ackJitter = ackJitter
         sleeper = sleep
+        self.sealer = sealer
+        maxPayload = Envelope.maxPayload - (sealer?.overhead ?? 0)
         roster = Roster(localNode: nodeId)
         reachability = ReachabilityView(now: monotonicSeconds)
         (events, continuation) = AsyncStream.makeStream(of: MessengerEvent.self)
@@ -360,17 +402,19 @@ public actor Messenger {
         // Counted like a spawned task while it sends.
         pendingTasks += 1
         defer { pendingTasks -= 1 }
-        let envelope = Envelope(
+        guard payload.count <= maxPayload else { throw Envelope.EncodeError.payloadTooLarge(payload.count) }
+        let envelope = try sealed(Envelope(
             type: type, ttl: Self.defaultTTL, msgId: UInt64.random(in: 0...UInt64.max), senderId: nodeId,
             timestampMillis: wallClockMillis(), payload: payload
-        )
+        ))
         let frame = try envelope.encoded()
         let now = monotonicSeconds()
         _ = dedup.insertIfNew(envelope.msgId, now: now)
         if type.isReliable {
             _ = reliableDedup.insertIfNew(envelope.msgId, now: now)
             track(envelope.msgId, now: now)
-            store(RawEnvelope(envelope), holders: [nodeId], now: now, age: 0)
+            // Stored sealed, exactly as sent: replays forward these bytes.
+            store(envelope, holders: [nodeId], now: now, age: 0)
         }
 
         let targets = order
@@ -378,6 +422,16 @@ public actor Messenger {
         let delivered = await send(frame, to: targets)
         if type.isReliable { addHolders(of: envelope.msgId, on: delivered) }
         return BroadcastResult(msgId: envelope.msgId, attempted: targets.count, delivered: delivered.count)
+    }
+
+    /// `envelope` as it goes on the air: its payload sealed against its own
+    /// final header (payloadLen = sealed length) when we have a sealer.
+    private func sealed(_ envelope: Envelope) throws -> RawEnvelope {
+        var raw = RawEnvelope(envelope)
+        guard let sealer else { return raw }
+        let header = try raw.header(payloadLength: envelope.payload.count + sealer.overhead)
+        raw.payload = try sealer.seal(payload: envelope.payload, header32: header)
+        return raw
     }
 
     /// Sends `frame` to every link in `links` at once, so one link's
@@ -449,6 +503,21 @@ public actor Messenger {
         // copy, and isn't counted as a decode failure.
         guard peers[link] != nil else { return }
         guard raw.senderId != nodeId else { return }
+        // Opened before anything else sees it: a frame that fails touches
+        // neither dedup nor arrivals nor the roster, and is never relayed.
+        // `raw` keeps the sealed bytes for relaying and storing.
+        let payload: Data
+        if let sealer {
+            do {
+                let wallNow = Date(timeIntervalSince1970: TimeInterval(wallClockMillis()) / 1000)
+                payload = try sealer.open(raw.payload, header32: Data(data.prefix(Envelope.headerSize)), now: wallNow)
+            } catch {
+                sealFailures[error, default: 0] += 1
+                return
+            }
+        } else {
+            payload = raw.payload
+        }
         let now = monotonicSeconds()
         let reliable = MessageType(rawValue: raw.rawType)?.isReliable == true
         let originAge = originAge(of: raw)
@@ -470,7 +539,9 @@ public actor Messenger {
             return
         }
 
-        guard let envelope = Envelope(raw) else {
+        var opened = raw
+        opened.payload = payload
+        guard let envelope = Envelope(opened) else {
             // A type from a newer build: heard and relayed, never delivered,
             // and not a decode failure.
             if live { heard(raw.senderId, name: nil, hops: hops, now: now) }
@@ -786,11 +857,10 @@ public actor Messenger {
         }
         for start in stride(from: 0, to: batch.msgIds.count, by: Ack.maxIds) {
             let chunk = Array(batch.msgIds[start ..< min(start + Ack.maxIds, batch.msgIds.count)])
-            let envelope = Envelope(
+            guard let envelope = try? sealed(Envelope(
                 type: .ack, ttl: ttl, msgId: UInt64.random(in: 0...UInt64.max), senderId: nodeId,
                 timestampMillis: wallClockMillis(), payload: Ack.payload(acking: chunk)
-            )
-            guard let frame = try? envelope.encoded() else { continue }
+            )), let frame = try? envelope.encoded() else { continue }
             _ = dedup.insertIfNew(envelope.msgId, now: monotonicSeconds())
             _ = await send(frame, to: targets)
         }
@@ -799,11 +869,10 @@ public actor Messenger {
     // MARK: - Hello, presence, roster
 
     private func sendHello(to link: LinkID) async {
-        let envelope = Envelope(
+        guard let envelope = try? sealed(Envelope(
             type: .hello, ttl: 1, msgId: UInt64.random(in: 0...UInt64.max), senderId: nodeId,
             timestampMillis: wallClockMillis(), payload: Hello.payload(displayName: displayName)
-        )
-        guard let frame = try? envelope.encoded() else { return }
+        )), let frame = try? envelope.encoded() else { return }
         try? await transport.send(frame, to: link)
     }
 
@@ -897,15 +966,17 @@ final class ReachabilityView: @unchecked Sendable {
     }
 }
 
-/// The links each recent msgId arrived on, forgotten after the same window
-/// (age and count) as `DedupCache`, so it can't grow without bound.
+/// The links each recent msgId arrived on, forgotten by age and count so it
+/// can't grow without bound.
 struct ArrivalLinks: Sendable {
     private let capacity: Int
     private let maxAge: TimeInterval
     private var byMessage: [UInt64: Set<LinkID>] = [:]
     private var order: [(msgId: UInt64, firstSeen: TimeInterval)] = [] // oldest first
 
-    init(capacity: Int = DedupCache().capacity, maxAge: TimeInterval = DedupCache().maxAge) {
+    /// It only needs to outlast one relay wait, so it keeps M2's 500 / 15 min
+    /// rather than the sealing-sized dedup.
+    init(capacity: Int = 500, maxAge: TimeInterval = 15 * 60) {
         self.capacity = capacity
         self.maxAge = maxAge
     }

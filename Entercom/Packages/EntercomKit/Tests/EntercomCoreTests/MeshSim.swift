@@ -1,3 +1,5 @@
+import CryptoKit
+import EntercomLoop
 import Foundation
 @testable import EntercomCore
 
@@ -409,7 +411,15 @@ final class SimTransport: Transport, @unchecked Sendable {
 /// seeded delays give the same transmissions on every run. Zero delays
 /// don't wait at all, so those paths still race as before.
 /// Nodes are numbered from 1; node i has `NodeID(i)` and name "Ni".
+///
+/// Sealed by default (M3): every node is in one loop and seals every payload
+/// with the real `LoopCipher`, so the relay, reliable and property tests all
+/// run on sealed traffic. `sealer` gives nodes other loops, or none.
 final class MeshSim: Sendable {
+    /// The loop every node is in unless a test says otherwise.
+    static let loopKey = SymmetricKey(data: Data(repeating: 0x5E, count: 32))
+    static let loopSealer = LoopCipher(key: loopKey)
+
     struct Node: Sendable {
         let number: Int
         let nodeId: NodeID
@@ -435,7 +445,8 @@ final class MeshSim: Sendable {
         relayDelay: @escaping @Sendable (_ node: Int) -> Duration = { _ in .zero },
         linkDelay: @escaping @Sendable (_ from: Int, _ to: Int) -> Duration = { _, _ in .zero },
         replayPacing: Duration = Messenger.defaultReplayPacing,
-        ackWindow: Duration = .zero
+        ackWindow: Duration = .zero,
+        sealer: @escaping @Sendable (_ node: Int) -> (any PayloadSealer)? = { _ in MeshSim.loopSealer }
     ) {
         let clock = clock
         let scheduler = scheduler
@@ -451,7 +462,8 @@ final class MeshSim: Sendable {
                 // Short link-up presence delay and no real timer: tests drive ticks themselves.
                 linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false,
                 replayPacing: replayPacing, ackWindow: ackWindow, ackJitter: { .zero },
-                sleep: { await scheduler.sleep(for: $0, tag: i) }
+                sleep: { await scheduler.sleep(for: $0, tag: i) },
+                sealer: sealer(i)
             )
             return Node(
                 number: i, nodeId: NodeID(UInt64(i)), name: "N\(i)",
@@ -575,6 +587,16 @@ final class MeshSim: Sendable {
     /// Every delivered frame carrying `msgId`.
     func transmissions(of msgId: UInt64) -> [SimRadio.Transmission] {
         radio.transmissions.filter { Self.msgId(of: $0.frame) == msgId }
+    }
+
+    /// A frame from the air with its payload opened (with the default loop's
+    /// key; a plaintext frame as is), or nil if it doesn't decode or open.
+    static func opened(_ frame: Data) -> Envelope? {
+        guard var raw = try? Envelope.decodeHeader(frame) else { return nil }
+        if let plain = try? loopSealer.open(raw.payload, header32: frame.prefix(Envelope.headerSize), now: Date()) {
+            raw.payload = plain
+        }
+        return Envelope(raw)
     }
 
     /// The msgId field of a frame's header (bytes 4–11, big-endian), without
