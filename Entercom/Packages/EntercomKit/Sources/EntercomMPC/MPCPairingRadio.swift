@@ -106,6 +106,10 @@ public final class MPCPairingRadio: NSObject, PairingRadio, @unchecked Sendable 
         }
     }
 
+    /// MPC encryption stays `.required` here, unlike `MPCTransport`: pairing
+    /// frames are not sealed by a loop key (there is none yet). The PAKE
+    /// handshake protects the invite end to end on its own, so DTLS is
+    /// defence in depth for a one-off exchange whose latency matters little.
     private func makeSession() -> MCSession {
         let session = MCSession(peer: me, securityIdentity: nil, encryptionPreference: .required)
         session.delegate = self
