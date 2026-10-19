@@ -59,7 +59,7 @@ import Testing
         #expect(await Self.rosterLists(sim[1], [2, 3, 4]))
         #expect(await sim.idle())
 
-        let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
+        let result = try await sim[1].messenger.broadcast(.preset, payload: TextPreset.hazard.payload)
         let done = Delivery(msgId: result.msgId, acked: 3, expected: 3)
         #expect(await sim[1].events.wait { Self.deliveries($0).last == done })
         #expect(await sim.idle())
@@ -103,7 +103,7 @@ import Testing
         #expect(await sim.idle())
         #expect(await sim[1].messenger.currentRoster.count == 2) // 3 is still listed, just stale
 
-        let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.stopping.payload)
+        let result = try await sim[1].messenger.broadcast(.preset, payload: TextPreset.stopping.payload)
         #expect(await sim[1].events.wait { Self.deliveries($0, of: result.msgId).count == 2 })
         #expect(await sim.idle())
         #expect(Self.deliveries(await sim[1].events.events, of: result.msgId) == [
@@ -120,7 +120,7 @@ import Testing
         #expect(await Self.rosterLists(sim[1], [2, 3, 4]))
         #expect(await sim.idle())
 
-        let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.regroup.payload)
+        let result = try await sim[1].messenger.broadcast(.preset, payload: TextPreset.regroup.payload)
         #expect(await sim[1].events.wait { Self.deliveries($0).last?.acked == 3 })
         #expect(await sim.idle())
 
@@ -171,7 +171,7 @@ import Testing
             body = switch type {
             case .hello, .presence: Hello.payload(displayName: "N\(sender)")
             case .voiceClip: try VoiceClip(packets: [Data([1, 2, 3])]).encoded()
-            default: Preset.left.payload
+            default: TextPreset.left.payload
             }
         }
         return try Envelope(
@@ -222,7 +222,7 @@ import Testing
         let (t, m, rec) = Self.scripted()
         let l1 = LinkID("L1"), l2 = LinkID("L2")
         #expect(await Self.up([l1, l2], on: t, m))
-        let result = try await m.broadcast(.preset, payload: Preset.puncture.payload)
+        let result = try await m.broadcast(.preset, payload: TextPreset.puncture.payload)
         // Nobody in the roster yet: nothing expected.
         #expect(await rec.wait { Self.deliveries($0) == [Delivery(msgId: result.msgId, acked: 0, expected: 0)] })
 
@@ -279,7 +279,7 @@ import Testing
 
         sim.disconnect(2, 3) // {1, 2} | {3, 4}
         #expect(await sim.settle())
-        let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
+        let result = try await sim[1].messenger.broadcast(.preset, payload: TextPreset.hazard.payload)
         #expect(await Self.waitForReceived(sim, nodes: [2]))
         #expect(await sim.idle())
         #expect(await Self.received(sim[3]).isEmpty)
@@ -308,6 +308,38 @@ import Testing
         #expect(ownBroadcast.allSatisfy { try! !Envelope.decode($0.frame).isReplayed })
     }
 
+    // M3 §4: a loop config message is reliable like a preset — delivered,
+    // acked, stored and replayed to a rider who was cut off when it went out.
+    @Test func loopConfigIsDeliveredAckedStoredAndReplayed() async throws {
+        let sim = MeshSim.line(3)
+        defer { sim.shutdown() }
+        #expect(await sim.settle())
+        #expect(await Self.rosterLists(sim[1], [2, 3]))
+        #expect(await sim.idle())
+
+        sim.disconnect(2, 3)
+        #expect(await sim.settle())
+        let config = Data("opaque config bytes".utf8)
+        let result = try await sim[1].messenger.broadcast(.loopConfig, payload: config)
+        #expect(await Self.waitForReceived(sim, nodes: [2]))
+        #expect(await sim[1].events.wait { Self.deliveries($0, of: result.msgId).last?.acked == 1 })
+        #expect(await sim.idle())
+        #expect(await Self.received(sim[3]).isEmpty)
+
+        sim.connect(2, 3)
+        #expect(await Self.waitForReceived(sim, nodes: [3]))
+        #expect(await sim[1].events.wait { Self.deliveries($0, of: result.msgId).last?.acked == 2 })
+        #expect(await sim.idle())
+        for i in 2...3 {
+            let got = await Self.received(sim[i])
+            #expect(got.map(\.msgId) == [result.msgId], "node \(i)")
+            #expect(got.first?.type == .loopConfig && got.first?.payload == config)
+            #expect(got.first?.senderId == NodeID(1)) // the editor check needs the originator
+        }
+        let replayed = try #require(sim.transmissions(of: result.msgId).first { $0.from == 2 && $0.to == 3 })
+        #expect(try Envelope.decode(replayed.frame).isReplayed)
+    }
+
     // 6 — in-sync peers re-linking replay nothing: each knows the other holds it.
     @Test func inSyncPeersRelinkingReplayNothing() async throws {
         let sim = MeshSim.line(3)
@@ -315,7 +347,7 @@ import Testing
         #expect(await sim.settle())
         #expect(await Self.rosterLists(sim[1], [2, 3]))
         #expect(await sim.idle())
-        let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.left.payload)
+        let result = try await sim[1].messenger.broadcast(.preset, payload: TextPreset.left.payload)
         #expect(await sim[1].events.wait { Self.deliveries($0).last?.acked == 2 })
         #expect(await sim.idle())
         let before = sim.transmissions(of: result.msgId).count
@@ -387,7 +419,7 @@ import Testing
         let (t, m, _) = Self.scripted()
         let l1 = LinkID("L1"), l2 = LinkID("L2")
         #expect(await Self.up([l1], on: t, m))
-        let result = try await m.broadcast(.preset, payload: Preset.right.payload)
+        let result = try await m.broadcast(.preset, payload: TextPreset.right.payload)
         #expect(await idle(m) { t.emittedFrames })
 
         #expect(try await Self.upWithHello(l2, peer: 7, on: t, m))
@@ -518,7 +550,7 @@ import Testing
     @Test func carriedPresetExpiresByOriginAgeNotLocalStoreTime() async throws {
         let sim = MeshSim(count: 3)
         defer { sim.shutdown() }
-        let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
+        let result = try await sim[1].messenger.broadcast(.preset, payload: TextPreset.hazard.payload)
         sim.advance(by: 9 * 60)
         // 1 carries it to 2 at 9 min: still fresh, so 2 delivers and stores it.
         sim.connect(1, 2)
@@ -566,7 +598,7 @@ import Testing
         #expect(entry.hops == 3)
         #expect(entry.segments(now: clock.now) == 1)
         // Still silent for over a minute, so our own preset doesn't expect it.
-        let result = try await m.broadcast(.preset, payload: Preset.hazard.payload)
+        let result = try await m.broadcast(.preset, payload: TextPreset.hazard.payload)
         #expect(await rec.wait { Self.deliveries($0, of: result.msgId) == [Delivery(msgId: result.msgId, acked: 0, expected: 0)] })
     }
 
@@ -595,7 +627,7 @@ import Testing
         #expect(await sim.settle())
         #expect(await Self.rosterLists(sim[1], Set(2...(riders + 1))))
         #expect(await sim.idle())
-        let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
+        let result = try await sim[1].messenger.broadcast(.preset, payload: TextPreset.hazard.payload)
         #expect(await sim[1].events.wait { Self.deliveries($0, of: result.msgId).last?.acked == riders })
         #expect(await sim.idle())
         #expect(Self.deliveries(await sim[1].events.events, of: result.msgId).last
@@ -645,7 +677,7 @@ import Testing
         #expect(await sim.idle())
         var ids: Set<UInt64> = []
         for _ in 0..<20 {
-            ids.insert(try await sim[1].messenger.broadcast(.preset, payload: Preset.regroup.payload).msgId)
+            ids.insert(try await sim[1].messenger.broadcast(.preset, payload: TextPreset.regroup.payload).msgId)
         }
         #expect(await Self.waitForReceived(sim, nodes: [2], count: 20))
         #expect(await sim.idle())
@@ -762,7 +794,7 @@ import Testing
         #expect(await sim.settle())
         #expect(await Self.rosterLists(sim[1], [2, 3]))
         #expect(await sim.idle())
-        let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
+        let result = try await sim[1].messenger.broadcast(.preset, payload: TextPreset.hazard.payload)
         #expect(await sim[1].events.wait { Self.deliveries($0).last?.acked == 2 })
         #expect(await sim.idle())
         let amongThree = sim.transmissions(of: result.msgId).count

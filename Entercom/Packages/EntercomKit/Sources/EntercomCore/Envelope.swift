@@ -24,12 +24,21 @@ public enum MessageType: UInt8, Sendable {
     /// `Ack`). Floods back like any message; only the original sender acts
     /// on it. M2.1 builds relay it as an unknown type.
     case ack = 5
+    /// The loop's whole config (name, template, LWW stamp), flooded when a
+    /// member edits it (M3 spec §4). Opaque to Core: the payload codec is
+    /// `LoopConfigMessage` in EntercomLoop, and the app applies it with
+    /// `LoopConfig.applying(_:sentBy: envelope.senderId)`. M2 builds relay it
+    /// as an unknown type.
+    case loopConfig = 6
 
     /// Reliable types are acknowledged by every recipient and kept for
-    /// store-and-forward replay. Only presets: they are small and still
-    /// matter minutes later. A voice clip goes stale, and hello, presence and
+    /// store-and-forward replay: presets and loop configs. Both are small and
+    /// still matter minutes later (a rider who was out of range must still
+    /// get the edited keys). A voice clip goes stale, and hello, presence and
     /// ack are control traffic that is either link-local or re-sent anyway.
-    public var isReliable: Bool { self == .preset }
+    public var isReliable: Bool { Self.allReliable.contains(self) }
+
+    public static let allReliable: [MessageType] = [.preset, .loopConfig]
 }
 
 /// Wire envelope: fixed 32-byte big-endian header + opaque payload.

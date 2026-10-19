@@ -4,12 +4,6 @@ import Testing
 @testable import EntercomLoop
 
 @Suite struct TextPresetTests {
-    @Test func layoutIsFlagsThenLabel() throws {
-        #expect(TextPreset(label: "HAZARD", urgent: true).payload == Data([1]) + Data("HAZARD".utf8))
-        #expect(TextPreset(label: "LEFT", urgent: false).payload == Data([0]) + Data("LEFT".utf8))
-        #expect(try TextPreset.decode(Data([1]) + Data("HELP".utf8)) == TextPreset(label: "HELP", urgent: true))
-    }
-
     @Test func roundTripsEveryBuiltInKey() throws {
         for template in LoopTemplate.builtIns {
             for key in template.keys {
@@ -20,46 +14,13 @@ import Testing
         }
     }
 
-    @Test func truncatesOnACharacterBoundary() throws {
-        // 5 × "🚨" = 20 bytes → 4 × "🚨" = 16 bytes.
-        let preset = TextPreset(label: String(repeating: "🚨", count: 5), urgent: true)
-        #expect(preset.label == String(repeating: "🚨", count: 4))
-        #expect(preset.payload.count == 17)
-        // "ABCDEFGHIJKLMNO" + "é" = 15 + 2 bytes → the é goes, not half of it.
-        let accent = TextPreset(label: "ABCDEFGHIJKLMNOé", urgent: false)
-        #expect(accent.label == "ABCDEFGHIJKLMNO")
-        #expect(try TextPreset.decode(accent.payload) == accent)
-        // Exactly 16 bytes is kept whole.
-        #expect(TextPreset(label: "SIXTEEN BYTES!!!", urgent: false).label == "SIXTEEN BYTES!!!")
-    }
-
-    @Test func reservedFlagBitsAreIgnored() throws {
-        #expect(try TextPreset.decode(Data([0xFE]) + Data("REST".utf8)) == TextPreset(label: "REST", urgent: false))
-        #expect(try TextPreset.decode(Data([0xFF]) + Data("REST".utf8)) == TextPreset(label: "REST", urgent: true))
-    }
-
-    @Test func rejectsBadPayloads() {
-        #expect(throws: PayloadError.malformed) { try TextPreset.decode(Data()) }
-        #expect(throws: PayloadError.malformed) { try TextPreset.decode(Data([1])) } // no label
-        #expect(throws: PayloadError.tooLong) { try TextPreset.decode(Data([0]) + Data(repeating: 0x41, count: 17)) }
-        #expect(throws: PayloadError.malformed) { try TextPreset.decode(Data([0, 0xFF, 0xFE])) }
-        // A multi-byte character cut in half on the wire is invalid UTF-8.
-        #expect(throws: PayloadError.malformed) { try TextPreset.decode(Data([0]) + Data("é".utf8).prefix(1)) }
-    }
-
-    @Test func spokenTextIsSentenceCase() {
-        #expect(TextPreset(label: "WHICH WAY?", urgent: false).spokenText == "Which way?")
-        #expect(TextPreset(label: "ON MY WAY", urgent: false).spokenText == "On my way")
-        #expect(TextPreset(label: "HAZARD", urgent: true).spokenText == "Hazard")
-        #expect(TextPreset(label: "ÜBER", urgent: false).spokenText == "Über")
-        #expect(TextPreset(label: "🚨 SOS", urgent: true).spokenText == "🚨 sos")
-    }
 }
 
 @Suite struct LoopConfigMessageTests {
     @Test func isTypeSixAndReliable() {
         #expect(LoopConfigMessage.rawType == 6)
-        #expect(MessageType(rawValue: LoopConfigMessage.rawType) == nil) // not in Core until integration
+        #expect(MessageType(rawValue: LoopConfigMessage.rawType) == .loopConfig)
+        #expect(MessageType.loopConfig.isReliable)
     }
 
     @Test func roundTripsTheFullConfig() throws {

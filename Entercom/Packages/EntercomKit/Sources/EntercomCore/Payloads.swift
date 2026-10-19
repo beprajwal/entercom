@@ -2,52 +2,55 @@ import Foundation
 
 public enum PayloadError: Error, Equatable {
     case malformed
-    case unknownPreset(UInt8)
     case tooLong
 }
 
-/// Preset payload: 1 byte. Text-only on the wire; the receiver speaks it.
-public enum Preset: UInt8, CaseIterable, Sendable {
-    case stopping = 1
-    case hazard = 2
-    case puncture = 3
-    case regroup = 4
-    case left = 5
-    case right = 6
+/// Preset payload (M3 spec §4; sealed like every payload when the loop
+/// layer is on): `flags(1: bit0 urgent) · label(UTF-8, 1…16 B)`.
+///
+/// Replaces M1's one-byte preset ids: presets come from each loop's
+/// template, so the label itself travels and the receiver speaks whatever
+/// text it gets. RIDE, TREK, HOME and CUSTOM loops share one wire format, and
+/// a member whose config is a version behind still hears the right words.
+/// Lives in Core (Foundation only) so the message layer, the app and the
+/// loop layer share one codec; `EntercomLoop` adds `init(_: PresetKey)`.
+public struct TextPreset: Hashable, Sendable {
+    public static let maxLabelBytes = 16
+    public static let urgentFlag: UInt8 = 1 << 0
 
-    /// Key label on the Ride screen.
-    public var label: String {
-        switch self {
-        case .stopping: "STOPPING"
-        case .hazard: "HAZARD"
-        case .puncture: "PUNCTURE"
-        case .regroup: "REGROUP"
-        case .left: "LEFT"
-        case .right: "RIGHT"
-        }
+    public let label: String
+    /// Urgent presets preempt clip playback on the receiver.
+    public let urgent: Bool
+
+    /// Trims `label` on a character boundary to `maxLabelBytes` (same rule
+    /// as `Hello.payload`), so the payload is always valid UTF-8.
+    public init(label: String, urgent: Bool) {
+        var trimmed = Substring(label)
+        while trimmed.utf8.count > Self.maxLabelBytes { trimmed = trimmed.dropLast() }
+        self.label = String(trimmed)
+        self.urgent = urgent
     }
 
-    /// What the receiver's TTS says.
+    public var payload: Data {
+        Data([urgent ? Self.urgentFlag : 0]) + Data(label.utf8)
+    }
+
+    /// Reserved flag bits are ignored for forward compatibility.
+    public static func decode(_ payload: Data) throws(PayloadError) -> TextPreset {
+        guard let flags = payload.first, payload.count > 1 else { throw .malformed }
+        let labelBytes = payload.dropFirst()
+        guard labelBytes.count <= maxLabelBytes else { throw .tooLong }
+        guard let label = String(bytes: labelBytes, encoding: .utf8) else { throw .malformed }
+        return TextPreset(label: label, urgent: flags & urgentFlag != 0)
+    }
+
+    /// What the receiver's TTS says: labels are shouted in caps on the
+    /// keys, and many voices spell all-caps words letter by letter, so speak
+    /// them in sentence case ("WHICH WAY?" → "Which way?").
     public var spokenText: String {
-        switch self {
-        case .stopping: "Stopping"
-        case .hazard: "Hazard"
-        case .puncture: "Puncture"
-        case .regroup: "Regroup"
-        case .left: "Turning left"
-        case .right: "Turning right"
-        }
-    }
-
-    /// Urgent presets preempt clip playback.
-    public var isUrgent: Bool { self == .hazard }
-
-    public var payload: Data { Data([rawValue]) }
-
-    public static func decode(_ payload: Data) throws -> Preset {
-        guard payload.count == 1, let byte = payload.first else { throw PayloadError.malformed }
-        guard let preset = Preset(rawValue: byte) else { throw PayloadError.unknownPreset(byte) }
-        return preset
+        let lower = label.lowercased()
+        guard let first = lower.first else { return lower }
+        return first.uppercased() + lower.dropFirst()
     }
 }
 
