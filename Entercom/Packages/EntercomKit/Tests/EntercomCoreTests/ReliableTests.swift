@@ -28,7 +28,7 @@ import Testing
     static func ackTransmissions(_ sim: MeshSim, acking msgId: UInt64) -> [(tx: SimRadio.Transmission, ack: Envelope)] {
         sim.radio.transmissions.compactMap { tx in
             guard let envelope = try? Envelope.decode(tx.frame), envelope.type == .ack,
-                  (try? Ack.decode(envelope.payload)) == msgId else { return nil }
+                  (try? Ack.decode(envelope.payload))?.contains(msgId) == true else { return nil }
             return (tx, envelope)
         }
     }
@@ -72,14 +72,18 @@ import Testing
             let got = await Self.received(sim[i])
             #expect(got.map(\.msgId) == [result.msgId], "node \(i)")
         }
-        // Each rider originated exactly one ACK for it, at full ttl.
+        // Each rider originated exactly one ACK for it: the direct peer at
+        // ttl 1 to the sender only, the others at (hops travelled + 1).
         let acks = Self.ackTransmissions(sim, acking: result.msgId)
         var ackIds: [NodeID: Set<UInt64>] = [:]
         for (_, ack) in acks { ackIds[ack.senderId, default: []].insert(ack.msgId) }
         #expect(Set(ackIds.keys) == [NodeID(2), NodeID(3), NodeID(4)])
         #expect(ackIds.values.allSatisfy { $0.count == 1 })
         let originals = acks.filter { $0.tx.from == Int($0.ack.senderId.raw) }
-        #expect(originals.allSatisfy { $0.ack.ttl == Messenger.defaultTTL })
+        var ttls: [Int: Set<UInt8>] = [:]
+        for (tx, ack) in originals { ttls[tx.from, default: []].insert(ack.ttl) }
+        #expect(ttls == [2: [1], 3: [3], 4: [4]])
+        #expect(originals.filter { $0.tx.from == 2 }.map(\.tx.to) == [1])
     }
 
     // 2
@@ -137,12 +141,15 @@ import Testing
 
     /// Node 1 ("Alice") on a scripted transport with a manual clock, zero
     /// relay delay and zero replay pacing.
-    static func scripted(clock: ManualClock = ManualClock()) -> (ScriptedTransport, Messenger, EventRecorder<MessengerEvent>) {
+    static func scripted(
+        clock: ManualClock = ManualClock(), ackWindow: Duration = .zero, replayPacing: Duration = .zero
+    ) -> (ScriptedTransport, Messenger, EventRecorder<MessengerEvent>) {
         let t = ScriptedTransport()
         let m = Messenger(
             nodeId: NodeID(1), displayName: "Alice", transport: t,
             monotonicSeconds: { clock.now }, wallClockMillis: { clock.wallMillis }, relayDelay: { .zero },
-            linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false, replayPacing: .zero
+            linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false, replayPacing: replayPacing,
+            ackWindow: ackWindow, ackJitter: { .zero }
         )
         let rec = EventRecorder(m.events)
         Task { await m.run() }
@@ -179,10 +186,10 @@ import Testing
 
     /// Our own ACKs among the frames sent, as acked msgIds by link.
     static func ownAcks(_ t: ScriptedTransport) -> [(link: LinkID, acked: UInt64)] {
-        t.sent.compactMap { sent in
+        t.sent.flatMap { sent -> [(link: LinkID, acked: UInt64)] in
             guard let e = try? Envelope.decode(sent.frame), e.type == .ack, e.senderId == NodeID(1),
-                  let acked = try? Ack.decode(e.payload) else { return nil }
-            return (sent.link, acked)
+                  let acked = try? Ack.decode(e.payload) else { return [] }
+            return acked.map { (sent.link, $0) }
         }
     }
 
@@ -466,7 +473,7 @@ import Testing
     static func ownAckEnvelopes(_ t: ScriptedTransport, acking msgId: UInt64) -> Set<UInt64> {
         Set(t.sent.compactMap { sent -> UInt64? in
             guard let e = try? Envelope.decode(sent.frame), e.type == .ack, e.senderId == NodeID(1),
-                  (try? Ack.decode(e.payload)) == msgId else { return nil }
+                  (try? Ack.decode(e.payload))?.contains(msgId) == true else { return nil }
             return e.msgId
         })
     }
@@ -565,5 +572,139 @@ import Testing
 
     static func hops(of node: UInt64, in m: Messenger) async -> Int? {
         await m.currentRoster.first { $0.nodeId == NodeID(node) }?.hops
+    }
+
+    // MARK: - ACK cost (review #3)
+
+    /// msgIds an ACK payload acknowledges.
+    static func ackedIds(_ payload: Data) -> [UInt64] {
+        (try? Ack.decode(payload)) ?? []
+    }
+
+    /// ACK envelopes that crossed the air acknowledging any of `msgIds`.
+    static func ackTransmissionCount(_ sim: MeshSim, acking msgIds: Set<UInt64>) -> Int {
+        sim.radio.transmissions.count { tx in
+            guard let e = try? Envelope.decode(tx.frame), e.type == .ack else { return false }
+            return !msgIds.isDisjoint(with: Self.ackedIds(e.payload))
+        }
+    }
+
+    /// Node 1 sends a preset once every node knows every other; returns its
+    /// ACK transmissions once all `n − 1` riders have acked.
+    static func ackCostOfOnePreset(_ sim: MeshSim, riders: Int) async throws -> Int {
+        #expect(await sim.settle())
+        #expect(await Self.rosterLists(sim[1], Set(2...(riders + 1))))
+        #expect(await sim.idle())
+        let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
+        #expect(await sim[1].events.wait { Self.deliveries($0, of: result.msgId).last?.acked == riders })
+        #expect(await sim.idle())
+        #expect(Self.deliveries(await sim[1].events.events, of: result.msgId).last
+            == Delivery(msgId: result.msgId, acked: riders, expected: riders))
+        return Self.ackTransmissionCount(sim, acking: [result.msgId])
+    }
+
+    @Test func fullMeshOfSixAcksOverDirectLinksOnly() async throws {
+        let sim = MeshSim(count: 6)
+        defer { sim.shutdown() }
+        sim.connectFullMesh()
+        let count = try await Self.ackCostOfOnePreset(sim, riders: 5)
+        print("ACK transmissions, full mesh of 6:", count)
+        // Every rider is the sender's direct peer: one ttl-1 ACK each.
+        #expect(count <= 5)
+    }
+
+    /// Line 1 – … – n, preset from 1: rider k is k − 1 hops out. Rider 2 acks
+    /// straight back (1 transmission). Rider k ≥ 3 floods with ttl k: k − 1
+    /// transmissions back to 1 (whose only other link is served) and
+    /// min(n − k, k) onward. For n = 6: 1 + 5 + 5 + 5 + 5 = 21.
+    static func lineAckBound(_ n: Int) -> Int {
+        1 + (3...n).reduce(0) { $0 + ($1 - 1) + min(n - $1, $1) }
+    }
+
+    @Test func lineOfSixAcksWithinTheHopLimitedBound() async throws {
+        let sim = MeshSim.line(6)
+        defer { sim.shutdown() }
+        let count = try await Self.ackCostOfOnePreset(sim, riders: 5)
+        print("ACK transmissions, line of 6:", count, "bound", Self.lineAckBound(6))
+        #expect(Self.lineAckBound(6) == 21)
+        #expect(count <= Self.lineAckBound(6))
+    }
+
+    /// {1, 2} and {3, 4, 5, 6} (both lines) merge over 2 – 3 while 1 holds
+    /// S = 20 presets the right side missed. Each of the |B| = 4 riders
+    /// batches its ACKs into ⌈S/32⌉ = 1 envelope; an envelope floods at most
+    /// once over each link in each direction (every node relays a msgId
+    /// once, never back over a served link), so its cost is ≤ 2E = 10 for
+    /// the merged line's E = 5 links. Bound: 4 × 1 × 10 = 40.
+    @Test func partitionMergeBatchesAcks() async throws {
+        let sim = MeshSim(count: 6, replayPacing: .zero, ackWindow: .milliseconds(300))
+        defer { sim.shutdown() }
+        sim.connect(1, 2)
+        for i in 3..<6 { sim.connect(i, i + 1) }
+        #expect(await sim.settle())
+        #expect(await sim.idle())
+        var ids: Set<UInt64> = []
+        for _ in 0..<20 {
+            ids.insert(try await sim[1].messenger.broadcast(.preset, payload: Preset.regroup.payload).msgId)
+        }
+        #expect(await Self.waitForReceived(sim, nodes: [2], count: 20))
+        #expect(await sim.idle())
+        let before = Self.ackTransmissionCount(sim, acking: ids)
+
+        sim.connect(2, 3)
+        #expect(await Self.waitForReceived(sim, nodes: 3...6, count: 20))
+        #expect(await sim[1].events.wait { events in
+            ids.allSatisfy { Self.deliveries(events, of: $0).last?.acked == 5 }
+        })
+        #expect(await sim.idle())
+        let merge = Self.ackTransmissionCount(sim, acking: ids) - before
+        let bound = 4 * ((20 + 31) / 32) * (2 * 5)
+        print("ACK transmissions, partition merge S=20 |B|=4:", merge, "bound", bound)
+        #expect(merge <= bound)
+    }
+
+    @Test func ackToADirectPeerGoesOverItsLinkOnlyWithTTLOne() async throws {
+        let (t, m, rec) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(try await Self.upWithHello(l1, peer: 9, on: t, m))
+        #expect(try await Self.upWithHello(l2, peer: 8, on: t, m))
+        // 9's preset reaches us the long way round, via 8: still acked straight to 9.
+        t.emit(.frame(l2, try Self.frame(msgId: 720, sender: 9, ttl: 7)))
+        #expect(await rec.wait { MessengerTests.received($0).count == 1 })
+        #expect(await idle(m) { t.emittedFrames })
+        let acks = Self.sent(t, on: l1, type: .ack) + Self.sent(t, on: l2, type: .ack)
+        #expect(acks.count == 1)
+        #expect(Self.sent(t, on: l1, type: .ack).map(\.ttl) == [1])
+        #expect(try acks.map { try Ack.decode($0.payload) } == [[720]])
+    }
+
+    @Test func ackFloodTTLIsHopsTravelledPlusOne() async throws {
+        let (t, m, rec) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1, l2], on: t, m))
+        t.emit(.frame(l1, try Self.frame(msgId: 730, sender: 9, ttl: 5))) // 4 hops
+        #expect(await rec.wait { MessengerTests.received($0).count == 1 })
+        #expect(await idle(m) { t.emittedFrames })
+        let acks = Self.sent(t, on: l1, type: .ack) + Self.sent(t, on: l2, type: .ack)
+        #expect(acks.map(\.ttl) == [5, 5])
+        #expect(Set(acks.map(\.msgId)).count == 1)
+    }
+
+    @Test func acksWithinTheWindowShareEnvelopesOfAtMost32() async throws {
+        let (t, m, rec) = Self.scripted(ackWindow: .milliseconds(300))
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1, l2], on: t, m))
+        let ids = (2000 as UInt64)..<2040
+        // Two hops and eight: the batch floods at the larger ttl.
+        for id in ids { t.emit(.frame(l1, try Self.frame(msgId: id, sender: 9, ttl: id == 2000 ? 1 : 7))) }
+        #expect(await rec.wait { MessengerTests.received($0).count == ids.count })
+        #expect(await idle(m) { t.emittedFrames })
+        let acks = Self.sent(t, on: l2, type: .ack)
+        #expect(acks.count == 2)
+        let batches = try acks.map { try Ack.decode($0.payload) }
+        #expect(batches.map(\.count).sorted() == [8, 32])
+        #expect(Set(batches.flatMap { $0 }) == Set(ids))
+        #expect(acks.allSatisfy { $0.ttl == Messenger.defaultTTL })
+        #expect(Self.sent(t, on: l1, type: .ack).count == 2)
     }
 }

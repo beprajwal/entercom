@@ -73,19 +73,31 @@ public enum Hello {
 /// name keeps call sites honest about which message they handle.
 public typealias Presence = Hello
 
-/// Ack payload: the acknowledged message's `msgId`, 8 bytes big-endian.
-/// The acker is the ACK envelope's own `senderId`.
+/// Ack payload: `count`(1) · `msgId`(8, big-endian) × count, with count
+/// 1…`maxIds`. One envelope acknowledges every message its sender delivered
+/// within one batching window (see `Messenger.defaultAckWindow`). The acker
+/// is the ACK envelope's own `senderId`.
 public enum Ack {
-    public static func payload(acking msgId: UInt64) -> Data {
+    /// Most msgIds in one ACK envelope.
+    public static let maxIds = 32
+
+    /// - Precondition: `msgIds` holds 1…`maxIds` IDs.
+    public static func payload(acking msgIds: [UInt64]) -> Data {
+        precondition((1...maxIds).contains(msgIds.count), "an ACK carries 1…\(maxIds) msgIds")
         var w = ByteWriter()
-        w.u64(msgId)
+        w.u8(UInt8(msgIds.count))
+        for msgId in msgIds { w.u64(msgId) }
         return w.data
     }
 
-    public static func decode(_ payload: Data) throws -> UInt64 {
+    public static func payload(acking msgId: UInt64) -> Data { payload(acking: [msgId]) }
+
+    public static func decode(_ payload: Data) throws -> [UInt64] {
         var r = ByteReader(payload)
-        guard let msgId = r.u64(), r.remaining == 0 else { throw PayloadError.malformed }
-        return msgId
+        guard let count = r.u8(), (1...maxIds).contains(Int(count)), r.remaining == Int(count) * 8 else {
+            throw PayloadError.malformed
+        }
+        return (0..<count).map { _ in r.u64()! }
     }
 }
 

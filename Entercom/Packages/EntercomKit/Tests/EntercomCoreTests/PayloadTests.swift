@@ -17,12 +17,22 @@ import Testing
         #expect(throws: PayloadError.malformed) { try Preset.decode(Data([1, 2])) }
     }
 
-    @Test func ackRoundTripIsEightBigEndianBytes() throws {
-        let payload = Ack.payload(acking: 0x0102_0304_0506_0708)
-        #expect(payload == Data([1, 2, 3, 4, 5, 6, 7, 8]))
-        #expect(try Ack.decode(payload) == 0x0102_0304_0506_0708)
-        #expect(throws: PayloadError.malformed) { try Ack.decode(Data([1, 2, 3])) }
-        #expect(throws: PayloadError.malformed) { try Ack.decode(Data(repeating: 0, count: 9)) }
+    @Test func ackIsACountThenBigEndianMsgIds() throws {
+        let payload = Ack.payload(acking: [0x0102_0304_0506_0708, 9])
+        #expect(payload == Data([2, 1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 0, 0, 0, 0, 9]))
+        #expect(try Ack.decode(payload) == [0x0102_0304_0506_0708, 9])
+        #expect(try Ack.decode(Ack.payload(acking: 7)) == [7])
+        let full = (1...UInt64(Ack.maxIds)).map { $0 }
+        #expect(try Ack.decode(Ack.payload(acking: full)) == full)
+
+        #expect(throws: PayloadError.malformed) { try Ack.decode(Data()) }
+        #expect(throws: PayloadError.malformed) { try Ack.decode(Data([0])) } // count 0
+        #expect(throws: PayloadError.malformed) { try Ack.decode(Data([1, 2, 3])) } // short
+        #expect(throws: PayloadError.malformed) { try Ack.decode(Data([1] + [UInt8](repeating: 0, count: 9))) } // long
+        // Count 33 is over the limit even when the bytes are all there.
+        #expect(throws: PayloadError.malformed) { try Ack.decode(Data([33] + [UInt8](repeating: 0, count: 33 * 8))) }
+        // The old single-id form (8 bytes, no count) is not accepted.
+        #expect(throws: PayloadError.malformed) { try Ack.decode(Data([1, 2, 3, 4, 5, 6, 7, 8])) }
     }
 
     @Test func onlyPresetsAreReliable() {
