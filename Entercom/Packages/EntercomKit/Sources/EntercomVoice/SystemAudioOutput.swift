@@ -175,6 +175,11 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
         synthesizer.speak(AVSpeechUtterance(string: text))
     }
 
+    public func stopSpeaking() {
+        speechDone = nil
+        synthesizer.stopSpeaking(at: .immediate)
+    }
+
     public func playbackDidBecomeIdle() {
         // A running engine counts as session I/O: stop it before giving the
         // session back. `playClip` restarts it.
@@ -260,6 +265,15 @@ public enum AudioSetup {
 
     /// Outstanding session holds (see the type's doc).
     @MainActor public private(set) static var holds = 0
+
+    /// Media services were reset (iOS `mediaServicesWereResetNotification`):
+    /// the session and every engine on it are new, so every hold is void.
+    /// Zeroes the count — a part that still thinks it holds one finds its
+    /// `release()` a no-op. The app then re-applies the category and
+    /// restarts what it needs (each restart takes a fresh hold).
+    @MainActor public static func resetHolds() {
+        holds = 0
+    }
 
     /// Whether anything holds the session (a sound playing, a mic live).
     @MainActor public static var isHeld: Bool { holds > 0 }
