@@ -1,0 +1,369 @@
+@preconcurrency import CoreBluetooth
+import EntercomCore
+import Foundation
+
+/// GATT contract for the walkie-talkie slice (evolved from SPIKE-01).
+///
+/// `CBUUID` isn't `Sendable`, so Swift 6 rejects it as a plain static. These
+/// are created once and never mutated, which is what `nonisolated(unsafe)`
+/// asserts.
+enum EntercomGATT {
+    nonisolated(unsafe) static let service = CBUUID(string: "E5C0DE02-0001-4B45-9E10-EA75C0DE0002")
+    nonisolated(unsafe) static let tx = CBUUID(string: "E5C0DE02-0002-4B45-9E10-EA75C0DE0002")   // write-without-response, central → peripheral
+    nonisolated(unsafe) static let rx = CBUUID(string: "E5C0DE02-0003-4B45-9E10-EA75C0DE0002")   // notify, peripheral → central
+    nonisolated(unsafe) static let ctrl = CBUUID(string: "E5C0DE02-0004-4B45-9E10-EA75C0DE0002") // read: peripheral node ID; write: central node ID
+}
+
+/// `Transport` over BLE GATT. Every device runs both roles at once.
+///
+/// Link setup (one link per device pair):
+/// 1. Central connects, discovers the service, reads CTRL → peer node ID.
+/// 2. If the peer's node ID is *lower* than ours, the peer should be the
+///    central: we disconnect and ignore that peripheral for this session.
+///    So the lower node ID is always central, and the pair ends up with
+///    exactly one link.
+/// 3. Otherwise the central writes its own node ID to CTRL, subscribes to
+///    RX, and the link is up on both sides (peripheral side: on subscribe,
+///    once it has the central's node ID from the CTRL write).
+///
+/// Frames are chunked with `Chunker` to each link's maximum write/update
+/// length and reassembled per link. Sends queue per link and drain under
+/// CoreBluetooth backpressure.
+///
+/// Concurrency: both managers deliver delegate callbacks on `queue`, and
+/// every public entry point hops onto `queue`, so all mutable state is
+/// confined to it. That confinement is the safety argument for
+/// `@unchecked Sendable`.
+public final class BLETransport: NSObject, Transport, @unchecked Sendable {
+    public static let capabilities = LinkCapabilities(
+        maxFrameBytes: Envelope.headerSize + Envelope.maxPayload, approxKbps: 150, reliable: false
+    )
+
+    public let events: AsyncStream<TransportEvent>
+    private let continuation: AsyncStream<TransportEvent>.Continuation
+
+    private let nodeId: NodeID
+    private let queue = DispatchQueue(label: "entercom.ble")
+    private var central: CBCentralManager?
+    private var peripheral: CBPeripheralManager?
+    private var rxCharacteristic: CBMutableCharacteristic?
+    private var stopped = false
+
+    // Central-role state
+    private var connecting: [UUID: CBPeripheral] = [:]
+    private var ignored: Set<UUID> = []
+
+    // Peripheral-role state: node IDs learned from CTRL writes
+    private var centralNodes: [UUID: NodeID] = [:]
+
+    private var links: [LinkID: Link] = [:]
+
+    private enum Role {
+        case central(CBPeripheral, tx: CBCharacteristic)
+        case peripheral(CBCentral)
+    }
+
+    private struct Outgoing {
+        var chunks: [Data]
+        var next = 0
+        let done: CheckedContinuation<Void, any Error>
+    }
+
+    private struct Link {
+        let id: LinkID
+        let role: Role
+        let peerNode: NodeID
+        let maxChunk: Int
+        var outbox: [Outgoing] = []
+        var reassembler = Reassembler()
+        var nextFrameKey: UInt16 = 0
+    }
+
+    public init(nodeId: NodeID) {
+        self.nodeId = nodeId
+        (events, continuation) = AsyncStream.makeStream(of: TransportEvent.self)
+        super.init()
+    }
+
+    public func start() {
+        queue.async { [self] in
+            guard central == nil, !stopped else { return }
+            central = CBCentralManager(delegate: self, queue: queue)
+            peripheral = CBPeripheralManager(delegate: self, queue: queue)
+        }
+    }
+
+    public func stop() {
+        queue.sync {
+            guard !stopped else { return }
+            stopped = true
+            central?.stopScan()
+            for p in connecting.values { central?.cancelPeripheralConnection(p) }
+            for link in links.values {
+                if case .central(let p, _) = link.role { central?.cancelPeripheralConnection(p) }
+                for out in link.outbox { out.done.resume(throwing: TransportError.stopped) }
+            }
+            peripheral?.stopAdvertising()
+            peripheral?.removeAllServices()
+            links.removeAll()
+            connecting.removeAll()
+            continuation.finish()
+        }
+    }
+
+    public func send(_ frame: Data, to link: LinkID) async throws {
+        guard frame.count <= Self.capabilities.maxFrameBytes else { throw TransportError.frameTooLarge }
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+            queue.async { [self] in
+                guard !stopped else { return done.resume(throwing: TransportError.stopped) }
+                guard var l = links[link] else { return done.resume(throwing: TransportError.noSuchLink) }
+                let chunks = Chunker.split(frame, frameKey: l.nextFrameKey, maxChunkBytes: l.maxChunk)
+                l.nextFrameKey &+= 1
+                l.outbox.append(Outgoing(chunks: chunks, done: done))
+                links[link] = l
+                pump(link)
+            }
+        }
+    }
+
+    // MARK: - Shared helpers (on `queue`)
+
+    private static func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    private static func nodeBytes(_ node: NodeID) -> Data {
+        withUnsafeBytes(of: node.raw.bigEndian) { Data($0) }
+    }
+
+    private static func node(from data: Data?) -> NodeID? {
+        guard let data, data.count == 8 else { return nil }
+        return NodeID(data.reduce(0) { $0 << 8 | UInt64($1) })
+    }
+
+    private func linkUp(_ link: Link) {
+        // A newer link to the same peer replaces any stale one.
+        if let stale = links.values.first(where: { $0.peerNode == link.peerNode && $0.id != link.id }) {
+            linkDown(stale.id)
+        }
+        links[link.id] = link
+        continuation.yield(.linkUp(LinkInfo(id: link.id, capabilities: Self.capabilities)))
+    }
+
+    private func linkDown(_ id: LinkID) {
+        guard let link = links.removeValue(forKey: id) else { return }
+        for out in link.outbox { out.done.resume(throwing: TransportError.linkLost) }
+        continuation.yield(.linkDown(id))
+    }
+
+    private func ingest(_ chunk: Data, on id: LinkID) {
+        guard var link = links[id] else { return }
+        let frame = link.reassembler.ingest(chunk, now: Self.now())
+        links[id] = link
+        if let frame { continuation.yield(.frame(id, frame)) }
+    }
+
+    /// Writes queued chunks until CoreBluetooth pushes back; resumed by the
+    /// ready-to-send callbacks.
+    private func pump(_ id: LinkID) {
+        guard var link = links[id] else { return }
+        while !link.outbox.isEmpty {
+            let chunk = link.outbox[0].chunks[link.outbox[0].next]
+            let accepted: Bool
+            switch link.role {
+            case .central(let p, let tx):
+                accepted = p.canSendWriteWithoutResponse
+                if accepted { p.writeValue(chunk, for: tx, type: .withoutResponse) }
+            case .peripheral(let c):
+                guard let rx = rxCharacteristic, let pm = peripheral else { return }
+                accepted = pm.updateValue(chunk, for: rx, onSubscribedCentrals: [c])
+            }
+            guard accepted else { break }
+            link.outbox[0].next += 1
+            if link.outbox[0].next == link.outbox[0].chunks.count {
+                link.outbox.removeFirst().done.resume()
+            }
+        }
+        links[id] = link
+    }
+
+    private func restartScan() {
+        guard let central, central.state == .poweredOn, !stopped else { return }
+        central.stopScan()
+        central.scanForPeripherals(withServices: [EntercomGATT.service])
+    }
+
+    private static func centralLinkID(_ p: CBPeripheral) -> LinkID { LinkID("ble-c-\(p.identifier.uuidString)") }
+    private static func peripheralLinkID(_ c: CBCentral) -> LinkID { LinkID("ble-p-\(c.identifier.uuidString)") }
+}
+
+// MARK: - Central role
+
+extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
+    public func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        if central.state == .poweredOn { restartScan() }
+    }
+
+    public func centralManager(
+        _ central: CBCentralManager, didDiscover p: CBPeripheral,
+        advertisementData: [String: Any], rssi RSSI: NSNumber
+    ) {
+        let id = p.identifier
+        guard !stopped, !ignored.contains(id), connecting[id] == nil,
+              links[Self.centralLinkID(p)] == nil else { return }
+        connecting[id] = p
+        p.delegate = self
+        central.connect(p)
+    }
+
+    public func centralManager(_ central: CBCentralManager, didConnect p: CBPeripheral) {
+        p.discoverServices([EntercomGATT.service])
+    }
+
+    public func centralManager(_ central: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
+        connecting[p.identifier] = nil
+        restartScan()
+    }
+
+    public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
+        connecting[p.identifier] = nil
+        linkDown(Self.centralLinkID(p))
+        restartScan()
+    }
+
+    private func abandon(_ p: CBPeripheral, ignore: Bool = false) {
+        if ignore { ignored.insert(p.identifier) }
+        central?.cancelPeripheralConnection(p)
+    }
+
+    public func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
+        guard error == nil, let service = p.services?.first(where: { $0.uuid == EntercomGATT.service }) else {
+            return abandon(p)
+        }
+        p.discoverCharacteristics([EntercomGATT.tx, EntercomGATT.rx, EntercomGATT.ctrl], for: service)
+    }
+
+    public func peripheral(_ p: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        guard error == nil, let ctrl = service.characteristics?.first(where: { $0.uuid == EntercomGATT.ctrl }) else {
+            return abandon(p)
+        }
+        p.readValue(for: ctrl)
+    }
+
+    private func characteristic(_ uuid: CBUUID, of p: CBPeripheral) -> CBCharacteristic? {
+        p.services?.first { $0.uuid == EntercomGATT.service }?.characteristics?.first { $0.uuid == uuid }
+    }
+
+    public func peripheral(_ p: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        switch characteristic.uuid {
+        case EntercomGATT.ctrl:
+            guard error == nil, let peerNode = Self.node(from: characteristic.value) else { return abandon(p) }
+            // Lower node ID must be central. If the peer is lower, it will
+            // connect to us instead; drop this attempt for good.
+            guard nodeId < peerNode else { return abandon(p, ignore: true) }
+            p.writeValue(Self.nodeBytes(nodeId), for: characteristic, type: .withResponse)
+        case EntercomGATT.rx:
+            guard error == nil, let value = characteristic.value else { return }
+            ingest(value, on: Self.centralLinkID(p))
+        default:
+            break
+        }
+    }
+
+    public func peripheral(_ p: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard characteristic.uuid == EntercomGATT.ctrl else { return }
+        guard error == nil, let rx = self.characteristic(EntercomGATT.rx, of: p) else { return abandon(p) }
+        p.setNotifyValue(true, for: rx)
+    }
+
+    public func peripheral(_ p: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        guard characteristic.uuid == EntercomGATT.rx else { return }
+        guard error == nil, characteristic.isNotifying,
+              let tx = self.characteristic(EntercomGATT.tx, of: p),
+              let ctrl = self.characteristic(EntercomGATT.ctrl, of: p),
+              let peerNode = Self.node(from: ctrl.value) else { return abandon(p) }
+        connecting[p.identifier] = nil
+        linkUp(Link(
+            id: Self.centralLinkID(p), role: .central(p, tx: tx), peerNode: peerNode,
+            maxChunk: p.maximumWriteValueLength(for: .withoutResponse)
+        ))
+    }
+
+    public func peripheralIsReady(toSendWriteWithoutResponse p: CBPeripheral) {
+        pump(Self.centralLinkID(p))
+    }
+}
+
+// MARK: - Peripheral role
+
+extension BLETransport: CBPeripheralManagerDelegate {
+    public func peripheralManagerDidUpdateState(_ pm: CBPeripheralManager) {
+        guard pm.state == .poweredOn, rxCharacteristic == nil, !stopped else { return }
+        let tx = CBMutableCharacteristic(
+            type: EntercomGATT.tx, properties: [.writeWithoutResponse], value: nil, permissions: [.writeable]
+        )
+        let rx = CBMutableCharacteristic(type: EntercomGATT.rx, properties: [.notify], value: nil, permissions: [])
+        let ctrl = CBMutableCharacteristic(
+            type: EntercomGATT.ctrl, properties: [.read, .write], value: nil, permissions: [.readable, .writeable]
+        )
+        let service = CBMutableService(type: EntercomGATT.service, primary: true)
+        service.characteristics = [tx, rx, ctrl]
+        rxCharacteristic = rx
+        pm.add(service)
+    }
+
+    public func peripheralManager(_ pm: CBPeripheralManager, didAdd service: CBService, error: Error?) {
+        guard error == nil else { return }
+        pm.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [EntercomGATT.service]])
+    }
+
+    public func peripheralManager(_ pm: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
+        guard request.characteristic.uuid == EntercomGATT.ctrl else {
+            return pm.respond(to: request, withResult: .requestNotSupported)
+        }
+        let value = Self.nodeBytes(nodeId)
+        guard request.offset <= value.count else { return pm.respond(to: request, withResult: .invalidOffset) }
+        request.value = value.subdata(in: request.offset..<value.count)
+        pm.respond(to: request, withResult: .success)
+    }
+
+    public func peripheralManager(_ pm: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
+        var ctrlResult: CBATTError.Code?
+        for request in requests {
+            switch request.characteristic.uuid {
+            case EntercomGATT.ctrl:
+                if let node = Self.node(from: request.value) {
+                    centralNodes[request.central.identifier] = node
+                    ctrlResult = ctrlResult ?? .success
+                } else {
+                    ctrlResult = .invalidAttributeValueLength
+                }
+            case EntercomGATT.tx:
+                if let value = request.value { ingest(value, on: Self.peripheralLinkID(request.central)) }
+            default:
+                break
+            }
+        }
+        // CoreBluetooth expects exactly one response per batch, to the first request.
+        if let ctrlResult, let first = requests.first { pm.respond(to: first, withResult: ctrlResult) }
+    }
+
+    public func peripheralManager(_ pm: CBPeripheralManager, central c: CBCentral, didSubscribeTo characteristic: CBCharacteristic) {
+        guard characteristic.uuid == EntercomGATT.rx,
+              let peerNode = centralNodes[c.identifier], peerNode < nodeId else { return }
+        linkUp(Link(
+            id: Self.peripheralLinkID(c), role: .peripheral(c), peerNode: peerNode,
+            maxChunk: c.maximumUpdateValueLength
+        ))
+    }
+
+    public func peripheralManager(_ pm: CBPeripheralManager, central c: CBCentral, didUnsubscribeFrom characteristic: CBCharacteristic) {
+        guard characteristic.uuid == EntercomGATT.rx else { return }
+        centralNodes[c.identifier] = nil
+        linkDown(Self.peripheralLinkID(c))
+    }
+
+    public func peripheralManagerIsReady(toUpdateSubscribers pm: CBPeripheralManager) {
+        for (id, link) in links {
+            if case .peripheral = link.role { pump(id) }
+        }
+    }
+}
