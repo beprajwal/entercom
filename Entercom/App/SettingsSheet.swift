@@ -16,6 +16,7 @@ struct SettingsSheet: View {
             TextField("Name", text: $name)
                 .font(Theme.machineFont(17))
                 .padding(10)
+                .frame(minHeight: 64)
                 .background(Theme.lcdGlass)
                 .foregroundStyle(Theme.lcdText)
                 .textFieldStyle(.plain)

@@ -29,6 +29,9 @@ final class AppModel {
     private(set) var transportKind = Settings.transportKind
     private(set) var displayName = Settings.displayName
     private(set) var microphoneDenied = false
+    /// Stored, not computed: `CBManager.authorization` isn't observable, so
+    /// the view would never notice a change. `refreshPermissions()` updates it.
+    private(set) var bluetoothDenied = false
 
     let nodeId = Settings.nodeId
 
@@ -36,19 +39,32 @@ final class AppModel {
     private var messenger: Messenger?
     private var eventTask: Task<Void, Never>?
     private var capTask: Task<Void, Never>?
+    /// Tail of the receive pipeline. Each incoming clip/preset awaits the
+    /// previous one, so a short clip decoded faster than a long one still
+    /// plays after it — playback follows arrival order.
+    private var decodeChain: Task<Void, Never>?
+    private var launched = false
     private let recorder = VoiceRecorder()
     private let playback = PlaybackQueue(output: SystemAudioOutput())
 
-    var bluetoothDenied: Bool {
-        transportKind == .ble && [.denied, .restricted].contains(CBManager.authorization)
-    }
-
     var canTalk: Bool { !peers.isEmpty }
 
+    /// Runs once; `.task` can fire again when the window reappears.
     func launch() async {
+        guard !launched else { return }
+        launched = true
         microphoneDenied = !(await AudioSetup.requestMicrophone())
-        try? AudioSetup.configureSession()
+        do {
+            try AudioSetup.configureSession()
+        } catch {
+            log("AUDIO SESSION ERROR")
+        }
         startTransport()
+    }
+
+    /// Re-reads permissions the user may have changed in Settings meanwhile.
+    func refreshPermissions() {
+        bluetoothDenied = transportKind == .ble && [.denied, .restricted].contains(CBManager.authorization)
     }
 
     /// Applies the settings sheet; restarts the transport when anything changed.
@@ -81,14 +97,28 @@ final class AppModel {
         Task { await messenger.run() }
         eventTask = Task { [weak self] in
             for await event in messenger.events {
-                self?.handle(event)
+                // `eventTask?.cancel()` doesn't stop delivery of events a
+                // replaced Messenger already buffered; drop them here.
+                guard let self, self.messenger === messenger else { return }
+                self.handle(event, from: messenger)
             }
         }
         transport.start()
         log("\(transportKind.label) UP · \(displayName)")
+        refreshPermissions()
     }
 
-    private func handle(_ event: MessengerEvent) {
+    /// Appends `work` to `decodeChain`: it runs after everything received
+    /// before it. Each `work` checks its Messenger is still current.
+    private func inArrivalOrder(_ work: @escaping @MainActor @Sendable () async -> Void) {
+        let previous = decodeChain
+        decodeChain = Task {
+            await previous?.value
+            await work()
+        }
+    }
+
+    private func handle(_ event: MessengerEvent, from messenger: Messenger) {
         switch event {
         case .peersChanged(let peers):
             self.peers = peers
@@ -97,14 +127,19 @@ final class AppModel {
             switch envelope.type {
             case .preset:
                 guard let preset = try? Preset.decode(envelope.payload) else { return }
-                playback.enqueueSpeech(preset.spokenText, urgent: preset.isUrgent)
-                log("\(who) · \(preset.label)", urgent: preset.isUrgent)
+                inArrivalOrder { [weak self] in
+                    guard let self, self.messenger === messenger else { return }
+                    self.playback.enqueueSpeech(preset.spokenText, urgent: preset.isUrgent)
+                    self.log("\(who) · \(preset.label)", urgent: preset.isUrgent)
+                }
             case .voiceClip:
                 guard let clip = try? VoiceClip.decode(envelope.payload),
                       clip.codec == VoiceClip.codecOpus16kMono else { return }
                 let seconds = String(format: "%.1f", clip.durationSeconds)
-                Task {
+                inArrivalOrder { [weak self] in
                     let samples = try? await Task.detached { try OpusCodec.decode(clip.packets) }.value
+                    // Transport switched while decoding: this clip is stale.
+                    guard let self, self.messenger === messenger else { return }
                     guard let samples else { return self.log("\(who) · CLIP UNREADABLE") }
                     self.playback.enqueueClip(samples)
                     self.log("\(who) · \(seconds) S CLIP")
@@ -146,7 +181,7 @@ final class AppModel {
                 let payload = try VoiceClip(packets: packets).encoded()
                 let result = try await messenger.broadcast(.voiceClip, payload: payload)
                 let label = String(format: "YOU · %.1f S CLIP", seconds)
-                log(result.delivered > 0 ? label : "\(label) · NOT DELIVERED")
+                log(label + Self.deliveryNote(result))
             } catch {
                 log("YOU · CLIP NOT DELIVERED")
             }
@@ -157,9 +192,15 @@ final class AppModel {
         guard canTalk, let messenger else { return }
         Task {
             let result = try? await messenger.broadcast(.preset, payload: preset.payload)
-            let delivered = (result?.delivered ?? 0) > 0
-            log("YOU · \(preset.label)\(delivered ? "" : " · NOT DELIVERED")", urgent: preset.isUrgent)
+            log("YOU · \(preset.label)" + Self.deliveryNote(result), urgent: preset.isUrgent)
         }
+    }
+
+    /// "" when every peer got it, " · 1/2" when only some did, so a partial
+    /// send isn't mistaken for a full one.
+    private static func deliveryNote(_ result: BroadcastResult?) -> String {
+        guard let result, result.delivered > 0 else { return " · NOT DELIVERED" }
+        return result.delivered < result.attempted ? " · \(result.delivered)/\(result.attempted)" : ""
     }
 
     // MARK: - LCD

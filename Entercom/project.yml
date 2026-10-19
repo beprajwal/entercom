@@ -46,6 +46,8 @@ targets:
         UIBackgroundModes: [bluetooth-central, bluetooth-peripheral, audio]
     settings:
       groups: [common]
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
   EntercomMac:
     type: application
     platform: macOS
