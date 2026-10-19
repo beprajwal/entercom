@@ -135,14 +135,14 @@ import Testing
 
     static let caps = LinkCapabilities(maxFrameBytes: 1 << 20, approxKbps: 1_000, reliable: true)
 
-    /// Node 1 ("Alice") on a scripted transport with a manual clock and zero
-    /// relay delay.
+    /// Node 1 ("Alice") on a scripted transport with a manual clock, zero
+    /// relay delay and zero replay pacing.
     static func scripted(clock: ManualClock = ManualClock()) -> (ScriptedTransport, Messenger, EventRecorder<MessengerEvent>) {
         let t = ScriptedTransport()
         let m = Messenger(
             nodeId: NodeID(1), displayName: "Alice", transport: t,
             monotonicSeconds: { clock.now }, relayDelay: { .zero },
-            linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false
+            linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false, replayPacing: .zero
         )
         let rec = EventRecorder(m.events)
         Task { await m.run() }
@@ -256,5 +256,190 @@ import Testing
         #expect(await idle(m) { t.emittedFrames })
         #expect(await m.droppedFrames == 1)
         #expect(t.sent(msgId: 990).isEmpty)
+    }
+
+    // MARK: - Store-and-forward (simulator)
+
+    // 4
+    @Test func partitionCatchesUpOnReconnect() async throws {
+        let sim = MeshSim.line(4)
+        defer { sim.shutdown() }
+        #expect(await sim.settle())
+        #expect(await Self.rosterLists(sim[1], [2, 3, 4]))
+        #expect(await sim.idle())
+
+        sim.disconnect(2, 3) // {1, 2} | {3, 4}
+        #expect(await sim.settle())
+        let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
+        #expect(await Self.waitForReceived(sim, nodes: [2]))
+        #expect(await sim.idle())
+        #expect(await Self.received(sim[3]).isEmpty)
+        #expect(await Self.received(sim[4]).isEmpty)
+        #expect(Self.deliveries(await sim[1].events.events).last == Delivery(msgId: result.msgId, acked: 1, expected: 3))
+
+        sim.connect(2, 3)
+        #expect(await Self.waitForReceived(sim, nodes: [3, 4]))
+        #expect(await sim[1].events.wait { Self.deliveries($0).last?.acked == 3 })
+        #expect(await sim.idle())
+        for i in 2...4 {
+            #expect(await Self.received(sim[i]).map(\.msgId) == [result.msgId], "node \(i)")
+        }
+        #expect(Self.deliveries(await sim[1].events.events, of: result.msgId).map(\.acked) == [0, 1, 2, 3])
+        // Node 2 stored it as it arrived straight from 1 (ttl 8) and replays
+        // it over the new link as a relay (ttl − 1); node 3 relays it on to 4.
+        let tx = sim.transmissions(of: result.msgId)
+        let replayed = try #require(tx.first { $0.from == 2 && $0.to == 3 })
+        #expect(try Envelope.decode(replayed.frame).ttl == Messenger.defaultTTL - 1)
+        #expect(tx.contains { $0.from == 3 && $0.to == 4 })
+    }
+
+    // 6
+    @Test func replayToARiderWhoHasItIsAbsorbedByDedup() async throws {
+        let sim = MeshSim.line(3)
+        defer { sim.shutdown() }
+        #expect(await sim.settle())
+        #expect(await Self.rosterLists(sim[1], [2, 3]))
+        #expect(await sim.idle())
+        let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.left.payload)
+        #expect(await sim[1].events.wait { Self.deliveries($0).last?.acked == 2 })
+        #expect(await sim.idle())
+        let before = sim.transmissions(of: result.msgId).count
+
+        // Both ends of a flapped link replay what they hold to each other.
+        sim.disconnect(1, 2)
+        #expect(await sim.settle())
+        sim.connect(1, 2)
+        #expect(await sim.settle())
+        #expect(await sim.idle())
+
+        let replays = sim.transmissions(of: result.msgId).dropFirst(before).map { "\($0.from)>\($0.to)" }
+        #expect(replays.sorted() == ["1>2", "2>1"])
+        for i in 1...3 {
+            let expected = i == 1 ? [] : [result.msgId]
+            #expect(await Self.received(sim[i]).map(\.msgId) == expected, "node \(i)")
+        }
+        #expect(Self.deliveries(await sim[1].events.events, of: result.msgId).map(\.acked) == [0, 1, 2])
+    }
+
+    // MARK: - Store-and-forward (scripted)
+
+    /// Our frames sent on `link` of `type`, in send order.
+    static func sent(_ t: ScriptedTransport, on link: LinkID, type: MessageType) -> [Envelope] {
+        t.sent.filter { $0.link == link }.compactMap { try? Envelope.decode($0.frame) }.filter { $0.type == type }
+    }
+
+    // 5
+    @Test func replayDropsMessagesOlderThanTenMinutes() async throws {
+        let clock = ManualClock()
+        let (t, m, rec) = Self.scripted(clock: clock)
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1], on: t, m))
+        t.emit(.frame(l1, try Self.frame(msgId: 801, sender: 9)))
+        #expect(await rec.wait { MessengerTests.received($0).count == 1 })
+        clock.advance(by: 300)
+        t.emit(.frame(l1, try Self.frame(msgId: 802, sender: 9)))
+        #expect(await rec.wait { MessengerTests.received($0).count == 2 })
+        #expect(await idle(m) { t.emittedFrames })
+        clock.advance(by: 301) // 801 is 601 s old, 802 is 301 s old
+
+        #expect(await Self.up([l2], on: t, m))
+        #expect(await idle(m) { t.emittedFrames })
+        let replayed = Self.sent(t, on: l2, type: .preset)
+        #expect(replayed.map(\.msgId) == [802])
+        #expect(replayed.map(\.ttl) == [Messenger.defaultTTL - 1])
+        #expect(t.sent(msgId: 802) == [l2]) // the new link only
+    }
+
+    // 5
+    @Test func replayKeepsTheNewestTwoHundredNewestFirst() async throws {
+        let (t, m, rec) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1], on: t, m))
+        let ids = (1000 as UInt64)..<1205
+        for id in ids { t.emit(.frame(l1, try Self.frame(msgId: id, sender: 9))) }
+        #expect(await rec.wait { MessengerTests.received($0).count == ids.count })
+        #expect(await idle(m) { t.emittedFrames })
+
+        #expect(await Self.up([l2], on: t, m))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(Self.sent(t, on: l2, type: .preset).map(\.msgId) == Array(ids.suffix(200).reversed()))
+        // Hello first: the peer learns who we are before the catch-up.
+        #expect(t.sent.first { $0.link == l2 }.flatMap { Self.type(of: $0.frame) } == .hello)
+    }
+
+    @Test func ownReliableMessagesReplayAsRelays() async throws {
+        let (t, m, _) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1], on: t, m))
+        let result = try await m.broadcast(.preset, payload: Preset.right.payload)
+        #expect(await idle(m) { t.emittedFrames })
+
+        #expect(await Self.up([l2], on: t, m))
+        #expect(await idle(m) { t.emittedFrames })
+        let replayed = Self.sent(t, on: l2, type: .preset)
+        #expect(replayed.map(\.msgId) == [result.msgId])
+        #expect(replayed.map(\.ttl) == [Messenger.defaultTTL - 1])
+        #expect(replayed.map(\.senderId) == [NodeID(1)])
+    }
+
+    // 7
+    @Test func onlyReliableMessagesAreStored() async throws {
+        let (t, m, rec) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1], on: t, m))
+        t.emit(.frame(l1, try Self.frame(.hello, msgId: 900, sender: 9, ttl: 1)))
+        t.emit(.frame(l1, try Self.frame(.voiceClip, msgId: 901, sender: 9)))
+        t.emit(.frame(l1, try Self.frame(.presence, msgId: 902, sender: 9)))
+        t.emit(.frame(l1, try Self.ackFrame(msgId: 903, acking: 5, from: 9)))
+        t.emit(.frame(l1, try MessengerTests.unknownFrame(msgId: 904, sender: 9)))
+        t.emit(.frame(l1, try Self.frame(msgId: 905, sender: 9)))
+        #expect(await rec.wait { MessengerTests.received($0).count == 2 })
+        let voice = try await m.broadcast(.voiceClip, payload: try VoiceClip(packets: [Data([1])]).encoded())
+        #expect(await idle(m) { t.emittedFrames })
+        let ownAckIds = Set(t.sent.filter { Self.type(of: $0.frame) == .ack }.compactMap { MeshSim.msgId(of: $0.frame) })
+        #expect(ownAckIds.count == 1)
+
+        #expect(await Self.up([l2], on: t, m))
+        #expect(await idle(m) { t.emittedFrames })
+        let onL2 = t.sent.filter { $0.link == l2 }.compactMap { try? Envelope.decodeHeader($0.frame) }
+        let notStored: Set<UInt64> = Set([900, 901, 902, 903, 904, voice.msgId]).union(ownAckIds)
+        #expect(onL2.allSatisfy { !notStored.contains($0.msgId) })
+        #expect(onL2.filter { $0.rawType == MessageType.preset.rawValue }.map(\.msgId) == [905])
+        // What else crossed: our hello and the coalesced link-up presence.
+        #expect(onL2.map(\.rawType).sorted() == [MessageType.preset, .hello, .presence].map(\.rawValue).sorted())
+    }
+
+    // 8
+    @Test func storedFrameWithTTLOneIsNotReplayed() async throws {
+        let (t, m, rec) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1], on: t, m))
+        t.emit(.frame(l1, try Self.frame(msgId: 951, sender: 9, ttl: 1)))
+        t.emit(.frame(l1, try Self.frame(msgId: 952, sender: 9, ttl: 2)))
+        #expect(await rec.wait { MessengerTests.received($0).count == 2 })
+        #expect(await idle(m) { t.emittedFrames })
+
+        #expect(await Self.up([l2], on: t, m))
+        #expect(await idle(m) { t.emittedFrames })
+        let replayed = Self.sent(t, on: l2, type: .preset)
+        #expect(replayed.map(\.msgId) == [952])
+        #expect(replayed.map(\.ttl) == [1])
+    }
+
+    @Test func replayStopsWhenTheLinkDrops() async throws {
+        let (t, m, rec) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1], on: t, m))
+        for id in (1300 as UInt64)..<1303 { t.emit(.frame(l1, try Self.frame(msgId: id, sender: 9))) }
+        #expect(await rec.wait { MessengerTests.received($0).count == 3 })
+        #expect(await idle(m) { t.emittedFrames })
+
+        t.hold(l2) // the hello parks, so the replay hasn't started
+        #expect(await Self.up([l2], on: t, m))
+        t.emit(.linkDown(l2))
+        #expect(await eventually { await m.currentPeers.allSatisfy { $0.link != l2 } })
+        t.release(l2)
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(Self.sent(t, on: l2, type: .preset).isEmpty)
     }
 }
