@@ -2,7 +2,9 @@ import Foundation
 
 /// A neighbour as the message layer sees it. `nodeId` comes from the link
 /// itself when the transport names its peer (`LinkInfo.peer`), else from the
-/// peer's hello; `name` always comes from hello. Both nil until known.
+/// peer's hello; `name` always comes from hello. Both nil until known. In a
+/// sealed loop a peer is listed only once its hello has verified the link
+/// (see `Messenger`, "Verified links"), so both are always set there.
 public struct Peer: Sendable, Equatable {
     public var link: LinkID
     public var nodeId: NodeID?
@@ -16,7 +18,8 @@ public struct Peer: Sendable, Equatable {
 }
 
 public enum MessengerEvent: Sendable, Equatable {
-    /// Full current peer list (direct links only), in link-up order.
+    /// Full current peer list (direct links only; sealed: verified ones),
+    /// in link-up order (sealed: verification order).
     case peersChanged([Peer])
     /// A voice clip, preset or loop config, deduplicated. `from` is the direct link it
     /// arrived on — for a relayed message that is the relay, not the
