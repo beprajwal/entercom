@@ -13,6 +13,13 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
     /// position past its end.
     private var clipLength = 0
     private var speechDone: (@MainActor () -> Void)?
+    /// The clip in progress and its completion, kept so an engine stop can
+    /// resume it instead of dropping it.
+    private var currentSamples: [Float]?
+    private var currentFinish: (@MainActor () -> Void)?
+    /// Bumped on every schedule; a completion from an older schedule (one we
+    /// stopped to resume elsewhere) is ignored.
+    private var scheduleID = 0
 
     public override init() {
         super.init()
@@ -20,11 +27,9 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
         engine.connect(player, to: engine.mainMixerNode, format: OpusCodec.pcmFormat)
         synthesizer.delegate = self
         // A route or format change (headphones in/out, another engine
-        // grabbing the hardware) stops the engine without completing the
-        // scheduled buffer, so the queue would wait forever. Stopping the
-        // player fires that completion and the queue moves on. Longer term,
-        // one shared engine for record + play is likely the real fix —
-        // to be checked on device.
+        // grabbing the hardware, and the engine's own first start) stops the
+        // engine without completing the scheduled buffer. Resume the clip
+        // instead — see `recoverFromEngineStop`.
         NotificationCenter.default.addObserver(
             self, selector: #selector(engineConfigurationChanged),
             name: .AVAudioEngineConfigurationChange, object: engine
@@ -40,12 +45,26 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
     }
 
     @objc private nonisolated func engineConfigurationChanged(_ note: Notification) {
-        Task { @MainActor in
-            // Starting playback can itself post a change (e.g. the duck
-            // re-applying the category); the engine is running then, and
-            // stopping would cut the fresh clip.
-            if !self.engine.isRunning { self.player.stop() }
+        Task { @MainActor in self.recoverFromEngineStop() }
+    }
+
+    /// A configuration change stops the engine — notably right after its
+    /// first start (seen on both iPhone and Mac: the first clip after launch
+    /// was silent) and on route changes. Resume the clip where it stopped;
+    /// if the engine won't restart, finish it so the queue moves on.
+    private func recoverFromEngineStop() {
+        guard !engine.isRunning, let samples = currentSamples, let finish = currentFinish else { return }
+        let reached = position()
+        scheduleID += 1 // the stop below must not count as this clip finishing
+        player.stop()
+        do {
+            try engine.start()
+        } catch {
+            currentSamples = nil
+            currentFinish = nil
+            return finish()
         }
+        schedule(samples, from: reached, onFinish: finish)
     }
 
     #if os(iOS)
@@ -55,8 +74,13 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
         Task { @MainActor in
             switch type {
             case .began:
-                // Fire the pending completions so the queue moves on.
+                // Finish the clip so the queue moves on (no resume after a call).
+                let finish = self.currentFinish
+                self.currentSamples = nil
+                self.currentFinish = nil
+                self.scheduleID += 1
                 self.player.stop()
+                finish?()
                 self.synthesizer.stopSpeaking(at: .immediate)
             case .ended:
                 // The system leaves the session inactive; take it back so the
@@ -70,38 +94,76 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
     #endif
 
     public func playClip(_ samples: [Float], from frame: Int, onFinish: @escaping @MainActor () -> Void) {
-        let remaining = max(0, samples.count - frame)
-        guard remaining > 0,
-              let buffer = AVAudioPCMBuffer(pcmFormat: OpusCodec.pcmFormat, frameCapacity: AVAudioFrameCount(remaining))
-        else { return onFinish() }
-        buffer.frameLength = AVAudioFrameCount(remaining)
-        samples.withUnsafeBufferPointer { src in
-            buffer.floatChannelData![0].update(from: src.baseAddress! + frame, count: remaining)
-        }
+        guard let buffer = Self.buffer(samples, from: frame) else { return onFinish() }
         AudioSetup.beginDucking()
         if !engine.isRunning {
             do { try engine.start() } catch { return onFinish() }
         }
+        schedule(samples, from: frame, onFinish: onFinish, buffer: buffer)
+    }
+
+    private func schedule(
+        _ samples: [Float], from frame: Int, onFinish: @escaping @MainActor () -> Void,
+        buffer prepared: AVAudioPCMBuffer? = nil
+    ) {
+        let remaining = max(0, samples.count - frame)
+        guard remaining > 0, let buffer = prepared ?? Self.buffer(samples, from: frame) else {
+            currentSamples = nil
+            currentFinish = nil
+            return onFinish()
+        }
         // `playerTime.sampleTime` counts from the player's first `play()` and
         // keeps running across clips; stopping resets it so `pauseClip` reads
-        // a position within this clip. Nothing is pending here — any
-        // completion this fires belongs to a retired queue token and is ignored.
+        // a position within this clip. Any completion this fires belongs to
+        // an older schedule and is ignored via `scheduleID`.
+        scheduleID += 1
+        let id = scheduleID
         player.stop()
         clipStartFrame = frame
         clipLength = samples.count
+        currentSamples = samples
+        currentFinish = onFinish
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in
-            Task { @MainActor in onFinish() }
+            Task { @MainActor in self.scheduledBufferFinished(id) }
         }
         player.play()
     }
 
-    public func pauseClip() -> Int {
+    private func scheduledBufferFinished(_ id: Int) {
+        guard id == scheduleID, let finish = currentFinish else { return }
+        currentSamples = nil
+        currentFinish = nil
+        finish()
+    }
+
+    private static func buffer(_ samples: [Float], from frame: Int) -> AVAudioPCMBuffer? {
+        let remaining = samples.count - frame
+        guard remaining > 0,
+              let buffer = AVAudioPCMBuffer(pcmFormat: OpusCodec.pcmFormat, frameCapacity: AVAudioFrameCount(remaining))
+        else { return nil }
+        buffer.frameLength = AVAudioFrameCount(remaining)
+        samples.withUnsafeBufferPointer { src in
+            buffer.floatChannelData![0].update(from: src.baseAddress! + frame, count: remaining)
+        }
+        return buffer
+    }
+
+    /// Absolute frame reached in the current clip.
+    private func position() -> Int {
         var played = 0
         if let nodeTime = player.lastRenderTime, let playerTime = player.playerTime(forNodeTime: nodeTime) {
             played = max(0, Int(playerTime.sampleTime))
         }
-        player.stop()
         return min(clipStartFrame + played, clipLength)
+    }
+
+    public func pauseClip() -> Int {
+        let reached = position()
+        // The queue resumes the clip itself later; drop ours.
+        currentSamples = nil
+        currentFinish = nil
+        player.stop()
+        return reached
     }
 
     public func speak(_ text: String, onFinish: @escaping @MainActor () -> Void) {
@@ -146,10 +208,13 @@ public enum AudioSetup {
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         // A mixable session may reactivate from the background while the
-        // rider's music plays (a non-mixable one is refused). Ducking is
-        // added only around playback, so music isn't dimmed all ride.
-        try session.setCategory(.playAndRecord, mode: .voiceChat, options: mixOptions)
-        try session.setActive(true)
+        // rider's music plays (a non-mixable one is refused). The category is
+        // set once and never changed again: changing it while an engine runs
+        // posts AVAudioEngineConfigurationChange, which stops the engine and
+        // silently cuts the clip that just started. Ducking therefore comes
+        // from *activation* alone — the session is active only while a sound
+        // plays or the mic is live, and is left inactive here at launch.
+        try session.setCategory(.playAndRecord, mode: .voiceChat, options: options)
         #endif
     }
 
@@ -167,34 +232,28 @@ public enum AudioSetup {
     @MainActor static var recorderRunning = false
 
     #if os(iOS)
-    private static let mixOptions: AVAudioSession.CategoryOptions =
-        [.allowBluetoothA2DP, .defaultToSpeaker, .mixWithOthers]
+    /// `.duckOthers` implies mixing; it only dims other audio while our
+    /// session is active.
+    private static let options: AVAudioSession.CategoryOptions =
+        [.allowBluetoothA2DP, .defaultToSpeaker, .duckOthers]
     #endif
 
     /// Before each sound: dip the rider's music and (re-)activate — a call,
     /// Siri or `endDucking` may have left the session inactive. macOS no-op.
     @MainActor static func beginDucking() {
         #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        if !session.categoryOptions.contains(.duckOthers) {
-            try? session.setCategory(
-                .playAndRecord, mode: .voiceChat, options: mixOptions.union(.duckOthers)
-            )
-        }
-        try? session.setActive(true)
+        try? AVAudioSession.sharedInstance().setActive(true)
         #endif
     }
 
-    /// When the queue runs dry: the music only comes back up on deactivation
-    /// (`.notifyOthersOnDeactivation`), then mix-only is restored for the
-    /// next activation. Skipped or failed while recording — the music just
+    /// When the queue runs dry: deactivating (with
+    /// `.notifyOthersOnDeactivation`) brings the rider's music back up. Skipped or failed while recording — the music just
     /// stays ducked until the next idle. macOS no-op.
     @MainActor static func endDucking() {
         #if os(iOS)
         guard !recorderRunning else { return }
         let session = AVAudioSession.sharedInstance()
-        guard (try? session.setActive(false, options: .notifyOthersOnDeactivation)) != nil else { return }
-        try? session.setCategory(.playAndRecord, mode: .voiceChat, options: mixOptions)
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
         #endif
     }
 
