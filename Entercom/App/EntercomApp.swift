@@ -17,7 +17,6 @@ struct EntercomApp: App {
 
 struct RootView: View {
     let model: AppModel
-    @State private var showSettings = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -31,21 +30,6 @@ struct RootView: View {
                 LoopLoadView(model: model)
             } else {
                 screen
-            }
-        }
-        .sheet(isPresented: $showSettings) {
-            SettingsSheet(
-                name: model.displayName, kind: model.transportKind,
-                appearance: Binding(get: { model.appearance }, set: { model.setAppearance($0) }),
-                loopName: model.loop?.name,
-                openLoop: {
-                    showSettings = false
-                    model.loopError = nil
-                    model.route = .loop
-                }
-            ) { name, kind in
-                model.apply(name: name, kind: kind)
-                showSettings = false
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -71,7 +55,7 @@ struct RootView: View {
 extension RootView {
     /// The navigation state machine's current screen (see `Route`).
     @ViewBuilder private var screen: some View {
-        let openSettings = { showSettings = true }
+        let openSettings = { model.openSettings() }
         switch model.screen {
         case .noLoop: NoLoopView(model: model, openSettings: openSettings)
         case .startLoop: StartLoopView(model: model)
@@ -84,6 +68,7 @@ extension RootView {
         case .endConfirm: EndLoopConfirmView(model: model)
         case .loopEnded(let id): LoopEndedView(model: model, loopId: id)
         case .pastLoop(let id): PastLoopView(model: model, loopId: id)
+        case .settings: SettingsView(model: model)
         }
     }
 }

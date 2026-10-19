@@ -35,6 +35,8 @@ targets:
         product: EntercomVoice
       - package: EntercomKit
         product: EntercomLoop
+      - package: EntercomKit
+        product: EntercomListen
     info:
       path: Config/Info-iOS.plist
       properties:
@@ -45,7 +47,8 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIAppFonts: [ChakraPetch-SemiBold.ttf, ChakraPetch-Bold.ttf, FragmentMono-Regular.ttf]
         NSBluetoothAlwaysUsageDescription: Entercom talks to nearby riders over Bluetooth.
-        NSMicrophoneUsageDescription: Entercom records your voice while you hold the talk button.
+        NSMicrophoneUsageDescription: Entercom records your voice while you hold the talk button or give it a voice command.
+        NSSpeechRecognitionUsageDescription: Entercom recognizes your voice commands and its wake word on this device. Nothing you say leaves it except the clips you send to your loop.
         NSCameraUsageDescription: Entercom scans a loop's QR code to join it.
         NSLocalNetworkUsageDescription: Entercom finds nearby riders over the local network.
         NSBonjourServices: [_entercom._tcp, _entercom._udp, _entercom-pair._tcp, _entercom-pair._udp]
@@ -66,7 +69,8 @@ targets:
         CFBundleDisplayName: Entercom
         ATSApplicationFontsPath: .
         NSBluetoothAlwaysUsageDescription: Entercom talks to nearby riders over Bluetooth.
-        NSMicrophoneUsageDescription: Entercom records your voice while you hold the talk button.
+        NSMicrophoneUsageDescription: Entercom records your voice while you hold the talk button or give it a voice command.
+        NSSpeechRecognitionUsageDescription: Entercom recognizes your voice commands and its wake word on this device. Nothing you say leaves it except the clips you send to your loop.
         NSLocalNetworkUsageDescription: Entercom finds nearby riders over the local network.
         NSBonjourServices: [_entercom._tcp, _entercom._udp, _entercom-pair._tcp, _entercom-pair._udp]
     entitlements:

@@ -34,7 +34,9 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Entercom finds nearby riders over the local network.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Entercom records your voice while you hold the talk button.</string>
+	<string>Entercom records your voice while you hold the talk button or give it a voice command.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Entercom recognizes your voice commands and its wake word on this device. Nothing you say leaves it except the clips you send to your loop.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>ChakraPetch-SemiBold.ttf</string>
