@@ -14,19 +14,16 @@ struct JoinView: View {
 
     var body: some View {
         if case .confirm(let preview) = model.joinPhase {
-            ScrollView {
-                VStack(spacing: 14) {
-                    ScreenHeader(title: "JOIN BY QR", back: { model.closeJoin() })
-                    ConfirmJoinPanel(preview: preview, join: { Task { await model.confirmJoin() } }, cancel: {
-                        model.cancelJoin()
-                    })
-                }
-                .padding(16)
-                .frame(maxWidth: 520)
-                .frame(maxWidth: .infinity)
+            ScreenScaffold {
+                ScreenHeader(title: "JOIN BY QR", back: { model.closeJoin() })
+            } content: {
+                ConfirmJoinPanel(preview: preview)
+            } actions: {
+                Button("JOIN") { Task { await model.confirmJoin() } }
+                    .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
+                Button("CANCEL") { model.cancelJoin() }
+                    .buttonStyle(PlateButtonStyle())
             }
-            .foregroundStyle(Theme.ink)
-            .background(Theme.surface.ignoresSafeArea())
         } else {
             // L4 as designed: header band · full-height viewfinder · code band.
             VStack(spacing: 0) {
@@ -110,8 +107,6 @@ struct JoinView: View {
 /// The confirm before anything is saved, from `loop.preview`.
 struct ConfirmJoinPanel: View {
     let preview: LoopPreview
-    let join: () -> Void
-    let cancel: () -> Void
 
     private var keys: [PresetKey] {
         let urgent = preview.keyLabels.firstIndex(of: preview.urgentLabel)
@@ -128,10 +123,6 @@ struct ConfirmJoinPanel: View {
                 .padding(.vertical, 8)
             SectionLabel("KEYS FOR THIS LOOP")
             KeyPreviewGrid(keys: keys)
-            Button("JOIN", action: join)
-                .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
-            Button("CANCEL", action: cancel)
-                .buttonStyle(PlateButtonStyle())
         }
     }
 }
