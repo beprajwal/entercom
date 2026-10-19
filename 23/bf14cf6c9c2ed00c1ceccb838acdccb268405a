@@ -1,0 +1,57 @@
+Entercom/Packages/EntercomKit/Tests/EntercomListenTests/CommandWindowTests.swift
+  s_cc7d6cfac4ebeb::t_4b0befc160e809 46
+  s_cc7d6cfac4ebeb::t_c64e7f02c8fa2d 1-45,47-177
+Entercom/Packages/EntercomKit/Sources/EntercomListen/CommandListener.swift
+  s_cc7d6cfac4ebeb::t_2a925575d55a93 1-129
+Entercom/Packages/EntercomKit/Sources/EntercomListen/WakeWordDetector.swift
+  s_cc7d6cfac4ebeb::t_5612702202390d 1-118
+Entercom/Packages/EntercomKit/Sources/EntercomListen/TranscriptSegment.swift
+  s_cc7d6cfac4ebeb::t_6b05d606a21b26 1-50
+Entercom/Packages/EntercomKit/Sources/EntercomListen/CommandWindow.swift
+  s_cc7d6cfac4ebeb::t_674ce00eb597e5 129-133
+  s_cc7d6cfac4ebeb::t_6b76fc52db392a 1-128,134-171
+Entercom/Packages/EntercomKit/Tests/EntercomListenTests/WakeAndListenerTests.swift
+  s_cc7d6cfac4ebeb::t_2553e7b6b94360 1,3-82,86-88,90-208,211-212
+  s_cc7d6cfac4ebeb::t_eb2f72041d89ef 2,209-210
+  s_cc7d6cfac4ebeb::t_674ce00eb597e5 83-85,89
+Entercom/Packages/EntercomKit/Sources/EntercomListen/KeyMatcher.swift
+  s_cc7d6cfac4ebeb::t_c1a5fe22b49cae 1-216
+Entercom/Packages/EntercomKit/Sources/EntercomListen/SampleRing.swift
+  s_cc7d6cfac4ebeb::t_210ed593734ef1 1-52
+Entercom/Packages/EntercomKit/Sources/EntercomListen/ListenPipeline.swift
+  s_cc7d6cfac4ebeb::t_8ca998e081f80c 107-112
+  s_cc7d6cfac4ebeb::t_c9494c41f5282d 1-106,113-193,195-278
+  s_cc7d6cfac4ebeb::t_88a919a81c0685 194
+Entercom/Packages/EntercomKit/Package.swift
+  s_cc7d6cfac4ebeb::t_217c731fe6c84e 17,27-29,34
+Entercom/Packages/EntercomKit/Sources/EntercomListen/HandsFreeEngine.swift
+  s_cc7d6cfac4ebeb::t_fc26414f4fbbb4 1-290,294-316,321-325
+  s_cc7d6cfac4ebeb::t_c38750b1bc8b4f 291-293,317-320
+Entercom/Packages/EntercomKit/Tests/EntercomListenTests/KeyMatcherTests.swift
+  s_cc7d6cfac4ebeb::t_81a17749021199 146
+  s_cc7d6cfac4ebeb::t_c0627b94383300 70-83,86-92,133-136,140-145
+  s_cc7d6cfac4ebeb::t_ca50489c384b41 1-69,84-85,93-109,114-132,137-139,147-157
+  s_cc7d6cfac4ebeb::t_1b4124b65891aa 110-113
+Entercom/Packages/EntercomKit/Sources/EntercomListen/ListenPermissions.swift
+  s_cc7d6cfac4ebeb::t_152e01c04810c0 1-45
+Entercom/Packages/EntercomKit/Sources/EntercomListen/SpeechModel.swift
+  s_cc7d6cfac4ebeb::t_c28b5e7c88598c 1-83
+Entercom/Packages/EntercomKit/Sources/EntercomListen/EarbudTrigger.swift
+  s_cc7d6cfac4ebeb::t_e1477e35213298 1-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "23bf14cf6c9c2ed00c1ceccb838acdccb268405a",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
