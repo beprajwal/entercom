@@ -26,6 +26,30 @@ A 3 s PTT clip at Codec2 3200 bps ≈ **1.2 KB** (+ framing, say 1.5 KB).
 
 If iOS↔Android lands in "fail", the pure-phone concept is dead as spec'd → revisit design space option 2/3 (LoRa companion).
 
+## Results — iPhone 14 Pro Max ↔ MacBook (2026-10-19)
+
+Bench at 1 m unless noted. 180 B chunks, 5 ms gap, write-without-response (central→peripheral) on TX. Negotiated MTU **512** both directions (far above the ~185 the plan assumed). Latency column in the CSVs is meaningless cross-device (unsynced clocks) — throughput and loss are the trustworthy numbers.
+
+| Metric | iOS↔Mac | iOS↔Android | Verdict (iOS↔Mac) |
+|---|---|---|---|
+| Sustained throughput, iPhone→Mac (iPhone central) | 218–232 kbps, 0% loss (5 runs × 500) | UNTESTED | **Pass** |
+| Sustained throughput, Mac→iPhone (iPhone peripheral) | 166 kbps, 0% loss | UNTESTED | **Pass** |
+| 1.5 KB blob (9×180 B, no gap) | 9/9, ≤ 0.2 s* | UNTESTED | **Pass** |
+| Text message (1×100 B) | 1/1, ≤ 0.13 s* | UNTESTED | **Pass** |
+| Discovery→connected, foreground | 1.2–2.7 s (one run hit one "failed to encrypt" retry, recovered unaided) | UNTESTED | **Pass** |
+| Discovery, iPhone screen locked (iPhone peripheral) | 10.1 s; then 500/500, 0% loss, 145 kbps while locked | UNTESTED | **Pass** |
+| Range, indoors same floor, several interior walls, ~10–15 m | 5000/5000 both runs, 0% loss; avg 182–218 kbps, worst 1 s window ~53 kbps; never dropped | UNTESTED | Pass for indoor; **outdoor ≥ 50 m untested** |
+| Range, through a floor | Dropped on reaching the ground floor from the first floor (stairwell, floor slab + walls between) | UNTESTED | Floor/slab is the limiter indoors |
+| Link survival walking apart/together | Dropped downstairs; reconnected on its own ~90 s later once outside, roughly below the laptop's room — back to 218–252 kbps immediately, no app interaction | UNTESTED | **Pass** (reconnects unaided) |
+
+\* Upper bound: the receiver's run clock starts on the CTRL config write, and the sender sleeps 150 ms after that write before the first data chunk — so most of this is harness padding, not air time.
+
+Not yet run: iPhone-as-central while locked (Send test needs a tap, so it needs a timer/auto-send), outdoor LoS distances, pocket/body blocking, ride-by. The drop walk carried no data on the way out, so the throughput fall-off curve before the drop wasn't captured.
+
+### Verdict (interim)
+
+For iOS↔Apple-peer, BLE GATT clears every throughput/latency/discovery bar by 10×+ margins, including with the iPhone locked — the backgrounded-peripheral make-or-break holds. Headroom is large enough that Codec2 3200 needs no downgrade. **Proceed toward the mesh layer on the iOS side**, but the primary question (iOS↔Android) remains open until Android hardware exists; iOS↔Android is where MTU and connection-interval limits will actually bite.
+
 ## Test matrix
 
 Pairings: iPhone↔Android (primary), Android↔Android and iPhone↔iPhone (baselines).
