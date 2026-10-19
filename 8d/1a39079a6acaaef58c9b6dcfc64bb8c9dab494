@@ -1,0 +1,38 @@
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/SystemAudioOutput.swift
+  s_cc7d6cfac4ebeb::t_936f1d147fb053 47,75,109-111,113-121,125,127-141
+  s_cc7d6cfac4ebeb::t_13a5400cedb319 106-108,126
+  s_cc7d6cfac4ebeb::t_8ba55e3392b0d5 142
+Entercom/App/RideView.swift
+  s_cc7d6cfac4ebeb::t_936f1d147fb053 24-25,142-144,147,168-169,175,177-183,186
+  s_cc7d6cfac4ebeb::t_e71e69c0573eff 187
+Entercom/project.yml
+  s_cc7d6cfac4ebeb::t_936f1d147fb053 49-50
+Entercom/App/EntercomApp.swift
+  s_cc7d6cfac4ebeb::t_936f1d147fb053 20,23-31,33-48,56-57,71-75
+Entercom/App/SettingsSheet.swift
+  s_cc7d6cfac4ebeb::t_936f1d147fb053 19
+docs/superpowers/specs/2026-10-19-walkie-talkie-design.md
+  s_cc7d6cfac4ebeb::t_13a5400cedb319 116
+Entercom/Entercom.xcodeproj/project.pbxproj
+  s_cc7d6cfac4ebeb::t_13a5400cedb319 409,430
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_13122ac37562b4 111-113,115,130,139
+  s_cc7d6cfac4ebeb::t_e9cc5f42859fd6 32-34,42-46,52,54-55,57-61,65-69,100-103,108,114,116-121,131-134,141-142,184,195,199-203
+  s_cc7d6cfac4ebeb::t_14232683c1fe03 204-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8d1a39079a6acaaef58c9b6dcfc64bb8c9dab494",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
