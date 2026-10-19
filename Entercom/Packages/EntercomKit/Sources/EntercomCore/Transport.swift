@@ -1,0 +1,60 @@
+import Foundation
+
+/// Opaque per-transport link handle. Unique within one transport instance.
+public struct LinkID: Hashable, Sendable, CustomStringConvertible {
+    public let raw: String
+    public init(_ raw: String) { self.raw = raw }
+    public var description: String { raw }
+}
+
+/// What a link can carry. Transports chunk internally, so `maxFrameBytes`
+/// is the largest whole envelope accepted by `send`, not a radio MTU.
+public struct LinkCapabilities: Sendable, Equatable {
+    public var maxFrameBytes: Int
+    public var approxKbps: Int
+    public var reliable: Bool
+
+    public init(maxFrameBytes: Int, approxKbps: Int, reliable: Bool) {
+        self.maxFrameBytes = maxFrameBytes
+        self.approxKbps = approxKbps
+        self.reliable = reliable
+    }
+}
+
+public struct LinkInfo: Sendable, Equatable {
+    public var id: LinkID
+    public var capabilities: LinkCapabilities
+
+    public init(id: LinkID, capabilities: LinkCapabilities) {
+        self.id = id
+        self.capabilities = capabilities
+    }
+}
+
+public enum TransportEvent: Sendable, Equatable {
+    case linkUp(LinkInfo)
+    case linkDown(LinkID)
+    /// One whole envelope, already reassembled by the transport.
+    case frame(LinkID, Data)
+}
+
+public enum TransportError: Error, Equatable {
+    case noSuchLink
+    case frameTooLarge
+    case linkLost
+    case stopped
+}
+
+/// The swap boundary between the message layer and a radio.
+///
+/// Lifecycle is one-shot: `start()` once, `stop()` once, then discard and
+/// build a fresh instance (the BLE ⇄ MPC toggle does exactly that).
+/// `events` is a single-consumer stream that finishes after `stop()`.
+public protocol Transport: AnyObject, Sendable {
+    var events: AsyncStream<TransportEvent> { get }
+    func start()
+    func stop()
+    /// Delivers one whole envelope to the peer on `link`. Returns once the
+    /// transport has handed every byte to the radio (not an end-to-end ack).
+    func send(_ frame: Data, to link: LinkID) async throws
+}
