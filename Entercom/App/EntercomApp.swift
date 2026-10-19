@@ -17,13 +17,35 @@ struct EntercomApp: App {
 
 struct RootView: View {
     let model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        if model.microphoneDenied || model.bluetoothDenied {
-            PermissionNotice(microphone: model.microphoneDenied, bluetooth: model.bluetoothDenied)
-        } else {
-            RideView(model: model)
+        Group {
+            if model.microphoneDenied || model.bluetoothDenied {
+                PermissionNotice(
+                    microphone: model.microphoneDenied, bluetooth: model.bluetoothDenied,
+                    useMPC: { model.apply(name: model.displayName, kind: .mpc) }
+                )
+            } else {
+                RideView(model: model)
+            }
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                // The user may have just granted Bluetooth in Settings.
+                model.refreshPermissions()
+            } else {
+                // Leaving the foreground can swallow the touch-up; don't
+                // keep recording with nobody holding the plate.
+                model.pttUp()
+            }
+        }
+        #if os(macOS)
+        // scenePhase barely changes on macOS; app activation is the cue.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refreshPermissions()
+        }
+        #endif
     }
 }
 
@@ -31,6 +53,8 @@ struct RootView: View {
 struct PermissionNotice: View {
     let microphone: Bool
     let bluetooth: Bool
+    /// Switches the radio to MPC, which needs no Bluetooth permission.
+    let useMPC: () -> Void
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -44,6 +68,11 @@ struct PermissionNotice: View {
             Button("OPEN SETTINGS") { openURL(settingsURL) }
                 .buttonStyle(PlateButtonStyle(fill: Theme.tan, ink: Theme.oliveDark))
                 .frame(maxWidth: 260)
+            if bluetooth && !microphone {
+                Button("USE MPC", action: useMPC)
+                    .buttonStyle(PlateButtonStyle())
+                    .frame(maxWidth: 260)
+            }
         }
         .foregroundStyle(Theme.paper)
         .padding(24)

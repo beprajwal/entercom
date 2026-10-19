@@ -113,7 +113,7 @@ Both targets: `NSBluetoothAlwaysUsageDescription`, `NSMicrophoneUsageDescription
 
 - PTT press starts `AVAudioEngine` input → convert to 16 kHz mono Float32 → `AVAudioConverter` to Opus at 8 kbps, 20 ms packets, collected in memory.
 - Release or the 10 s cap finalizes the clip and sends it as one message. Clips under 300 ms are discarded as accidental taps.
-- iOS audio session: category `.playAndRecord`, mode `.voiceChat`, options `.allowBluetoothA2DP`, `.defaultToSpeaker`. macOS: microphone permission only.
+- iOS audio session: category `.playAndRecord`, mode `.voiceChat`, options `.allowBluetoothA2DP`, `.defaultToSpeaker`, `.duckOthers`. `.duckOthers` (which implies mixing) lets the session reactivate from the background while the rider's music plays, ducking the music under clips and presets. macOS: microphone permission only.
 
 ### Playback
 

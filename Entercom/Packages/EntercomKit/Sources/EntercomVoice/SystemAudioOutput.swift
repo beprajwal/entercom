@@ -44,6 +44,7 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
         samples.withUnsafeBufferPointer { src in
             buffer.floatChannelData![0].update(from: src.baseAddress! + frame, count: remaining)
         }
+        AudioSetup.activate()
         if !engine.isRunning {
             do { try engine.start() } catch { return onFinish() }
         }
@@ -71,6 +72,7 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
 
     public func speak(_ text: String, onFinish: @escaping @MainActor () -> Void) {
         speechDone = onFinish
+        AudioSetup.activate()
         synthesizer.speak(AVSpeechUtterance(string: text))
     }
 }
@@ -101,10 +103,42 @@ public enum AudioSetup {
     public static func configureSession() throws {
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothA2DP, .defaultToSpeaker])
+        // `.duckOthers` implies `.mixWithOthers`: a mixable session may
+        // reactivate from the background while the rider's music plays
+        // (a non-mixable one is refused), and the music dips under voice.
+        try session.setCategory(
+            .playAndRecord, mode: .voiceChat, options: [.allowBluetoothA2DP, .defaultToSpeaker, .duckOthers]
+        )
         try session.setActive(true)
+        observeInterruptions()
         #endif
     }
+
+    /// Re-activates the session before each sound: a call, Siri or another
+    /// app may have deactivated it since launch. macOS has no session.
+    public static func activate() {
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
+    }
+
+    #if os(iOS)
+    /// Only touched from `configureSession`, which the app calls on the main actor.
+    nonisolated(unsafe) private static var interruptionObserver: NSObjectProtocol?
+
+    /// After an interruption ends the system leaves the session inactive;
+    /// take it back so the next clip doesn't play into nothing.
+    private static func observeInterruptions() {
+        guard interruptionObserver == nil else { return }
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+        ) { note in
+            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
+            activate()
+        }
+    }
+    #endif
 
     public static func requestMicrophone() async -> Bool {
         await AVAudioApplication.requestRecordPermission()
