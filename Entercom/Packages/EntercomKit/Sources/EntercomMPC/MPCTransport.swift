@@ -6,10 +6,31 @@ import Foundation
 ///
 /// Every device advertises and browses service type `entercom`, with its
 /// node ID in the discovery info. Only the lower node ID invites, so a pair
-/// never races two invitations; invitations are auto-accepted. One shared
-/// `MCSession` (encryption required) carries all peers; each connected
-/// `MCPeerID` is one link. MPC handles framing, so each envelope goes out
-/// whole as one reliable message.
+/// never races two invitations; invitations are auto-accepted. Each connected
+/// `MCPeerID` is one link, and its `linkUp` names the peer's node
+/// (`LinkInfo.peer`, parsed from the display name) so `CompositeTransport`
+/// can merge it with a BLE link to the same node. MPC handles framing, so
+/// each envelope goes out whole as one reliable message.
+///
+/// Session per peer connection attempt: the inviter creates a fresh
+/// `MCSession` (encryption required) for every invitation it sends, and the
+/// acceptor creates a fresh one for every invitation it accepts. A session
+/// only ever holds that one peer and is thrown away (`disconnect()`) when the
+/// peer goes `.notConnected` or the attempt is superseded. Why: re-inviting a
+/// dropped peer into a long-lived shared session is unreliable in MPC (it
+/// sticks in `.connecting`, then fails), so links never came back after a
+/// drop. A brand-new session per attempt has no leftover state for that peer.
+///
+/// Stale links: after an out-of-range drop MPC can take a long time to report
+/// `.notConnected`, so the old session still looks connected when the peer
+/// comes back. The browser does report `lostPeer` and later `foundPeer`, so a
+/// peer found again after being lost (or found as a new `MCPeerID` instance,
+/// i.e. relaunched) has its old session torn down (`linkDown`) and is invited
+/// afresh. The acceptor always replaces its session for that peer when a new
+/// invitation arrives, following the inviter's lead. Either way each
+/// attempt emits at most one `linkUp` and, if it was up, exactly one
+/// `linkDown` before any replacement's `linkUp`, which is the pairing
+/// `CompositeTransport` counts on.
 ///
 /// Concurrency: MPC calls delegates on its own private queues; every
 /// callback and public entry point hops onto `queue`, which owns all
@@ -23,26 +44,42 @@ public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
     public let events: AsyncStream<TransportEvent>
     private let continuation: AsyncStream<TransportEvent>.Continuation
 
+    /// One connection attempt to one peer: its own session, and whether it
+    /// reached `.connected` (and so emitted `linkUp`).
+    private final class PeerLink {
+        let peer: MCPeerID
+        let session: MCSession
+        var up = false
+
+        init(peer: MCPeerID, session: MCSession) {
+            self.peer = peer
+            self.session = session
+        }
+    }
+
     private let nodeId: NodeID
     private let queue = DispatchQueue(label: "entercom.mpc")
     private let me: MCPeerID
-    private let session: MCSession
     private let advertiser: MCNearbyServiceAdvertiser
     private let browser: MCNearbyServiceBrowser
-    private var peersByLink: [LinkID: MCPeerID] = [:]
+    /// The current attempt (pending or up) per link. Session callbacks that
+    /// don't belong to the current attempt's session are stale and ignored.
+    private var links: [LinkID: PeerLink] = [:]
+    /// Links whose current peer instance the browser reported lost; a later
+    /// `foundPeer` for them means the old session is stale.
+    private var lost: Set<LinkID> = []
+    private var browseRestartPending = false
     private var stopped = false
 
     public init(nodeId: NodeID) {
         self.nodeId = nodeId
         me = MCPeerID(displayName: nodeId.description)
-        session = MCSession(peer: me, securityIdentity: nil, encryptionPreference: .required)
         advertiser = MCNearbyServiceAdvertiser(
             peer: me, discoveryInfo: ["node": nodeId.description], serviceType: Self.serviceType
         )
         browser = MCNearbyServiceBrowser(peer: me, serviceType: Self.serviceType)
         (events, continuation) = AsyncStream.makeStream(of: TransportEvent.self)
         super.init()
-        session.delegate = self
         advertiser.delegate = self
         browser.delegate = self
     }
@@ -61,23 +98,56 @@ public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
             stopped = true
             advertiser.stopAdvertisingPeer()
             browser.stopBrowsingForPeers()
-            session.disconnect()
-            peersByLink.removeAll()
+            for link in links.values { link.session.disconnect() }
+            links.removeAll()
+            lost.removeAll()
             continuation.finish()
         }
     }
 
     public func send(_ frame: Data, to link: LinkID) async throws {
         guard frame.count <= Self.capabilities.maxFrameBytes else { throw TransportError.frameTooLarge }
-        let peer: MCPeerID = try queue.sync {
+        let (session, peer): (MCSession, MCPeerID) = try queue.sync {
             guard !stopped else { throw TransportError.stopped }
-            guard let peer = peersByLink[link] else { throw TransportError.noSuchLink }
-            return peer
+            guard let current = links[link], current.up else { throw TransportError.noSuchLink }
+            return (current.session, current.peer)
         }
         do {
             try session.send(frame, toPeers: [peer], with: .reliable)
         } catch {
             throw TransportError.linkLost
+        }
+    }
+
+    // MARK: - Queue-confined helpers (call only on `queue`)
+
+    /// A fresh session for one connection attempt; the transport is its delegate.
+    private func makeSession() -> MCSession {
+        let session = MCSession(peer: me, securityIdentity: nil, encryptionPreference: .required)
+        session.delegate = self
+        return session
+    }
+
+    /// Drops the current attempt on `id`, emitting `linkDown` if it was up,
+    /// and disconnects its session (its later callbacks are then stale).
+    private func tearDown(_ id: LinkID) {
+        guard let link = links.removeValue(forKey: id) else { return }
+        if link.up { continuation.yield(.linkDown(id)) }
+        link.session.disconnect()
+    }
+
+    /// The browser won't re-report a peer it already found; restarting it
+    /// re-reports every visible peer so a dropped or failed one is invited
+    /// again. Delayed (and coalesced) so repeatedly failing invitations
+    /// can't spin a tight loop.
+    private func scheduleBrowseRestart() {
+        guard !browseRestartPending else { return }
+        browseRestartPending = true
+        queue.asyncAfter(deadline: .now() + 1) { [self] in
+            browseRestartPending = false
+            guard !stopped else { return }
+            browser.stopBrowsingForPeers()
+            browser.startBrowsingForPeers()
         }
     }
 
@@ -93,17 +163,32 @@ extension MPCTransport: MCNearbyServiceBrowserDelegate {
     public func browser(_ browser: MCNearbyServiceBrowser, foundPeer peer: MCPeerID, withDiscoveryInfo info: [String: String]?) {
         queue.async { [self] in
             guard !stopped, let peerNode = Self.node(fromHex: info?["node"]),
-                  nodeId < peerNode,                          // lower node ID invites
-                  // Same instance already linked: nothing to do. A new instance
-                  // under the same link (peer relaunched) is invited; `.connected`
-                  // replaces the old one.
-                  peersByLink[Self.linkID(peer)] !== peer else { return }
+                  nodeId < peerNode else { return }           // lower node ID invites
+            let id = Self.linkID(peer)
+            // Same instance, not lost since: the attempt is in flight or the
+            // link is healthy (a browse restart re-reports every visible peer,
+            // including healthy ones, so this must not tear them down).
+            if let current = links[id], current.peer === peer, !lost.contains(id) { return }
+            // Otherwise the old session is stale (peer was lost and came back,
+            // MPC hasn't noticed yet) or belongs to a superseded instance
+            // (peer relaunched): replace it with a fresh attempt.
+            lost.remove(id)
+            tearDown(id)
+            let session = makeSession()
+            links[id] = PeerLink(peer: peer, session: session)
             browser.invitePeer(peer, to: session, withContext: nil, timeout: 10)
         }
     }
 
     public func browser(_ browser: MCNearbyServiceBrowser, lostPeer peer: MCPeerID) {
-        // Link state comes from the session; nothing to do here.
+        queue.async { [self] in
+            guard !stopped else { return }
+            let id = Self.linkID(peer)
+            // Only the current instance; losing a superseded one says nothing
+            // about the link its replacement holds. The link itself stays up
+            // until the session says otherwise or the peer is found again.
+            if links[id]?.peer === peer { lost.insert(id) }
+        }
     }
 }
 
@@ -112,8 +197,18 @@ extension MPCTransport: MCNearbyServiceAdvertiserDelegate {
         _ advertiser: MCNearbyServiceAdvertiser, didReceiveInvitationFromPeer peer: MCPeerID,
         withContext context: Data?, invitationHandler: @escaping (Bool, MCSession?) -> Void
     ) {
-        let accept = queue.sync { !stopped }
-        invitationHandler(accept, accept ? session : nil)
+        // The inviter only invites when it has no usable link, so a new
+        // invitation supersedes whatever session this side still holds.
+        let session: MCSession? = queue.sync {
+            guard !stopped else { return nil }
+            let id = Self.linkID(peer)
+            lost.remove(id)
+            tearDown(id)
+            let session = makeSession()
+            links[id] = PeerLink(peer: peer, session: session)
+            return session
+        }
+        invitationHandler(session != nil, session)
     }
 }
 
@@ -122,33 +217,25 @@ extension MPCTransport: MCSessionDelegate {
         queue.async { [self] in
             guard !stopped else { return }
             let id = Self.linkID(peer)
-            // The link ID is derived from the display name (the node ID), but a
-            // peer that restarts its transport comes back as a *new* `MCPeerID`
-            // instance with the same name. `MCPeerID` identity is per instance,
-            // so compare with `===`: events for a superseded instance must not
-            // touch the link now owned by its replacement.
+            // Each session carries exactly one peer, so (session, link ID)
+            // identifies the attempt. Callbacks from a session that is no
+            // longer the current one for this link (torn down or superseded)
+            // must not touch the link.
+            guard let current = links[id], current.session === session else { return }
             switch state {
             case .connected:
-                if let old = peersByLink[id] {
-                    guard old !== peer else { return }
-                    continuation.yield(.linkDown(id)) // replaced by the new instance
-                }
-                peersByLink[id] = peer
+                guard !current.up else { return }
+                current.up = true
                 // Every Entercom peer's display name is its node ID in hex
-                // (see `init`), so the link names its node without a hello.
+                // (see `init`), so the link names its node without a hello
+                // (CompositeTransport keys its logical links on `peer`).
                 continuation.yield(.linkUp(LinkInfo(
                     id: id, capabilities: Self.capabilities, peer: Self.node(fromHex: peer.displayName)
                 )))
             case .notConnected:
-                if peersByLink[id] === peer {
-                    peersByLink[id] = nil
-                    continuation.yield(.linkDown(id))
-                }
-                // The browser won't re-report a peer it already found; restart
-                // it on every `.notConnected` (including a failed or declined
-                // invitation, which never had a link) so the peer is re-invited.
-                browser.stopBrowsingForPeers()
-                browser.startBrowsingForPeers()
+                // Dropped, or the invitation failed/was declined (never up).
+                tearDown(id)
+                scheduleBrowseRestart()
             case .connecting:
                 break
             @unknown default:
@@ -160,7 +247,9 @@ extension MPCTransport: MCSessionDelegate {
     public func session(_ session: MCSession, didReceive data: Data, fromPeer peer: MCPeerID) {
         queue.async { [self] in
             let id = Self.linkID(peer)
-            guard !stopped, peersByLink[id] === peer else { return } // only the current instance
+            // Only the current, up attempt: keeps linkUp before frames and
+            // no frames after linkDown.
+            guard !stopped, let current = links[id], current.session === session, current.up else { return }
             continuation.yield(.frame(id, data))
         }
     }
