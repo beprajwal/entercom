@@ -123,7 +123,7 @@ struct VoiceSoundRows: View {
         VStack(spacing: 10) {
             if handsFree.isSupported {
                 RockerRow(
-                    title: "Earbud button opens voice",
+                    title: "Earbud button opens voice", beta: true,
                     caption: "Press once, then say a preset or just talk. Press again to cancel.",
                     isOn: Binding(get: { model.earbudVoice }, set: { model.setEarbudVoice($0) })
                 )

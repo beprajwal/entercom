@@ -50,9 +50,12 @@ enum Settings {
         set { defaults.set(newValue.rawValue, forKey: "appearance") }
     }
 
-    /// The earbud / headset button opens a voice command window (input tier 2).
+    /// The earbud / headset button opens a voice command window (input tier
+    /// 2, beta). Off unless the rider turns it on (iOS and macOS): arming it
+    /// takes over the media keys / Now Playing, and it is unproven on device
+    /// (see `EarbudTrigger`).
     static var earbudVoice: Bool {
-        get { defaults.object(forKey: "earbudVoice") as? Bool ?? true }
+        get { defaults.object(forKey: "earbudVoice") as? Bool ?? false }
         set { defaults.set(newValue, forKey: "earbudVoice") }
     }
 

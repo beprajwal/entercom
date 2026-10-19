@@ -45,6 +45,30 @@ enum JoinPhase: Equatable {
     var isWorking: Bool { [.searching, .found, .busy, .saving].contains(self) }
 }
 
+/// LP1 after END LOOP: how the signed end is spreading. Honest about reach:
+/// only phones in range while this one stays on air (`AppModel.endGrace`)
+/// can get it; `heard` counts the riders that confirmed it (ACKs, across
+/// the mesh).
+struct EndReport: Equatable {
+    let loopName: String
+    /// The end's msgId once `broadcast` returned.
+    var msgId: UInt64?
+    var heard = 0
+    /// When this phone goes quiet.
+    let until: Date
+
+    func lines(at now: Date) -> [String] {
+        let left = max(0, Int(until.timeIntervalSince(now).rounded(.up)))
+        let phones = "\(heard) \(heard == 1 ? "PHONE" : "PHONES") HEARD IT"
+        switch (left > 0, heard > 0) {
+        case (true, true): return ["\(loopName) ENDED · \(phones)", "ON AIR \(left) S MORE FOR PHONES COMING IN RANGE"]
+        case (true, false): return ["NOBODY HEARD THE END YET", "PHONES IN RANGE IN THE NEXT \(left) S GET IT"]
+        case (false, true): return ["ENDED · \(phones)", "PHONES OUT OF RANGE STILL HAVE THE LOOP"]
+        case (false, false): return ["NOBODY HEARD THE END", "THE OTHERS STILL HAVE THE LOOP · THEY CAN LEAVE IT"]
+        }
+    }
+}
+
 extension AppModel {
     /// How long a typed code may look for its phone before "NOT FOUND NEARBY".
     static let searchTimeout: Duration = .seconds(30)
@@ -83,12 +107,76 @@ extension AppModel {
 
     /// Saves `next` and makes it current; on failure nothing changes.
     private func commit(_ next: LoopLibrary) throws {
-        try store.save(next)
+        try persist(next)
         library = next
     }
 
+    /// Every save of the whole library goes here: one that succeeds also
+    /// covers an earlier failed one (`unsavedLibrary`).
+    private func persist(_ next: LoopLibrary) throws {
+        try store.save(next)
+        unsavedLibrary = false
+        saveRetry?.cancel()
+        saveRetry = nil
+    }
+
+    /// A save that must not be lost (a received end) failed: the library in
+    /// memory is right, the store isn't. Retried after 1, 2, 4 … 32 s, then
+    /// on the next scene activation.
+    private func saveLater() {
+        unsavedLibrary = true
+        scheduleSaveRetry(attempt: 0)
+    }
+
+    private func scheduleSaveRetry(attempt: Int) {
+        saveRetry?.cancel()
+        guard attempt < 6 else { saveRetry = nil; return }
+        saveRetry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1 << attempt))
+            guard !Task.isCancelled, let self, self.unsavedLibrary else { return }
+            if !self.retryUnsavedLibrary() { self.scheduleSaveRetry(attempt: attempt + 1) }
+        }
+    }
+
+    /// Saves the library if an earlier save failed; true once it is stored.
+    @discardableResult
+    func retryUnsavedLibrary() -> Bool {
+        guard unsavedLibrary else { return true }
+        do {
+            try persist(library)
+        } catch {
+            return false
+        }
+        if loopError?.hasPrefix("KEY NOT DELETED") == true { loopError = nil }
+        return true
+    }
+
+    /// A loop started here loads without its signing key while the phone is
+    /// locked (that item is when-unlocked). Once in the foreground —
+    /// unlocked — read it again so END LOOP is back.
+    func reloadSigningKeys() {
+        guard !unsavedLibrary, loopLoad == .ready,
+              library.saved.contains(where: { !$0.loop.isStarter && $0.loop.starter?.nodeId == nodeId }) else { return }
+        let store = self.store
+        Task {
+            guard let fresh = try? await Task.detached(operation: { try store.load() }).value else { return }
+            var next = library
+            for entry in fresh.saved {
+                guard let signingKey = entry.loop.signingKey, let mine = next.saved(entry.loop.loopId)?.loop,
+                      !mine.isStarter, let starter = mine.starter,
+                      signingKey.publicKey.rawRepresentation == starter.publicKey else { continue }
+                next.update(Loop(loopId: mine.loopId, key: mine.key, config: mine.config,
+                                 starter: starter, signingKey: signingKey))
+            }
+            if next != library { library = next }
+        }
+    }
+
     /// Puts the active loop on air: new cipher, tags, Messenger, radios.
+    /// Nothing from the previous loop plays on.
     private func activate(route: Route) {
+        playback.flush()
+        endReport = nil
         clearTraffic()
         self.route = route
         startTransport()
@@ -165,6 +253,7 @@ extension AppModel {
         }
         closeCode(to: .loop)
         stopTransport()
+        playback.flush()
         loopError = nil
         clearTraffic()
         route = hasOtherLoops ? .myLoops : .noLoop
@@ -186,9 +275,19 @@ extension AppModel {
         }
         loopError = nil
         closeCode(to: .myLoops)
+        pttUp()
+        playback.flush()
         clearTraffic()
-        Task { _ = try? await messenger.broadcast(.loopEnd, payload: payload) }
         holdOnAir(messenger)
+        let report = EndReport(loopName: loop.name, until: endingUntil ?? Date())
+        endReport = report
+        Task {
+            guard let result = try? await messenger.broadcast(.loopEnd, payload: payload),
+                  endReport?.until == report.until else { return }
+            endReport?.msgId = result.msgId
+            // ACK counts that arrived before `broadcast` returned.
+            if let early = takePendingDelivery(result.msgId) { endReport?.heard = early }
+        }
         route = .myLoops
     }
 
@@ -208,15 +307,17 @@ extension AppModel {
             return
         }
         guard past != nil else { return }
-        // Ended either way; a failed save is retried with the next one.
+        // Ended either way; a failed save is retried until it sticks.
         library = next
         do {
-            try store.save(next)
+            try persist(next)
         } catch {
             loopError = "KEY NOT DELETED YET · \(Self.describe(error))"
+            saveLater()
         }
         closeCode(to: .loopEnded(id))
         pttUp()
+        playback.flush()
         clearTraffic()
         holdOnAir(messenger)
         route = .loopEnded(id)
@@ -240,7 +341,7 @@ extension AppModel {
         var next = library
         guard next.noteMembers(entries.compactMap(\.name).map { $0.uppercased() }, in: id) else { return }
         library = next
-        try? store.save(next)
+        try? persist(next)
     }
 
     /// LP5 REMOVE FROM HISTORY.
@@ -294,7 +395,7 @@ extension AppModel {
         next.update(loop)
         library = next
         do {
-            try store.save(next)
+            try persist(next)
         } catch {
             log("KEYS NOT SAVED · \(Self.describe(error))")
         }
@@ -504,8 +605,9 @@ extension AppModel {
     }
 
     private func offer(_ loop: Loop, viaCode: Bool) {
-        // Its starter ended it: an old QR or code can't bring it back.
-        if let gone = library.past.first(where: { $0.loopId == loop.loopId }), case .endedBy = gone.reason {
+        // Its starter ended it: an old QR or code can't bring it back (also
+        // after REMOVE FROM HISTORY).
+        if library.hasEnded(loop.loopId) {
             cancelJoin()
             joinPhase = .failed("\(loop.name) HAS ENDED · START A NEW LOOP")
             return
