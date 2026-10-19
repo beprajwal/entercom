@@ -241,20 +241,22 @@ import Testing
     /// of relays, and so the count, deterministic.
     static let staggered: @Sendable (Int) -> Duration = { .milliseconds(20 * $0) }
 
-    @Test func fullMeshOfSixStaysFarBelowTheStorm() async throws {
-        let sim = MeshSim(count: 6, relayDelay: Self.staggered)
-        defer { sim.shutdown() }
-        sim.connectFullMesh()
-
-        let tx = try await Self.floodOnce(sim)
-        print("full mesh 6: \(tx.count) transmissions for one message")
+    @Test func fullMeshOfSixStaysBelowTheStorm() async throws {
+        var worst = 0
+        for _ in 1...20 {
+            let sim = MeshSim(count: 6, relayDelay: Self.staggered)
+            sim.connectFullMesh()
+            let tx = try await Self.floodOnce(sim)
+            sim.shutdown()
+            worst = max(worst, tx.count)
+        }
+        print("full mesh 6: worst \(worst) transmissions for one message over 20 runs")
         // Plain flooding: 5 from node 1 + 4 from each of the 5 others = (N−1)² = 25.
-        // Here: node 1 sends 5. Node 2 relays first (40 ms) to 3–6, skipping
-        // node 1 (originator): 4. Node 3 (60 ms) has one duplicate, so it
-        // still relays, but only to 4–6 (it heard 1 and 2): 3. Nodes 4–6 now
-        // hold two duplicates each and cancel. 5 + 4 + 3 = 12.
-        #expect(tx.count <= 12)
-        #expect(tx.filter { $0.from >= 4 }.isEmpty)
+        // Served-link pruning only: node 1 sends 5; node 2 (40 ms) relays to
+        // 3–6: 4; node 3 (60 ms) heard 1 and 2, so sends to 4–6: 3; node 4: 2;
+        // node 5: 1; node 6: 0. 5 + 4 + 3 + 2 + 1 = 15.
+        #expect(worst <= 15)
+        #expect(worst < 25)
     }
 
     @Test func ringOfSixSendsEachLinkAtMostOnce() async throws {
@@ -274,27 +276,37 @@ import Testing
         #expect(Set(directed).count == directed.count)
     }
 
-    /// Node 4 sits in a dense patch (linked to 1, 2, 3 and 5) and relays
-    /// last; it hears copies from 2 and 3 during its wait and stays quiet.
-    /// Node 5 still gets the message through node 3.
-    @Test func duplicatesHeardDuringTheWaitSuppressTheRelay() async throws {
-        let delays: [Int: Duration] = [2: .milliseconds(20), 3: .milliseconds(40), 4: .milliseconds(200), 5: .milliseconds(300)]
-        func run(threshold: Int) async throws -> [SimRadio.Transmission] {
-            let sim = MeshSim(
-                count: 5, relayDelay: { delays[$0] ?? .zero }, linkDelay: { _, _ in .milliseconds(5) },
-                suppressionThreshold: threshold
-            )
-            defer { sim.shutdown() }
-            for (a, b) in [(1, 2), (1, 3), (1, 4), (2, 4), (3, 4), (3, 5), (4, 5)] { sim.connect(a, b) }
-            return try await Self.floodOnce(sim)
+    /// Riders 1–4 are fully linked; rider 5 hears only rider 4. Rider 4 holds
+    /// its relay longest, so it has copies from 1, 2 and 3 before it fires.
+    /// Count-based cancellation would silence it and strand rider 5.
+    static func tailRiderMesh(relayDelay: @escaping @Sendable (Int) -> Duration) -> MeshSim {
+        let sim = MeshSim(count: 5, relayDelay: relayDelay, linkDelay: { _, _ in .milliseconds(2) })
+        for (a, b) in [(1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4), (4, 5)] { sim.connect(a, b) }
+        return sim
+    }
+
+    @Test func busyNodeStillRelaysToItsTailRider() async throws {
+        let sim = Self.tailRiderMesh { $0 == 4 ? .milliseconds(120) : .milliseconds(10) }
+        defer { sim.shutdown() }
+
+        let tx = try await Self.floodOnce(sim)
+        #expect(await Self.received(sim[5]).count == 1)
+        #expect(tx.filter { $0.from == 4 }.map(\.to) == [5])
+    }
+
+    @Test func tailRiderGetsEveryMessageWithRandomDelays() async throws {
+        let sim = Self.tailRiderMesh { _ in Messenger.randomRelayDelay() }
+        defer { sim.shutdown() }
+        #expect(await sim.settle())
+        #expect(await sim.idle())
+
+        let messages = 20
+        for n in 1...messages {
+            try await sim[1].messenger.broadcast(.preset, payload: Preset.regroup.payload)
+            #expect(await Self.waitForReceived(sim, nodes: [5], count: n), "message \(n) never reached rider 5")
+            #expect(await sim.idle())
         }
-
-        let suppressed = try await run(threshold: Messenger.defaultSuppressionThreshold)
-        #expect(suppressed.filter { $0.from == 4 }.isEmpty)
-
-        // Without suppression node 4 would have sent node 5 a copy.
-        let unsuppressed = try await run(threshold: .max)
-        #expect(unsuppressed.filter { $0.from == 4 }.map(\.to) == [5])
+        #expect(await Self.received(sim[5]).count == messages)
     }
 
     // MARK: - Hop stability
