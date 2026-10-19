@@ -1,0 +1,96 @@
+import Testing
+@testable import EntercomVoice
+
+/// Records what the queue asked the "speaker" to do; the test decides when
+/// each sound finishes.
+@MainActor
+final class FakeOutput: AudioOutput {
+    var log: [String] = []
+    var pausePosition = 0
+    private var finish: (@MainActor () -> Void)?
+
+    func playClip(_ samples: [Float], from frame: Int, onFinish: @escaping @MainActor () -> Void) {
+        log.append("clip\(samples.count)@\(frame)")
+        finish = onFinish
+    }
+
+    func pauseClip() -> Int {
+        log.append("pause")
+        let stale = finish
+        finish = nil
+        stale?() // a real player fires its completion on stop; the queue must ignore it
+        return pausePosition
+    }
+
+    func speak(_ text: String, onFinish: @escaping @MainActor () -> Void) {
+        log.append("say:\(text)")
+        finish = onFinish
+    }
+
+    func finishCurrent() {
+        let f = finish
+        finish = nil
+        f?()
+    }
+}
+
+@MainActor
+@Suite struct PlaybackQueueTests {
+    @Test func clipsPlayInArrivalOrderWithoutInterrupting() {
+        let out = FakeOutput()
+        let q = PlaybackQueue(output: out)
+        q.enqueueClip([Float](repeating: 0, count: 10))
+        q.enqueueClip([Float](repeating: 0, count: 20))
+        #expect(out.log == ["clip10@0"])
+        out.finishCurrent()
+        #expect(out.log == ["clip10@0", "clip20@0"])
+        out.finishCurrent()
+        #expect(q.isIdle)
+    }
+
+    @Test func normalSpeechQueuesBehindClip() {
+        let out = FakeOutput()
+        let q = PlaybackQueue(output: out)
+        q.enqueueClip([Float](repeating: 0, count: 10))
+        q.enqueueSpeech("Regroup", urgent: false)
+        #expect(out.log == ["clip10@0"])
+        out.finishCurrent()
+        #expect(out.log == ["clip10@0", "say:Regroup"])
+    }
+
+    @Test func urgentSpeechPreemptsClipThenClipResumes() {
+        let out = FakeOutput()
+        let q = PlaybackQueue(output: out)
+        q.enqueueClip([Float](repeating: 0, count: 16_000))
+        q.enqueueSpeech("Regroup", urgent: false)
+        out.pausePosition = 4_000
+        q.enqueueSpeech("Hazard", urgent: true)
+        #expect(out.log == ["clip16000@0", "pause", "say:Hazard"])
+        out.finishCurrent()
+        #expect(out.log.last == "clip16000@4000")
+        out.finishCurrent()
+        #expect(out.log.last == "say:Regroup")
+        out.finishCurrent()
+        #expect(q.isIdle)
+    }
+
+    @Test func urgentDuringSpeechPlaysNext() {
+        let out = FakeOutput()
+        let q = PlaybackQueue(output: out)
+        q.enqueueSpeech("Stopping", urgent: false)
+        q.enqueueClip([Float](repeating: 0, count: 10))
+        q.enqueueSpeech("Hazard", urgent: true)
+        #expect(out.log == ["say:Stopping"])
+        out.finishCurrent()
+        #expect(out.log.last == "say:Hazard")
+        out.finishCurrent()
+        #expect(out.log.last == "clip10@0")
+    }
+
+    @Test func urgentWhenIdlePlaysImmediately() {
+        let out = FakeOutput()
+        let q = PlaybackQueue(output: out)
+        q.enqueueSpeech("Hazard", urgent: true)
+        #expect(out.log == ["say:Hazard"])
+    }
+}
