@@ -66,6 +66,22 @@ public final class VoiceRecorder {
     }
 }
 
+extension VoiceRecorder {
+    /// How many leading samples of a recording to drop because they carry
+    /// `earcon`, started at `playedAt` (`systemUptime`), when the recorder
+    /// started at `recordingStartedAt` while it may still have sounded —
+    /// the listen-open beep before PTT. `margin` covers output latency and
+    /// the speaker's ring-out. The recorder starts at once (PTT feels
+    /// instant) and the beep is cut afterwards.
+    public static func earconSamples(
+        _ earcon: Earcon, playedAt: TimeInterval, recordingStartedAt: TimeInterval,
+        margin: TimeInterval = 0.04, sampleRate: Double = OpusCodec.sampleRate
+    ) -> Int {
+        let end = playedAt + EarconSynth.targetDuration(of: earcon) + margin
+        return max(0, Int(((end - recordingStartedAt) * sampleRate).rounded(.up)))
+    }
+}
+
 /// Resamples tap buffers to 16 kHz mono and accumulates them. The tap block
 /// runs on an engine-owned (non-real-time) background thread while `drain()` runs on the main actor,
 /// so state is lock-guarded — hence `@unchecked Sendable`.

@@ -10,6 +10,9 @@ public protocol AudioOutput: AnyObject {
     func pauseClip() -> Int
     /// Speaks `text`; calls `onFinish` when done.
     func speak(_ text: String, onFinish: @escaping @MainActor () -> Void)
+    /// Stops the utterance in progress (its `onFinish` may still fire; the
+    /// queue ignores it).
+    func stopSpeaking()
     /// Called once each time the queue runs dry after playing, so the
     /// output can release what it holds only while sounding (iOS: ducking).
     func playbackDidBecomeIdle()
@@ -41,6 +44,26 @@ public final class PlaybackQueue {
     }
 
     public var isIdle: Bool { current == nil && pending.isEmpty }
+
+    /// Drops everything queued and stops what is sounding: the loop ended or
+    /// another went on air (nothing from the old loop plays on), or the
+    /// session category is about to change. The output hears
+    /// `playbackDidBecomeIdle()` once if anything was playing.
+    public func flush() {
+        let wasBusy = !isIdle
+        pending.removeAll()
+        urgentAhead = 0
+        // Retire the token first: stopping fires a completion we must ignore.
+        generation += 1
+        if let item = current {
+            current = nil
+            switch item {
+            case .clip: _ = output.pauseClip()
+            case .speech: output.stopSpeaking()
+            }
+        }
+        if wasBusy { output.playbackDidBecomeIdle() }
+    }
 
     public func enqueueClip(_ samples: [Float]) {
         pending.append(.clip(samples: samples, from: 0))
