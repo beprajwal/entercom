@@ -72,6 +72,9 @@ final class Probe {
     private var windowWakeEnd: Double = 0
     private var windowDeadline: Task<Void, Never>?
     private var windowHeard = ""
+    /// When the command window last saw new words — the window ends ~1.2 s after
+    /// the speaker stops, instead of always waiting out the 4 s cap.
+    private var windowLastWordAt: CFTimeInterval = 0
 
     // MARK: Derived
 
@@ -265,6 +268,7 @@ final class Probe {
             var post = Vocab.normalize(words.joined(separator: " "))
             if post.isEmpty, range.start.seconds >= windowWakeEnd - 0.15 { post = norm }
             if post.isEmpty { return }
+            if post != windowHeard { windowLastWordAt = CACurrentMediaTime() }
             windowHeard = post
             if let key = Vocab.findKey(in: post) { closeWindow(match: key) }
             return
@@ -318,10 +322,21 @@ final class Probe {
         lastCommand = "LISTENING…"
         if let key = Vocab.findKey(in: after) { closeWindow(match: key); return }
         windowDeadline?.cancel()
+        let openedAt = CACurrentMediaTime()
+        windowLastWordAt = 0
         windowDeadline = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(4700))
-            guard !Task.isCancelled else { return }
-            self?.closeWindow(match: nil)
+            // Close on end of speech (1.2 s without new words after some speech),
+            // or at the 4 s cap (+0.7 s recognizer grace) if nothing was said.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self, !Task.isCancelled, self.listeningForCommand else { return }
+                let now = CACurrentMediaTime()
+                let spokeAndStopped = self.windowLastWordAt > 0 && now - self.windowLastWordAt > 1.2
+                if spokeAndStopped || now - openedAt > 4.7 {
+                    self.closeWindow(match: nil)
+                    return
+                }
+            }
         }
     }
 
