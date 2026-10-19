@@ -134,7 +134,8 @@ final class AppModel {
     /// L3: riders who appeared on the loop while L3 showed (a QR join never
     /// handshakes with us; it just turns up), in arrival order, by node.
     var visitJoiners: [(node: NodeID, name: String)] = []
-    /// Who was already on the loop when L3 opened: not "joined".
+    /// Who was already on the loop when L3 opened — in the roster, linked,
+    /// or ever heard on it (`nodesSeen`): not "joined".
     @ObservationIgnored var rosterAtCodeOpen: Set<NodeID> = []
 
     /// L3's "N JOINED": code joins and riders turning up are mostly the
@@ -225,6 +226,8 @@ final class AppModel {
     /// END LOOP's broadcast, for My loops (cleared when a loop goes on air).
     var endReport: EndReport?
     @ObservationIgnored private var mediaResetObserver: (any NSObjectProtocol)?
+    /// Serializes `reapplySession` runs.
+    @ObservationIgnored private var sessionChain: Task<Void, Never>?
 
     init() {
         playback = PlaybackQueue(output: RogerAfterClips(inner: SystemAudioOutput(), earcons: earcons))
@@ -322,7 +325,18 @@ final class AppModel {
         wakeWord = on
         Settings.wakeWord = on
         if on { handsFree.requestPermissions() }
-        Task { await reapplySession() }
+        queueSessionReapply()
+    }
+
+    /// Runs `reapplySession` after any still in progress: two overlapping
+    /// runs (wake toggled twice, a media reset meanwhile) would interleave
+    /// stopAll / resume and could set the category with listening resumed.
+    private func queueSessionReapply() {
+        let previous = sessionChain
+        sessionChain = Task { [weak self] in
+            await previous?.value
+            await self?.reapplySession()
+        }
     }
 
     /// Wake listening can actually run (toggle on, OS has the engine).
@@ -351,7 +365,7 @@ final class AppModel {
         AudioSetup.resetHolds()
         handsFree.sessionHoldsWereReset()
         log("AUDIO RESET")
-        Task { await reapplySession() }
+        queueSessionReapply()
     }
 
     /// The scene came to the foreground (or the Mac app became active).
@@ -487,9 +501,11 @@ final class AppModel {
             switch envelope.type {
             case .preset:
                 // An ended loop's grace: still relaying, no longer listening.
-                guard loop != nil, let preset = try? TextPreset.decode(envelope.payload) else { return }
+                guard let loopId = loop?.loopId, let preset = try? TextPreset.decode(envelope.payload) else { return }
                 inArrivalOrder { [weak self] in
-                    guard let self, self.messenger === messenger else { return }
+                    // Same Messenger isn't enough: it lives on through an
+                    // ended loop's grace, after END flushed playback.
+                    guard let self, self.messenger === messenger, self.loop?.loopId == loopId else { return }
                     // The urgent flag travels with the label: it preempts clips.
                     self.playback.enqueueSpeech(preset.spokenText, urgent: preset.urgent)
                     let ageMs = Date().timeIntervalSince1970 * 1000 - Double(envelope.timestampMillis)
@@ -502,13 +518,14 @@ final class AppModel {
                 guard let incoming = try? LoopConfigMessage.decode(envelope.payload) else { return }
                 applyReceivedConfig(incoming, sentBy: envelope.senderId, who: who)
             case .voiceClip:
-                guard loop != nil, let clip = try? VoiceClip.decode(envelope.payload),
+                guard let loopId = loop?.loopId, let clip = try? VoiceClip.decode(envelope.payload),
                       clip.codec == VoiceClip.codecOpus16kMono else { return }
                 let seconds = String(format: "%.1f", clip.durationSeconds)
                 inArrivalOrder { [weak self] in
                     let samples = try? await Task.detached { try OpusCodec.decode(clip.packets) }.value
-                    // Transport switched while decoding: this clip is stale.
-                    guard let self, self.messenger === messenger else { return }
+                    // Transport switched, or the loop ended, while decoding:
+                    // this clip is stale.
+                    guard let self, self.messenger === messenger, self.loop?.loopId == loopId else { return }
                     guard let samples else { return self.log("\(who) · CLIP UNREADABLE") }
                     self.playback.enqueueClip(samples)
                     self.log("\(who) · \(seconds) S CLIP")
