@@ -22,6 +22,8 @@ public enum PairingRadioEvent: Sendable, Equatable {
     case discovered(PairingPeer, advertisement: Data)
     /// A link is up (inviter: a joiner connected; joiner: `connect` worked).
     case linkUp(LinkID, PairingPeer?)
+    /// Joiner: `connect(to:)` this peer failed before any link came up.
+    case connectFailed(PairingPeer)
     case linkDown(LinkID)
     /// One whole pairing frame (see `PairingFrame` in EntercomLoop).
     case frame(LinkID, Data)
