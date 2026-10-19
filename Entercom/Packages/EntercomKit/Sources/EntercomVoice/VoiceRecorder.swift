@@ -29,9 +29,7 @@ public final class VoiceRecorder {
         let collector = SampleCollector(
             converter: converter, maxSamples: Int(Self.maxSeconds * OpusCodec.sampleRate)
         )
-        input.installTap(onBus: 0, bufferSize: 1_024, format: inputFormat) { buffer, _ in
-            collector.append(buffer)
-        }
+        input.installTap(onBus: 0, bufferSize: 1_024, format: inputFormat, block: Self.makeTap(collector))
         engine.prepare()
         do {
             try engine.start()
@@ -40,6 +38,15 @@ public final class VoiceRecorder {
             throw error
         }
         self.collector = collector
+    }
+
+    /// Builds the tap block outside main-actor isolation. A closure written
+    /// inside a `@MainActor` method inherits that isolation, and Swift 6
+    /// checks it at runtime: when AVAudioEngine calls the tap on its own
+    /// thread the check traps (SIGTRAP). A `nonisolated` factory yields a
+    /// plain closure with no such check.
+    private nonisolated static func makeTap(_ c: SampleCollector) -> AVAudioNodeTapBlock {
+        { buffer, _ in c.append(buffer) }
     }
 
     /// Stops capture; returns everything recorded (capped at `maxSeconds`).
@@ -53,7 +60,7 @@ public final class VoiceRecorder {
 }
 
 /// Resamples tap buffers to 16 kHz mono and accumulates them. The tap block
-/// runs on a real-time audio thread while `drain()` runs on the main actor,
+/// runs on an engine-owned (non-real-time) background thread while `drain()` runs on the main actor,
 /// so state is lock-guarded — hence `@unchecked Sendable`.
 private final class SampleCollector: @unchecked Sendable {
     private let lock = NSLock()

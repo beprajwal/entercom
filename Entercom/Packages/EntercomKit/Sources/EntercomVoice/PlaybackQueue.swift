@@ -28,6 +28,10 @@ public final class PlaybackQueue {
     /// Bumped on every start; a finish callback from an older start (e.g.
     /// a clip we paused) is ignored.
     private var generation = 0
+    /// How many urgent utterances sit at the head of `pending`. A new urgent
+    /// item goes in after them, so hazards keep arrival order among
+    /// themselves while still jumping ahead of everything else.
+    private var urgentAhead = 0
 
     public init(output: AudioOutput) {
         self.output = output
@@ -48,22 +52,24 @@ public final class PlaybackQueue {
         switch current {
         case .clip(let samples, _):
             // Retire the clip's token first: stopping a player fires its
-            // completion synchronously, which must not count as a finish.
+            // completion (now or later via a main-actor hop); either way the
+            // stale token makes it a no-op rather than a finish.
             current = nil
             generation += 1
             let reached = output.pauseClip()
-            pending.insert(contentsOf: [.speech(text), .clip(samples: samples, from: reached)], at: 0)
-        case .speech:
-            pending.insert(.speech(text), at: 0) // right after the utterance in progress
-        case nil:
-            pending.insert(.speech(text), at: 0)
+            pending.insert(contentsOf: [.speech(text), .clip(samples: samples, from: reached)], at: urgentAhead)
+        case .speech, nil:
+            // Right after the utterance in progress and any earlier hazards.
+            pending.insert(.speech(text), at: urgentAhead)
         }
+        urgentAhead += 1
         playNextIfIdle()
     }
 
     private func playNextIfIdle() {
         guard current == nil, !pending.isEmpty else { return }
         let item = pending.removeFirst()
+        if urgentAhead > 0 { urgentAhead -= 1 }
         current = item
         generation += 1
         let token = generation
