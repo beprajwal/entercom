@@ -1,0 +1,29 @@
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_cbd15a0ae2662f 94-96
+Entercom/Entercom.xcodeproj/project.pbxproj
+  s_cc7d6cfac4ebeb::t_84e5bf09277032 38,56,75,142,308,328
+Entercom/App/AppModel+Loop.swift
+  s_cc7d6cfac4ebeb::t_cbd15a0ae2662f 109,173,175,178,186
+Entercom/App/LoopScreens.swift
+  s_cc7d6cfac4ebeb::t_cbd15a0ae2662f 122,140-142,160
+Entercom/App/LoopUI.swift
+  s_cc7d6cfac4ebeb::t_cbd15a0ae2662f 24-34
+Entercom/App/QRPlate.swift
+  s_cc7d6cfac4ebeb::t_cbd15a0ae2662f 1-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "54e96944eef3409c4a48d47450216f71bdc6ee56",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
