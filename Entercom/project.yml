@@ -77,6 +77,13 @@ targets:
         com.apple.security.device.audio-input: true
         com.apple.security.network.client: true
         com.apple.security.network.server: true
+        # Loop keys live in the data-protection keychain (KeychainLoopStore),
+        # which on macOS needs an application identifier, i.e. a Mac
+        # provisioning profile. Until one exists for tech.krane.entercom
+        # (sign in under Xcode > Settings > Accounts, then build once with
+        # -allowProvisioningUpdates), saving a loop on the Mac fails with
+        # -34018. Then enable:
+        # keychain-access-groups: [$(AppIdentifierPrefix)tech.krane.entercom]
     settings:
       groups: [common]
       base:

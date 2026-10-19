@@ -36,7 +36,13 @@ struct RootView: View {
         .sheet(isPresented: $showSettings) {
             SettingsSheet(
                 name: model.displayName, kind: model.transportKind,
-                appearance: Binding(get: { model.appearance }, set: { model.setAppearance($0) })
+                appearance: Binding(get: { model.appearance }, set: { model.setAppearance($0) }),
+                loopName: model.loop?.name,
+                openLoop: {
+                    showSettings = false
+                    model.loopError = nil
+                    model.route = .loop
+                }
             ) { name, kind in
                 model.apply(name: name, kind: kind)
                 showSettings = false
@@ -71,7 +77,9 @@ extension RootView {
         case .startLoop: StartLoopView(model: model)
         case .join: JoinView(model: model)
         case .showCode: ShowCodeView(model: model)
-        case .talk, .loop, .editKeys: RideView(model: model)
+        case .talk: TalkView(model: model, openSettings: openSettings)
+        case .loop: LoopDetailView(model: model)
+        case .editKeys: KeyEditorView(model: model)
         }
     }
 }

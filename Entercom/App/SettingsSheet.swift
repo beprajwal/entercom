@@ -1,11 +1,15 @@
 import SwiftUI
 
 /// Display name + radio (AUTO / BLE / MPC), saved together (restarts the transport),
-/// and appearance, applied the moment a plate is pressed.
+/// appearance, applied the moment a plate is pressed, and (in a loop) a LOOP
+/// row that opens L5. The full Settings screen is M4.
 struct SettingsSheet: View {
     @State var name: String
     @State var kind: TransportKind
     @Binding var appearance: AppearanceMode
+    /// The active loop's name; nil hides the LOOP row.
+    var loopName: String?
+    var openLoop: () -> Void = {}
     let save: (String, TransportKind) -> Void
 
     var body: some View {
@@ -13,6 +17,19 @@ struct SettingsSheet: View {
             Text("SETTINGS")
                 .font(Theme.operatorFont(20, bold: true))
                 .tracking(5)
+
+            if let loopName {
+                Text("LOOP").font(Theme.operatorFont(13)).tracking(3)
+                Button(action: openLoop) {
+                    HStack {
+                        Text(loopName).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text("›")
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .buttonStyle(PlateButtonStyle())
+            }
 
             Text("CALL SIGN").font(Theme.operatorFont(13)).tracking(3)
             TextField("Name", text: $name)
