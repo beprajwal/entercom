@@ -168,6 +168,8 @@ final class AppModel {
     var presetKeys: [PresetKey] { loop?.config.template.keys ?? [] }
 
     private var transport: Transport?
+    /// The BLE radio of `transport` (BLE or AUTO), for `rescan()`.
+    private(set) var bleRadio: BLETransport?
     private(set) var messenger: Messenger?
     private var eventTask: Task<Void, Never>?
     private var capTask: Task<Void, Never>?
@@ -399,6 +401,7 @@ final class AppModel {
         transport?.stop()
         eventTask?.cancel()
         transport = nil
+        bleRadio = nil
         messenger = nil
         peers = []
         roster = []
@@ -449,6 +452,7 @@ final class AppModel {
         ble?.setVerifiedCheck { [weak messenger] node in messenger?.isVerified(node) ?? false }
         self.transport = transport
         self.messenger = messenger
+        bleRadio = ble
 
         Task { await messenger.run() }
         eventTask = Task { [weak self] in
