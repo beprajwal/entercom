@@ -1,0 +1,21 @@
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/DedupCacheTests.swift
+  s_cc7d6cfac4ebeb::t_cd1f893ae24cb3 1-37
+Entercom/Packages/EntercomKit/Sources/EntercomCore/DedupCache.swift
+  s_cc7d6cfac4ebeb::t_804658c27a57b8 1-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9ea60959b2e61a91b8e77c02a55f29b0976245b9",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
