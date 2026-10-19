@@ -1,0 +1,21 @@
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/RosterTests.swift
+  s_cc7d6cfac4ebeb::t_6206a14bcd0840 1-79
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Roster.swift
+  s_cc7d6cfac4ebeb::t_e22f1b897fe0e0 1-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "85a96510eb3e50a93335e4eeffd5e332075f5d52",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
