@@ -181,9 +181,12 @@ struct ShowCodeView: View {
         }
     }
 
+    /// Code joins and riders who turned up by QR while this screen showed.
     private var joinedLine: String {
-        let n = model.joinedThisVisit
-        return n == 0 ? "0 JOINED · WAITING" : "\(n) JOINED"
+        let n = model.joinedCount
+        guard n > 0 else { return "0 JOINED · WAITING" }
+        let names = model.visitJoiners.map(\.name).joined(separator: ", ")
+        return names.isEmpty ? "\(n) JOINED" : "\(n) JOINED · \(names)"
     }
 
     private func statusLine(_ session: CodeSession, now: Date) -> String {

@@ -410,6 +410,8 @@ extension AppModel {
         codeOrigin = origin
         route = .showCode
         joinedThisVisit = 0
+        visitJoiners = []
+        rosterAtCodeOpen = Set(roster.map(\.nodeId)).union(peers.compactMap(\.nodeId))
         inviteModules = QRModules(for: loop)
         newCode()
     }
