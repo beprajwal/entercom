@@ -87,8 +87,13 @@ final class SimRadio: @unchecked Sendable {
             guard a != b, !links.contains(pair),
                   let ta = weakTransports[a]?.value, let tb = weakTransports[b]?.value, !ta.stopped, !tb.stopped else { return }
             links.insert(pair)
-            ta.continuation.yield(.linkUp(LinkInfo(id: SimTransport.link(to: b), capabilities: Self.capabilities)))
-            tb.continuation.yield(.linkUp(LinkInfo(id: SimTransport.link(to: a), capabilities: Self.capabilities)))
+            // Node i is `NodeID(i)` in `MeshSim`, so links name their peer as a real radio would.
+            ta.continuation.yield(.linkUp(LinkInfo(
+                id: SimTransport.link(to: b), capabilities: Self.capabilities, peer: NodeID(UInt64(b))
+            )))
+            tb.continuation.yield(.linkUp(LinkInfo(
+                id: SimTransport.link(to: a), capabilities: Self.capabilities, peer: NodeID(UInt64(a))
+            )))
         }
     }
 

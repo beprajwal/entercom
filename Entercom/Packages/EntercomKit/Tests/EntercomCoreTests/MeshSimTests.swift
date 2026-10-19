@@ -32,6 +32,35 @@ import Testing
         #expect(Self.linkUps(await e1.events).count == 1)
     }
 
+    static func linkPeers(_ events: [TransportEvent]) -> [NodeID?] {
+        events.compactMap { event -> NodeID?? in
+            if case .linkUp(let info) = event { return .some(info.peer) } else { return nil }
+        }
+    }
+
+    @Test func linkUpNamesThePeerNode() async {
+        let radio = SimRadio()
+        let t1 = radio.makeTransport(node: 1), t2 = radio.makeTransport(node: 2)
+        let e1 = EventRecorder(t1.events), e2 = EventRecorder(t2.events)
+        radio.connect(1, 2)
+        #expect(await e1.wait { Self.linkPeers($0) == [NodeID(2)] })
+        #expect(await e2.wait { Self.linkPeers($0) == [NodeID(1)] })
+    }
+
+    @Test func loopbackLinkUpNamesThePeerNodeWhenGiven() async {
+        let (a, b) = LoopbackTransport.pair(NodeID(1), NodeID(2))
+        let ea = EventRecorder(a.events), eb = EventRecorder(b.events)
+        a.connect()
+        #expect(await ea.wait { Self.linkPeers($0) == [NodeID(2)] })
+        #expect(await eb.wait { Self.linkPeers($0) == [NodeID(1)] })
+
+        let (c, d) = LoopbackTransport.pair()
+        let ec = EventRecorder(c.events)
+        c.connect()
+        #expect(await ec.wait { Self.linkPeers($0) == [nil] })
+        withExtendedLifetime(d) {} // ends hold each other weakly
+    }
+
     @Test func framesCrossOnlyConnectedPairs() async throws {
         let radio = SimRadio()
         let t1 = radio.makeTransport(node: 1), t2 = radio.makeTransport(node: 2)

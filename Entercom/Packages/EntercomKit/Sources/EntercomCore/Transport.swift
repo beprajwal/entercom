@@ -24,10 +24,17 @@ public struct LinkCapabilities: Sendable, Equatable {
 public struct LinkInfo: Sendable, Equatable {
     public var id: LinkID
     public var capabilities: LinkCapabilities
+    /// The node at the other end, when the transport learns it while
+    /// raising the link (BLE: the CTRL handshake; MPC: the peer's display
+    /// name). Lets the message layer know who a link reaches before any
+    /// hello, and lets `CompositeTransport` merge links from several radios
+    /// into one per node. Nil when the transport can't tell.
+    public var peer: NodeID?
 
-    public init(id: LinkID, capabilities: LinkCapabilities) {
+    public init(id: LinkID, capabilities: LinkCapabilities, peer: NodeID? = nil) {
         self.id = id
         self.capabilities = capabilities
+        self.peer = peer
     }
 }
 
