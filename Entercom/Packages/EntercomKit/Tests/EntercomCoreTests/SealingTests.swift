@@ -33,13 +33,16 @@ import Testing
     }
 
     /// A sealed messenger (node 1, loop A) on a scripted transport.
-    static func scripted(clock: ManualClock = ManualClock()) -> (ScriptedTransport, Messenger, EventRecorder<MessengerEvent>) {
+    /// Hello retries are off (one hello per link) unless `helloRetry` is given.
+    static func scripted(
+        clock: ManualClock = ManualClock(), helloRetry: Duration? = nil
+    ) -> (ScriptedTransport, Messenger, EventRecorder<MessengerEvent>) {
         let t = ScriptedTransport()
         let m = Messenger(
             nodeId: NodeID(1), displayName: "Alice", transport: t,
             monotonicSeconds: { clock.now }, wallClockMillis: { clock.wallMillis }, relayDelay: { .zero },
             linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false, replayPacing: .zero,
-            ackWindow: .zero, ackJitter: { .zero }, sealer: cipherA
+            ackWindow: .zero, ackJitter: { .zero }, sealer: cipherA, helloRetry: helloRetry
         )
         let rec = EventRecorder(m.events)
         Task { await m.run() }
