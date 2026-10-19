@@ -17,6 +17,7 @@ struct EntercomApp: App {
 
 struct RootView: View {
     let model: AppModel
+    @State private var showSettings = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -26,8 +27,19 @@ struct RootView: View {
                     microphone: model.microphoneDenied, bluetooth: model.bluetoothDenied,
                     useMPC: { model.apply(name: model.displayName, kind: .mpc) }
                 )
+            } else if model.loopLoad != .ready {
+                LoopLoadView(model: model)
             } else {
-                RideView(model: model)
+                screen
+            }
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsSheet(
+                name: model.displayName, kind: model.transportKind,
+                appearance: Binding(get: { model.appearance }, set: { model.setAppearance($0) })
+            ) { name, kind in
+                model.apply(name: name, kind: kind)
+                showSettings = false
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -47,6 +59,20 @@ struct RootView: View {
             model.refreshPermissions()
         }
         #endif
+    }
+}
+
+extension RootView {
+    /// The navigation state machine's current screen (see `Route`).
+    @ViewBuilder private var screen: some View {
+        let openSettings = { showSettings = true }
+        switch model.screen {
+        case .noLoop: NoLoopView(model: model, openSettings: openSettings)
+        case .startLoop: StartLoopView(model: model)
+        case .join: NoLoopView(model: model, openSettings: openSettings)
+        case .showCode: ShowCodeView(model: model)
+        case .talk, .loop, .editKeys: RideView(model: model)
+        }
     }
 }
 
@@ -83,7 +109,7 @@ struct PermissionNotice: View {
 
     private var message: String {
         switch (microphone, bluetooth) {
-        case (true, true): "Entercom needs the microphone and Bluetooth to talk to your group."
+        case (true, true): "Entercom needs the microphone and Bluetooth to talk to your loop."
         case (true, false): "Entercom needs the microphone to send voice clips."
         default: "Entercom needs Bluetooth to find nearby riders."
         }
