@@ -27,6 +27,10 @@ final class FakeOutput: AudioOutput {
         finish = onFinish
     }
 
+    func playbackDidBecomeIdle() {
+        log.append("idle")
+    }
+
     func finishCurrent() {
         let f = finish
         finish = nil
@@ -100,6 +104,19 @@ final class FakeOutput: AudioOutput {
         #expect(out.log.last == "say:Hazard right")
         out.finishCurrent()
         #expect(out.log.last == "clip10@0")
+    }
+
+    @Test func idleReportedOnceAfterLastItemOnly() {
+        let out = FakeOutput()
+        let q = PlaybackQueue(output: out)
+        q.enqueueClip([Float](repeating: 0, count: 10))
+        q.enqueueSpeech("Regroup", urgent: false)
+        out.finishCurrent()
+        #expect(out.log == ["clip10@0", "say:Regroup"])
+        out.finishCurrent()
+        #expect(out.log == ["clip10@0", "say:Regroup", "idle"])
+        out.finishCurrent() // nothing playing: no second idle
+        #expect(out.log.filter { $0 == "idle" }.count == 1)
     }
 
     @Test func urgentWhenIdlePlaysImmediately() {

@@ -94,7 +94,10 @@ extension MPCTransport: MCNearbyServiceBrowserDelegate {
         queue.async { [self] in
             guard !stopped, let peerNode = Self.node(fromHex: info?["node"]),
                   nodeId < peerNode,                          // lower node ID invites
-                  peersByLink[Self.linkID(peer)] == nil else { return }
+                  // Same instance already linked: nothing to do. A new instance
+                  // under the same link (peer relaunched) is invited; `.connected`
+                  // replaces the old one.
+                  peersByLink[Self.linkID(peer)] !== peer else { return }
             browser.invitePeer(peer, to: session, withContext: nil, timeout: 10)
         }
     }

@@ -10,6 +10,9 @@ public protocol AudioOutput: AnyObject {
     func pauseClip() -> Int
     /// Speaks `text`; calls `onFinish` when done.
     func speak(_ text: String, onFinish: @escaping @MainActor () -> Void)
+    /// Called once each time the queue runs dry after playing, so the
+    /// output can release what it holds only while sounding (iOS: ducking).
+    func playbackDidBecomeIdle()
 }
 
 /// Arrival-order playback. Clips never interrupt each other; an urgent
@@ -84,5 +87,6 @@ public final class PlaybackQueue {
         guard token == generation, current != nil else { return }
         current = nil
         playNextIfIdle()
+        if isIdle { output.playbackDidBecomeIdle() }
     }
 }
