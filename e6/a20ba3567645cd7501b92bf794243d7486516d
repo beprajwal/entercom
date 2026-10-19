@@ -1,0 +1,23 @@
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/VoiceRecorder.swift
+  s_cc7d6cfac4ebeb::t_422349e0b8d8e2 24-26,30,42,63-65
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/EarconPlayer.swift
+  s_cc7d6cfac4ebeb::t_7db9eeeb8a8e75 7-9,12-14,22-28,45-47,50-55,57,63,65,67,71-72,75,78-101,106,108
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/SystemAudioOutput.swift
+  s_cc7d6cfac4ebeb::t_422349e0b8d8e2 23-25,101,174,179-180,182-193,214-221,224,228-237,239,242-246,252-254,256,261-262,264-265,267-271,277-282,284
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e6a20ba3567645cd7501b92bf794243d7486516d",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
