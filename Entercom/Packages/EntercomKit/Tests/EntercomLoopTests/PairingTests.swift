@@ -68,6 +68,7 @@ struct SeededRNG: RandomNumberGenerator {
 
 @Suite struct PairingSecretTests {
     static let code = PairingCode("K7QM-4XRD-P2AB")!
+    static let nonce = Data([1, 2, 3, 4, 5, 6, 7, 8])
 
     static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
     static func bytes<K: ContiguousBytes>(_ key: K) -> Data { key.withUnsafeBytes { Data($0) } }
@@ -78,29 +79,56 @@ struct SeededRNG: RandomNumberGenerator {
             + "49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783")
     }
 
-    @Test func derivesKcAndPairingTag() {
-        // Expected values from Python's hashlib/hmac.
-        let fast = PairingSecret(code: Self.code, iterations: 1000)
-        #expect(Self.hex(Self.bytes(fast.kc)) == "5b309d664e9f1faf90091239a64770333ea139dbebb53128628b52f956e45a81")
-        #expect(Self.hex(fast.pairingTag) == "fd265cb0")
-        #expect(PairingSecret(code: PairingCode("k7qm4xrdp2ab")!, iterations: 1000).pairingTag == fast.pairingTag)
-        #expect(PairingSecret(code: PairingCode("K7QM4XRDP2AC")!, iterations: 1000).pairingTag != fast.pairingTag)
+    @Test func derivesKcAndPairingTagWithThePerCodeNonce() {
+        // Expected values from Python's hashlib/hmac, salt "entercom-pair-v1" · nonce.
+        let fast = PairingSecret(code: Self.code, nonce: Self.nonce, iterations: 1000)
+        #expect(fast.nonce == Self.nonce)
+        #expect(Self.hex(Self.bytes(fast.kc)) == "abe43fcc9349249d05fb6504648928e638a4709d631bec6cf8ea1108d6e4e1c8")
+        #expect(Self.hex(fast.pairingTag) == "739a07e2")
+        #expect(PairingSecret(code: PairingCode("k7qm4xrdp2ab")!, nonce: Self.nonce, iterations: 1000).pairingTag == fast.pairingTag)
+        #expect(PairingSecret(code: PairingCode("K7QM4XRDP2AC")!, nonce: Self.nonce, iterations: 1000).pairingTag != fast.pairingTag)
+        // Same code, another nonce: unrelated Kc and tag (no table reuse across codes).
+        let other = PairingSecret(code: Self.code, nonce: Data(repeating: 9, count: 8), iterations: 1000)
+        #expect(other.pairingTag != fast.pairingTag)
+        #expect(Self.bytes(other.kc) != Self.bytes(fast.kc))
+    }
+
+    @Test func advertisementIsNonceThenTag() throws {
+        let secret = PairingSecret(code: Self.code, nonce: Self.nonce, iterations: 1000)
+        #expect(PairingSecret.nonceSize == 8)
+        #expect(secret.advertisement == Self.nonce + secret.pairingTag)
+        let parsed = try #require(PairingSecret.parseAdvertisement(secret.advertisement))
+        #expect(parsed.nonce == Self.nonce)
+        #expect(parsed.pairingTag == secret.pairingTag)
+        #expect(secret.matches(advertisement: secret.advertisement))
+        #expect(!PairingSecret(code: PairingCode("K7QM4XRDP2AC")!, nonce: Self.nonce, iterations: 1000)
+            .matches(advertisement: secret.advertisement))
+        #expect(PairingSecret.parseAdvertisement(secret.advertisement.prefix(11)) == nil)
+        #expect(PairingSecret.parseAdvertisement(secret.advertisement + Data([0])) == nil)
+    }
+
+    @Test func noncesAreRandomPerCode() {
+        let a = PairingSecret.randomNonce(), b = PairingSecret.randomNonce()
+        #expect(a.count == 8 && b.count == 8)
+        #expect(a != b)
     }
 
     @Test func defaultIsSixHundredThousandIterations() {
         #expect(PairingSecret.defaultIterations == 600_000)
         let clock = ContinuousClock()
         var secret: PairingSecret?
-        let elapsed = clock.measure { secret = PairingSecret(code: Self.code) }
+        let elapsed = clock.measure { secret = PairingSecret(code: Self.code, nonce: Self.nonce) }
         print("PBKDF2-HMAC-SHA256 × 600 000: \(elapsed)")
-        #expect(Self.hex(Self.bytes(secret!.kc)) == "22ab0a19939b80b81b77bc374efd89e232c9e53c5ea0f9f94c7a9c8529625fca")
-        #expect(Self.hex(secret!.pairingTag) == "60696d61")
+        #expect(Self.hex(Self.bytes(secret!.kc)) == "d35ae0bee7dc99c787eb21e9e3bf462d77cc87097c1eebea0baa3844fe595699")
+        #expect(Self.hex(secret!.pairingTag) == "7e503080")
     }
 }
+
 @Suite struct PairingHandshakeTests {
     static let code = PairingCode("K7QM-4XRD-P2AB")!
-    static let secret = PairingSecret(code: code, iterations: 1000)
-    static let wrongSecret = PairingSecret(code: PairingCode("K7QM-4XRD-P2AC")!, iterations: 1000)
+    static let nonce = Data([1, 2, 3, 4, 5, 6, 7, 8])
+    static let secret = PairingSecret(code: code, nonce: nonce, iterations: 1000)
+    static let wrongSecret = PairingSecret(code: PairingCode("K7QM-4XRD-P2AC")!, nonce: nonce, iterations: 1000)
     static let t0 = Date(timeIntervalSince1970: 1_760_000_000)
     static let timeout = PairingInviter.defaultPendingTimeout
 
@@ -113,6 +141,7 @@ struct SeededRNG: RandomNumberGenerator {
     @Test func happyPathDeliversTheIdenticalLoop() throws {
         var inviter = Self.inviter()
         #expect(inviter.pairingTag == Self.secret.pairingTag)
+        #expect(inviter.advertisement == Self.secret.advertisement)
         #expect(inviter.joinedCount == 0)
         let joiner = PairingJoiner(secret: Self.secret)
 
@@ -344,5 +373,27 @@ struct SeededRNG: RandomNumberGenerator {
             try inviter.receivePair3(try b.receivePair2(pair2b).pair3, session: sessionB, now: Self.t0)
         }
         _ = pair2a
+    }
+
+    @Test func joinerGetsAPreviewToConfirmBeforeSaving() throws {
+        var inviter = Self.inviter()
+        let joiner = PairingJoiner(secret: Self.secret)
+        let (pair2, _) = try inviter.receivePair1(joiner.pair1, now: Self.t0)
+        let preview = try joiner.receivePair2(pair2).loop.preview
+        #expect(preview == LoopPreview(Fixtures.loop))
+        #expect(preview.name == "SUNDAY RIDE")
+        #expect(preview.templateId == .ride)
+        #expect(preview.keyLabels == ["STOPPING", "HAZARD", "REGROUP", "PUNCTURE", "LEFT", "RIGHT"])
+        #expect(preview.urgentLabel == "HAZARD")
+        #expect(preview.confirmPrompt == "JOIN SUNDAY RIDE (RIDE)?")
+    }
+
+    @Test func rightCodeWrongNonceFails() throws {
+        // The nonce is part of Kc: a joiner that read another inviter's
+        // advertisement can't open this one's PAIR2.
+        var inviter = Self.inviter()
+        let joiner = PairingJoiner(secret: PairingSecret(code: Self.code, nonce: Data(count: 8), iterations: 1000))
+        let (pair2, _) = try inviter.receivePair1(joiner.pair1, now: Self.t0)
+        #expect(throws: PairingError.authFailed) { try joiner.receivePair2(pair2) }
     }
 }
