@@ -1,0 +1,47 @@
+Entercom/App/Fonts/OFL-FragmentMono.txt
+  s_cc7d6cfac4ebeb::t_332cf90b9317ca 1-93
+Entercom/App/Theme.swift
+  s_cc7d6cfac4ebeb::t_6f0ac658c0ff4f 1-73
+Entercom/App/SettingsSheet.swift
+  s_cc7d6cfac4ebeb::t_319bb2b4f6ab22 1-43
+Entercom/App/EntercomApp.swift
+  s_cc7d6cfac4ebeb::t_54a054231f08cc 1-69
+Entercom/App/Fonts/OFL-ChakraPetch.txt
+  s_cc7d6cfac4ebeb::t_332cf90b9317ca 1-93
+Entercom/App/Settings.swift
+  s_cc7d6cfac4ebeb::t_382446860a3dc8 1-35
+Entercom/project.yml
+  s_cc7d6cfac4ebeb::t_2abab10971d77c 1-75
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_f642571db09b01 1-172
+Entercom/App/RideView.swift
+  s_cc7d6cfac4ebeb::t_3036e5c22ac00f 1-193
+Entercom/.gitignore
+  s_cc7d6cfac4ebeb::t_3ea0608284d1cd 1-3
+Entercom/Config/EntercomMac.entitlements
+  s_cc7d6cfac4ebeb::t_e350ed15b82802 1-16
+Entercom/Config/Info-iOS.plist
+  s_cc7d6cfac4ebeb::t_0bfc391f082154 1-53
+Entercom/Config/Info-macOS.plist
+  s_cc7d6cfac4ebeb::t_71b0398c585e6e 1-37
+Entercom/Entercom.xcodeproj/project.pbxproj
+  s_cc7d6cfac4ebeb::t_3d1a83e2c0c2c4 1-565
+Entercom/Entercom.xcodeproj/project.xcworkspace/contents.xcworkspacedata
+  s_cc7d6cfac4ebeb::t_e38138dffef623 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e6c834b052a9e13abf602870e21b2ce07fa95694",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
