@@ -135,7 +135,8 @@ final class SimTransport: Transport, @unchecked Sendable {
     }
 }
 
-/// N real `Messenger`s on a simulated radio with a shared manual clock.
+/// N real `Messenger`s on a simulated radio with a shared manual clock,
+/// zero relay jitter and the automatic presence timer off.
 /// Nodes are numbered from 1; node i has `NodeID(i)` and name "Ni".
 final class MeshSim: Sendable {
     struct Node: Sendable {
@@ -157,7 +158,9 @@ final class MeshSim: Sendable {
             let transport = radio.makeTransport(node: i)
             let messenger = Messenger(
                 nodeId: NodeID(UInt64(i)), displayName: "N\(i)", transport: transport,
-                monotonicSeconds: { clock.now }
+                monotonicSeconds: { clock.now },
+                // Zero jitter and no real timer: tests drive ticks themselves.
+                jitter: { .zero }, runsPresenceTimer: false
             )
             return Node(
                 number: i, nodeId: NodeID(UInt64(i)), name: "N\(i)",
@@ -174,6 +177,18 @@ final class MeshSim: Sendable {
     func connect(_ a: Int, _ b: Int) { radio.connect(a, b) }
     func disconnect(_ a: Int, _ b: Int) { radio.disconnect(a, b) }
     func advance(by seconds: TimeInterval) { clock.advance(by: seconds) }
+
+    /// Waits until every messenger's link list matches the radio's
+    /// adjacency, so a broadcast reaches all current neighbours.
+    func settle() async -> Bool {
+        await eventually {
+            for node in nodes {
+                let peers = await node.messenger.currentPeers.compactMap { SimTransport.node(of: $0.link) }.sorted()
+                if peers != radio.neighbours(of: node.number) { return false }
+            }
+            return true
+        }
+    }
 
     /// Stops every transport so the messengers' `run()` loops end.
     func shutdown() {
