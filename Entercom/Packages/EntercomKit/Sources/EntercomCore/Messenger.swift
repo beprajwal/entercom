@@ -52,6 +52,10 @@ public struct BroadcastResult: Sendable, Equatable {
 /// while sparse chains — where nobody hears duplicates — still relay
 /// everything.
 ///
+/// **Forward compatibility.** Frames are decoded header-first, so a message
+/// type from a newer build is still deduplicated, refreshes its sender in
+/// the roster and is relayed by the same rule — it just isn't delivered.
+///
 /// **Ordering.** Relays wait independently random delays, and different
 /// paths have different lengths, so two messages from the same sender may
 /// arrive in a different order than they were sent. Nothing reorders them.
@@ -252,7 +256,8 @@ public actor Messenger {
     }
 
     private func receive(_ data: Data, on link: LinkID) {
-        guard let envelope = try? Envelope.decode(data) else {
+        // Header-only decode, so types added by newer builds still relay.
+        guard let raw = try? Envelope.decodeHeader(data) else {
             droppedFrames += 1
             return
         }
@@ -260,13 +265,26 @@ public actor Messenger {
         // ignored before the dedup insert, so it can't suppress a later valid
         // copy, and isn't counted as a decode failure.
         guard peers[link] != nil else { return }
-        guard envelope.senderId != nodeId else { return }
+        guard raw.senderId != nodeId else { return }
         let now = monotonicSeconds()
+        let hops = hops(of: raw)
         // Every copy, duplicates included, marks its link as already served.
-        arrivals.record(envelope.msgId, on: link, now: now)
+        arrivals.record(raw.msgId, on: link, now: now)
         // Dedup is also what stops relay loops: each node relays a msgId once.
-        guard dedup.insertIfNew(envelope.msgId, now: now) else {
-            pendingRelays[envelope.msgId]? += 1
+        guard dedup.insertIfNew(raw.msgId, now: now) else {
+            pendingRelays[raw.msgId]? += 1
+            // A duplicate may have come a shorter way; the roster keeps the minimum.
+            roster.heard(node: raw.senderId, name: nil, hops: hops, at: now)
+            publishRosterIfChanged()
+            return
+        }
+
+        guard let envelope = Envelope(raw) else {
+            // A type from a newer build: heard and relayed, never delivered,
+            // and not a decode failure.
+            roster.heard(node: raw.senderId, name: nil, hops: hops, at: now)
+            publishRosterIfChanged()
+            relay(raw)
             return
         }
 
@@ -290,15 +308,22 @@ public actor Messenger {
                 droppedFrames += 1
                 return
             }
-            roster.heard(node: envelope.senderId, name: name, hops: Self.hops(ttl: envelope.ttl), at: now)
+            roster.heard(node: envelope.senderId, name: name, hops: hops, at: now)
             publishRosterIfChanged()
         case .voiceClip, .preset:
-            roster.heard(node: envelope.senderId, name: nil, hops: Self.hops(ttl: envelope.ttl), at: now)
+            roster.heard(node: envelope.senderId, name: nil, hops: hops, at: now)
             publishRosterIfChanged()
             let from = peers[link] ?? Peer(link: link, nodeId: envelope.senderId)
             continuation.yield(.received(envelope, from: from))
         }
-        relay(envelope)
+        relay(raw)
+    }
+
+    /// Hops `raw` travelled: 1 if its sender is one of our direct peers
+    /// (whatever way this copy came), else from its remaining ttl.
+    private func hops(of raw: RawEnvelope) -> Int {
+        if peers.values.contains(where: { $0.nodeId == raw.senderId }) { return 1 }
+        return Self.hops(ttl: raw.ttl)
     }
 
     // MARK: - Relay
@@ -307,7 +332,7 @@ public actor Messenger {
     /// `ttl − 1`, by the rule in the type's doc comment. A ttl above
     /// `defaultTTL` (never sent by us) is capped so a stray value can't
     /// widen the flood.
-    private func relay(_ envelope: Envelope) {
+    private func relay(_ envelope: RawEnvelope) {
         guard envelope.ttl > 1 else { return }
         var copy = envelope
         copy.ttl = min(envelope.ttl, Self.defaultTTL) - 1
