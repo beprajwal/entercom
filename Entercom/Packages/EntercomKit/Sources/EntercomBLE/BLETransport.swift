@@ -348,6 +348,9 @@ extension BLETransport: CBPeripheralManagerDelegate {
         let service = CBMutableService(type: EntercomGATT.service, primary: true)
         service.characteristics = [tx, rx, ctrl]
         rxCharacteristic = rx
+        // Power cycles re-run this setup; without clearing, the old service
+        // would be published twice.
+        pm.removeAllServices()
         pm.add(service)
     }
 
