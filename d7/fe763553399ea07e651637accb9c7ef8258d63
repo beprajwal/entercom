@@ -1,0 +1,23 @@
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_021ce169d47437 132,134-142,550-554,560,581-587,593
+Entercom/App/AppModel+Loop.swift
+  s_cc7d6cfac4ebeb::t_021ce169d47437 413-414
+Entercom/App/LoopScreens.swift
+  s_cc7d6cfac4ebeb::t_021ce169d47437 184,186-189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d7fe763553399ea07e651637accb9c7ef8258d63",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
