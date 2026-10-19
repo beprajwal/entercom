@@ -12,8 +12,11 @@ public enum LoopModelError: Error, Equatable, Sendable {
     case urgentCount(Int)
     /// The label at `index` is empty or longer than `PresetKey.maxLabelBytes`.
     case labelLength(index: Int)
-    /// The loop name is longer than `LoopConfig.maxNameBytes`.
+    /// The loop name (or the starter's name) is longer than
+    /// `LoopConfig.maxNameBytes`.
     case nameTooLong
+    /// A starter's public key must be a 32-byte Ed25519 key.
+    case badStarterKey
 }
 
 /// 16 random bytes naming a loop. Not secret: it identifies the loop (and
@@ -140,41 +143,121 @@ public struct LoopConfig: Hashable, Sendable {
     }
 }
 
-/// The loop this device belongs to: who can hear each other. `key` is the
+/// Who started a loop (M3.1 spec §8), as every member learns it from the
+/// invite: the public half of the starter's Ed25519 signing key, its node
+/// and name. Only the holder of the matching private key — the starter's
+/// phone — can end the loop for everyone (`LoopEndMessage`).
+public struct LoopStarter: Hashable, Sendable {
+    public static let publicKeySize = 32
+
+    /// Raw Ed25519 public key (`Curve25519.Signing.PublicKey.rawRepresentation`).
+    public let publicKey: Data
+    public let nodeId: NodeID
+    /// The starter's call sign when it started the loop, ≤ 32 UTF-8 bytes.
+    public let name: String
+    /// When the loop was started, to the millisecond (what the invite carries).
+    public let startedAt: Date
+
+    public init(publicKey: Data, nodeId: NodeID, name: String, startedAt: Date) throws(LoopModelError) {
+        guard publicKey.count == Self.publicKeySize,
+              (try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey)) != nil else { throw .badStarterKey }
+        guard name.utf8.count <= LoopConfig.maxNameBytes else { throw .nameTooLong }
+        self.publicKey = Data(publicKey)
+        self.nodeId = nodeId
+        self.name = name
+        self.startedAt = Date(timeIntervalSince1970: TimeInterval(Self.millis(startedAt)) / 1000)
+    }
+
+    /// The key that verifies the starter's signatures.
+    public var verifyingKey: Curve25519.Signing.PublicKey {
+        // Checked in init.
+        try! Curve25519.Signing.PublicKey(rawRepresentation: publicKey)
+    }
+
+    var startedAtMillis: UInt64 { Self.millis(startedAt) }
+
+    static func millis(_ date: Date) -> UInt64 {
+        UInt64(max(0, (date.timeIntervalSince1970 * 1000).rounded()))
+    }
+}
+
+/// A loop this device belongs to: who can hear each other. `key` is the
 /// AES-256-GCM key every payload is sealed with; it leaves the device only
 /// inside an invite.
+///
+/// `starter` comes with every v2 invite (nil for a loop joined with a v1
+/// invite: then nobody can end it, members can only leave). `signingKey`
+/// exists only on the starter's own phone and never leaves it — not in the
+/// invite, not in the JSON; the store keeps it in the Keychain with the key.
 public struct Loop: Sendable, Equatable {
     public static let keySize = 32
 
     public let loopId: LoopID
     public let key: SymmetricKey
     public var config: LoopConfig
+    public let starter: LoopStarter?
+    public let signingKey: Curve25519.Signing.PrivateKey?
 
-    /// - Precondition: `key` is 256 bits.
-    public init(loopId: LoopID, key: SymmetricKey, config: LoopConfig) {
+    /// - Precondition: `key` is 256 bits; `signingKey`, if given, matches
+    ///   `starter`'s public key.
+    public init(
+        loopId: LoopID, key: SymmetricKey, config: LoopConfig,
+        starter: LoopStarter? = nil, signingKey: Curve25519.Signing.PrivateKey? = nil
+    ) {
         precondition(key.bitCount == Self.keySize * 8, "a loop key is 256 bits")
+        precondition(
+            signingKey == nil || signingKey?.publicKey.rawRepresentation == starter?.publicKey,
+            "the signing key must be the starter's"
+        )
         self.loopId = loopId
         self.key = key
         self.config = config
+        self.starter = starter
+        self.signingKey = signingKey
     }
 
-    /// Starts a new loop with a fresh random id and key, version 1.
-    public static func create(name: String, template: LoopTemplate, editor: NodeID) -> Loop {
-        Loop(
+    /// Starts a new loop with a fresh random id, key and signing key,
+    /// version 1; this phone (`editor`, `starterName`) is its starter.
+    public static func create(
+        name: String, template: LoopTemplate, editor: NodeID, starterName: String = "", now: Date = Date()
+    ) -> Loop {
+        let signingKey = Curve25519.Signing.PrivateKey()
+        let starter = try! LoopStarter(
+            publicKey: signingKey.publicKey.rawRepresentation, nodeId: editor,
+            name: LoopConfig.fittingName(starterName), startedAt: now
+        )
+        return Loop(
             loopId: .random(), key: SymmetricKey(size: .bits256),
-            config: try! LoopConfig(name: LoopConfig.fittingName(name), template: template, version: 1, editor: editor)
+            config: try! LoopConfig(name: LoopConfig.fittingName(name), template: template, version: 1, editor: editor),
+            starter: starter, signingKey: signingKey
         )
     }
 
     public var name: String { config.name }
     public var template: LoopTemplate { config.template }
 
+    /// Whether this phone started the loop (holds the signing key), so it
+    /// alone may end it for everyone.
+    public var isStarter: Bool { signingKey != nil }
+
+    /// The loop as a member holds it (what an invite gives a joiner).
+    public var withoutSigningKey: Loop { Loop(loopId: loopId, key: key, config: config, starter: starter) }
+
     /// The raw key bytes, for the Keychain and the invite.
     public var keyData: Data { key.withUnsafeBytes { Data($0) } }
 
     public static func == (a: Loop, b: Loop) -> Bool {
-        a.loopId == b.loopId && a.config == b.config
+        a.loopId == b.loopId && a.config == b.config && a.starter == b.starter
             && a.key.withUnsafeBytes { ka in b.key.withUnsafeBytes { kb in safeCompare(ka, kb) } }
+            && sameSigningKey(a.signingKey, b.signingKey)
+    }
+
+    private static func sameSigningKey(_ a: Curve25519.Signing.PrivateKey?, _ b: Curve25519.Signing.PrivateKey?) -> Bool {
+        switch (a, b) {
+        case (nil, nil): true
+        case let (a?, b?): safeCompare(a.rawRepresentation, b.rawRepresentation)
+        default: false
+        }
     }
 }
 
