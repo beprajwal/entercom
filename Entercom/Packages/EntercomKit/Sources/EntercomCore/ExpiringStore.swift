@@ -40,6 +40,7 @@ struct ExpiringStore<Value: Sendable>: Sendable {
 
     /// Changes the live value under `id` in place and returns `body`'s
     /// result, or nil (without calling `body`) when there is none.
+    @discardableResult
     mutating func modify<R>(_ id: UInt64, now: TimeInterval, _ body: (inout Value) -> R) -> R? {
         evict(now: now)
         guard var entry = values[id] else { return nil }
