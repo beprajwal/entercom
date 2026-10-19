@@ -27,6 +27,7 @@ let package = Package(
         // payloads (Core itself only sees the PayloadSealer protocol).
         .testTarget(name: "EntercomCoreTests", dependencies: ["EntercomCore", "EntercomLoop"]),
         .testTarget(name: "EntercomBLETests", dependencies: ["EntercomBLE", "EntercomCore"]),
+        .testTarget(name: "EntercomMPCTests", dependencies: ["EntercomMPC", "EntercomCore"]),
         .testTarget(name: "EntercomVoiceTests", dependencies: ["EntercomVoice"]),
         .testTarget(name: "EntercomLoopTests", dependencies: ["EntercomLoop"]),
     ]

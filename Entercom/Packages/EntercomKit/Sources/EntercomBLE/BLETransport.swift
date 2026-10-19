@@ -11,19 +11,24 @@ enum EntercomGATT {
     nonisolated(unsafe) static let service = CBUUID(string: "E5C0DE02-0001-4B45-9E10-EA75C0DE0002")
     nonisolated(unsafe) static let tx = CBUUID(string: "E5C0DE02-0002-4B45-9E10-EA75C0DE0002")   // write-without-response, central → peripheral
     nonisolated(unsafe) static let rx = CBUUID(string: "E5C0DE02-0003-4B45-9E10-EA75C0DE0002")   // notify, peripheral → central
-    nonisolated(unsafe) static let ctrl = CBUUID(string: "E5C0DE02-0004-4B45-9E10-EA75C0DE0002") // read: peripheral node ID; write: central node ID
+    nonisolated(unsafe) static let ctrl = CBUUID(string: "E5C0DE02-0004-4B45-9E10-EA75C0DE0002") // read: peripheral node ID · loop tag; write: central's
 }
 
 /// `Transport` over BLE GATT. Every device runs both roles at once.
 ///
 /// Link setup (one link per device pair):
-/// 1. Central connects, discovers the service, reads CTRL → peer node ID.
+/// 1. Central connects, discovers the service, reads CTRL → peer node ID and
+///    loop tag (`BLECtrl`: `nodeId(8) · loopTag(4)`, M3). A tag that isn't
+///    one of ours (`LoopTags.accepts`) is another loop's phone: we disconnect
+///    and ignore that peripheral for the rest of this transport's life, so
+///    strangers never take a link slot.
 /// 2. If the peer's node ID is *lower* than ours, the peer should be the
 ///    central (`BLELinkRules`): we disconnect and ignore that peripheral —
 ///    unless it has left us without a link for `LinkSelector.lonelyAfter`
 ///    (its own cap may be full), in which case the connection manager
 ///    connects to it anyway (the lonely fallback).
-/// 3. Otherwise the central writes its own node ID to CTRL, subscribes to
+/// 3. Otherwise the central writes its own node ID and tag to CTRL (the
+///    peripheral refuses a foreign tag the same way), subscribes to
 ///    RX, and the link is up on both sides (peripheral side: on subscribe,
 ///    once it has the central's node ID from the CTRL write). The peripheral
 ///    refuses the CTRL write of a higher-ID central it already has a link
@@ -65,6 +70,8 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     private let continuation: AsyncStream<TransportEvent>.Continuation
 
     private let nodeId: NodeID
+    /// Our loop's tags; nil = untagged (no loop), linking only to untagged peers.
+    private let loopTags: LoopTags?
     private let queue = DispatchQueue(label: "entercom.ble")
     private var central: CBCentralManager?
     private var peripheral: CBPeripheralManager?
@@ -74,6 +81,9 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     // Central-role state
     private var connecting: [UUID: CBPeripheral] = [:]
     private var ignored: Set<UUID> = []
+    /// Peripherals of another loop (CTRL tag mismatch): never connected
+    /// again by this transport, not even as a lonely fallback.
+    private var foreign: Set<UUID> = []
     /// Every peripheral seen recently, for connecting it later, and when it
     /// was last heard. Its RSSI lives in `selector`.
     private var discovered: [UUID: (peripheral: CBPeripheral, seen: TimeInterval)] = [:]
@@ -113,10 +123,14 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
         var nextFrameKey: UInt16 = 0
     }
 
-    /// - Parameter selector: the central-link policy; injectable so its
-    ///   numbers can change without touching CoreBluetooth code.
-    public init(nodeId: NodeID, selector: LinkSelector<UUID> = LinkSelector()) {
+    /// - Parameters:
+    ///   - loopTags: the loop's tags (`LoopTags(sealer:)`); nil links only
+    ///     to untagged (M2 / no-loop) peers.
+    ///   - selector: the central-link policy; injectable so its numbers can
+    ///     change without touching CoreBluetooth code.
+    public init(nodeId: NodeID, loopTags: LoopTags? = nil, selector: LinkSelector<UUID> = LinkSelector()) {
         self.nodeId = nodeId
+        self.loopTags = loopTags
         self.selector = selector
         (events, continuation) = AsyncStream.makeStream(of: TransportEvent.self)
         super.init()
@@ -181,14 +195,11 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
 
     private static func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
 
-    private static func nodeBytes(_ node: NodeID) -> Data {
-        withUnsafeBytes(of: node.raw.bigEndian) { Data($0) }
-    }
+    /// Our CTRL value now: node ID and today's tag (computed per read, so
+    /// it rolls over at UTC midnight by itself).
+    private func ctrlValue() -> Data { BLECtrl.encode(node: nodeId, tag: loopTags?.advertised()) }
 
-    private static func node(from data: Data?) -> NodeID? {
-        guard let data, data.count == 8 else { return nil }
-        return NodeID(data.reduce(0) { $0 << 8 | UInt64($1) })
-    }
+    private func acceptsTag(_ tag: UInt32?) -> Bool { LoopTags.accepts(peerTag: tag, ours: loopTags) }
 
     private func linkUp(_ link: Link) {
         // Re-raising an existing link ID (e.g. re-subscribe) must not overwrite
@@ -380,7 +391,7 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
         advertisementData: [String: Any], rssi RSSI: NSNumber
     ) {
         let id = p.identifier
-        guard !stopped else { return }
+        guard !stopped, !foreign.contains(id) else { return }
         // CoreBluetooth reports 127 when RSSI isn't available.
         if RSSI.intValue != 127 { selector.observe(id, rssi: RSSI.intValue, from: .scan) }
         discovered[id] = (p, Self.now())
@@ -433,7 +444,15 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
     public func peripheral(_ p: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         switch characteristic.uuid {
         case EntercomGATT.ctrl:
-            guard error == nil, let peerNode = Self.node(from: characteristic.value) else { return abandon(p) }
+            guard error == nil, let ctrl = BLECtrl.decode(characteristic.value) else { return abandon(p) }
+            guard acceptsTag(ctrl.tag) else {
+                // Another loop's phone: drop it for the whole session.
+                foreign.insert(p.identifier)
+                discovered[p.identifier] = nil
+                selector.forget(p.identifier)
+                return abandon(p, ignore: true)
+            }
+            let peerNode = ctrl.node
             peripheralNodes[p.identifier] = peerNode
             // Lower node ID should be central. If the peer is lower, it will
             // connect to us instead: back off — unless it hasn't for too long
@@ -446,7 +465,7 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
                     return abandon(p, ignore: true)
                 }
             }
-            p.writeValue(Self.nodeBytes(nodeId), for: characteristic, type: .withResponse)
+            p.writeValue(ctrlValue(), for: characteristic, type: .withResponse)
         case EntercomGATT.rx:
             guard error == nil, let value = characteristic.value else { return }
             ingest(value, on: Self.centralLinkID(p))
@@ -457,6 +476,14 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
 
     public func peripheral(_ p: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
         guard characteristic.uuid == EntercomGATT.ctrl else { return }
+        // The peripheral refused our tag: another loop after all (or a day
+        // skew beyond a day). Ignored like a foreign CTRL read.
+        if (error as? CBATTError)?.code == .insufficientAuthorization {
+            foreign.insert(p.identifier)
+            discovered[p.identifier] = nil
+            selector.forget(p.identifier)
+            return abandon(p, ignore: true)
+        }
         guard error == nil, let rx = self.characteristic(EntercomGATT.rx, of: p) else { return abandon(p) }
         p.setNotifyValue(true, for: rx)
     }
@@ -466,7 +493,7 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
         guard error == nil, characteristic.isNotifying,
               let tx = self.characteristic(EntercomGATT.tx, of: p),
               let ctrl = self.characteristic(EntercomGATT.ctrl, of: p),
-              let peerNode = Self.node(from: ctrl.value) else { return abandon(p) }
+              let peerNode = BLECtrl.decode(ctrl.value)?.node else { return abandon(p) }
         connecting[p.identifier] = nil
         selector.linkUp(p.identifier, now: Self.now())
         linkUp(Link(
@@ -535,7 +562,7 @@ extension BLETransport: CBPeripheralManagerDelegate {
         guard request.characteristic.uuid == EntercomGATT.ctrl else {
             return pm.respond(to: request, withResult: .requestNotSupported)
         }
-        let value = Self.nodeBytes(nodeId)
+        let value = ctrlValue()
         guard request.offset <= value.count else { return pm.respond(to: request, withResult: .invalidOffset) }
         request.value = value.subdata(in: request.offset..<value.count)
         pm.respond(to: request, withResult: .success)
@@ -546,7 +573,10 @@ extension BLETransport: CBPeripheralManagerDelegate {
         for request in requests {
             switch request.characteristic.uuid {
             case EntercomGATT.ctrl:
-                if let node = Self.node(from: request.value) {
+                if let ctrl = BLECtrl.decode(request.value), !acceptsTag(ctrl.tag) {
+                    // Another loop's central: refused, so it gives up the link.
+                    ctrlResult = .insufficientAuthorization
+                } else if let node = BLECtrl.decode(request.value)?.node {
                     // A higher-ID central is a lonely fallback: refused if we
                     // already hold a link to that node (one link per pair).
                     let linked = links.values.contains { $0.peerNode == node }

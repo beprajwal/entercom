@@ -32,6 +32,14 @@ import Foundation
 /// `linkDown` before any replacement's `linkUp`, which is the pairing
 /// `CompositeTransport` counts on.
 ///
+/// Loops (M3 spec §3): the discovery info also carries `loop=<hex tag>`
+/// (today's tag) and every invitation carries the inviter's tag as its
+/// context. A peer is invited, and an invitation accepted, only when that
+/// tag is one of ours (`LoopTags.accepts`), so other loops' phones never
+/// get a session. Discovery info is fixed per advertiser, so a timer checks
+/// once a minute and restarts advertising with the new tag when the UTC day
+/// changes (peers still accept yesterday's tag meanwhile).
+///
 /// Concurrency: MPC calls delegates on its own private queues; every
 /// callback and public entry point hops onto `queue`, which owns all
 /// mutable state — the safety argument for `@unchecked Sendable`.
@@ -57,10 +65,18 @@ public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
         }
     }
 
+    /// How often the advertised tag is checked for a UTC day change.
+    static let tagCheckInterval: TimeInterval = 60
+
     private let nodeId: NodeID
+    /// Our loop's tags; nil = untagged (no loop), linking only to untagged peers.
+    private let loopTags: LoopTags?
     private let queue = DispatchQueue(label: "entercom.mpc")
     private let me: MCPeerID
-    private let advertiser: MCNearbyServiceAdvertiser
+    private var advertiser: MCNearbyServiceAdvertiser
+    /// The tag in the current advertiser's discovery info.
+    private var advertisedTag: UInt32?
+    private var tagTimer: DispatchSourceTimer?
     private let browser: MCNearbyServiceBrowser
     /// The current attempt (pending or up) per link. Session callbacks that
     /// don't belong to the current attempt's session are stale and ignored.
@@ -71,11 +87,15 @@ public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
     private var browseRestartPending = false
     private var stopped = false
 
-    public init(nodeId: NodeID) {
+    /// - Parameter loopTags: the loop's tags (`LoopTags(sealer:)`); nil
+    ///   links only to untagged (M2 / no-loop) peers.
+    public init(nodeId: NodeID, loopTags: LoopTags? = nil) {
         self.nodeId = nodeId
+        self.loopTags = loopTags
         me = MCPeerID(displayName: nodeId.description)
+        advertisedTag = loopTags?.advertised()
         advertiser = MCNearbyServiceAdvertiser(
-            peer: me, discoveryInfo: ["node": nodeId.description], serviceType: Self.serviceType
+            peer: me, discoveryInfo: MPCDiscovery.info(node: nodeId, tag: advertisedTag), serviceType: Self.serviceType
         )
         browser = MCNearbyServiceBrowser(peer: me, serviceType: Self.serviceType)
         (events, continuation) = AsyncStream.makeStream(of: TransportEvent.self)
@@ -89,13 +109,38 @@ public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
             guard !stopped else { return }
             advertiser.startAdvertisingPeer()
             browser.startBrowsingForPeers()
+            startTagTimer()
         }
+    }
+
+    /// Re-advertises with the new tag once the UTC day has changed.
+    private func startTagTimer() {
+        guard loopTags != nil else { return }
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + Self.tagCheckInterval, repeating: Self.tagCheckInterval)
+        timer.setEventHandler { [weak self] in self?.refreshAdvertisedTag() }
+        timer.resume()
+        tagTimer = timer
+    }
+
+    private func refreshAdvertisedTag() {
+        guard !stopped, let tag = loopTags?.advertised(), tag != advertisedTag else { return }
+        advertiser.stopAdvertisingPeer()
+        advertiser.delegate = nil
+        advertisedTag = tag
+        advertiser = MCNearbyServiceAdvertiser(
+            peer: me, discoveryInfo: MPCDiscovery.info(node: nodeId, tag: tag), serviceType: Self.serviceType
+        )
+        advertiser.delegate = self
+        advertiser.startAdvertisingPeer()
     }
 
     public func stop() {
         queue.sync {
             guard !stopped else { return }
             stopped = true
+            tagTimer?.cancel()
+            tagTimer = nil
             advertiser.stopAdvertisingPeer()
             browser.stopBrowsingForPeers()
             for link in links.values { link.session.disconnect() }
@@ -163,7 +208,8 @@ extension MPCTransport: MCNearbyServiceBrowserDelegate {
     public func browser(_ browser: MCNearbyServiceBrowser, foundPeer peer: MCPeerID, withDiscoveryInfo info: [String: String]?) {
         queue.async { [self] in
             guard !stopped, let peerNode = Self.node(fromHex: info?["node"]),
-                  nodeId < peerNode else { return }           // lower node ID invites
+                  nodeId < peerNode,                          // lower node ID invites
+                  LoopTags.accepts(peerTag: MPCDiscovery.tag(of: info), ours: loopTags) else { return }
             let id = Self.linkID(peer)
             // Same instance, not lost since: the attempt is in flight or the
             // link is healthy (a browse restart re-reports every visible peer,
@@ -176,7 +222,7 @@ extension MPCTransport: MCNearbyServiceBrowserDelegate {
             tearDown(id)
             let session = makeSession()
             links[id] = PeerLink(peer: peer, session: session)
-            browser.invitePeer(peer, to: session, withContext: nil, timeout: 10)
+            browser.invitePeer(peer, to: session, withContext: MPCDiscovery.context(tag: advertisedTag), timeout: 10)
         }
     }
 
@@ -200,7 +246,10 @@ extension MPCTransport: MCNearbyServiceAdvertiserDelegate {
         // The inviter only invites when it has no usable link, so a new
         // invitation supersedes whatever session this side still holds.
         let session: MCSession? = queue.sync {
-            guard !stopped else { return nil }
+            // Another loop's invitation (or an untagged one while we have a loop).
+            guard !stopped, LoopTags.accepts(peerTag: MPCDiscovery.tag(fromContext: context), ours: loopTags) else {
+                return nil
+            }
             let id = Self.linkID(peer)
             lost.remove(id)
             tearDown(id)
@@ -257,4 +306,21 @@ extension MPCTransport: MCSessionDelegate {
     public func session(_ session: MCSession, didReceive stream: InputStream, withName streamName: String, fromPeer peer: MCPeerID) {}
     public func session(_ session: MCSession, didStartReceivingResourceWithName resourceName: String, fromPeer peer: MCPeerID, with progress: Progress) {}
     public func session(_ session: MCSession, didFinishReceivingResourceWithName resourceName: String, fromPeer peer: MCPeerID, at localURL: URL?, withError error: Error?) {}
+}
+
+/// MPC's share of the loop-tag wire format (M3 spec §3).
+public enum MPCDiscovery {
+    /// Discovery info: `node=<hex node ID>` and, with a loop, `loop=<hex tag>`.
+    public static func info(node: NodeID, tag: UInt32?) -> [String: String] {
+        var info = ["node": node.description]
+        if let tag { info["loop"] = LoopTags.hex(tag) }
+        return info
+    }
+
+    public static func tag(of info: [String: String]?) -> UInt32? { LoopTags.parse(hex: info?["loop"]) }
+
+    /// Invitation context: the inviter's tag, 4 bytes big-endian (nil untagged).
+    public static func context(tag: UInt32?) -> Data? { tag.map(LoopTags.bytes) }
+
+    public static func tag(fromContext context: Data?) -> UInt32? { LoopTags.tag(from: context) }
 }
