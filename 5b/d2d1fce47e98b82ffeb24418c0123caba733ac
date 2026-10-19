@@ -1,0 +1,37 @@
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/MessengerTests.swift
+  s_cc7d6cfac4ebeb::t_5a2f5432c52689 179
+  s_cc7d6cfac4ebeb::t_1aadf3e8c4386d 169,226,288,426-427
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_5d753355d29c15 173,180-181
+Entercom/Packages/EntercomKit/Sources/EntercomCore/ExpiringStore.swift
+  s_cc7d6cfac4ebeb::t_592fc47515f983 1-60
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Payloads.swift
+  s_cc7d6cfac4ebeb::t_b3a4ef31d4b7ac 76-91
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/ReliableTests.swift
+  s_cc7d6cfac4ebeb::t_8241484c2eed3d 159-168
+  s_cc7d6cfac4ebeb::t_1a747680b773c0 77-82,138-139,145,205-206
+  s_cc7d6cfac4ebeb::t_83cff1f709d1ca 1-76,83-137,140-144,146-158,169-204,207-260
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/PayloadTests.swift
+  s_cc7d6cfac4ebeb::t_1aadf3e8c4386d 20-33
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Messenger.swift
+  s_cc7d6cfac4ebeb::t_5ab1b9162726ec 28-33,37-39,41,78-86,96-105,146-149,228-230,238-240,243,245,347-356,403-443
+  s_cc7d6cfac4ebeb::t_c8e4966f4aa76b 444
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Envelope.swift
+  s_cc7d6cfac4ebeb::t_b3a4ef31d4b7ac 23-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5bd2d1fce47e98b82ffeb24418c0123caba733ac",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
