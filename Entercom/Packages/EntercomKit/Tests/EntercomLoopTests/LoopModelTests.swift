@@ -124,15 +124,56 @@ enum Fixtures {
 }
 
 /// In-memory stand-in for the Keychain so the file half of the store can be
-/// tested without touching the user's real keychain.
+/// tested without touching the user's real keychain. Can be told to fail
+/// writes or reads, and logs the calls that change it.
 final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
+    struct Failure: Error {}
+
     private let lock = NSLock()
     private var items: [String: Data] = [:]
+    private var _failWrites = false
+    private var _readError: Error?
+    private var _log: [String] = []
 
     var accounts: [String] { lock.withLock { Array(items.keys) } }
-    func read(account: String) throws -> Data? { lock.withLock { items[account] } }
-    func write(_ data: Data, account: String) throws { lock.withLock { items[account] = data } }
-    func deleteAll() throws { lock.withLock { items.removeAll() } }
+    var log: [String] { lock.withLock { _log } }
+    var failWrites: Bool {
+        get { lock.withLock { _failWrites } }
+        set { lock.withLock { _failWrites = newValue } }
+    }
+    var readError: Error? {
+        get { lock.withLock { _readError } }
+        set { lock.withLock { _readError = newValue } }
+    }
+
+    func read(account: String) throws -> Data? {
+        try lock.withLock {
+            if let _readError { throw _readError }
+            return items[account]
+        }
+    }
+
+    func write(_ data: Data, account: String) throws {
+        try lock.withLock {
+            guard !_failWrites else { throw Failure() }
+            _log.append("write \(account)")
+            items[account] = data
+        }
+    }
+
+    func deleteAll() throws {
+        lock.withLock {
+            _log.append("deleteAll")
+            items.removeAll()
+        }
+    }
+
+    func deleteAll(except account: String) throws {
+        lock.withLock {
+            _log.append("deleteAll except \(account)")
+            items = items.filter { $0.key == account }
+        }
+    }
 }
 
 @Suite struct LoopStoreTests {
@@ -204,6 +245,86 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
         try secrets.deleteAll()
         #expect(try store.load() == nil)
         #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent(KeychainLoopStore.fileName).path))
+    }
+
+    @Test func aFailedKeyWriteKeepsTheOldLoop() throws {
+        // Joining a new loop when the Keychain refuses the write must leave
+        // the device in its old loop, not in none.
+        let dir = Self.tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let secrets = MemoryKeyStorage()
+        let store = KeychainLoopStore(directory: dir, keys: secrets)
+        try store.save(Fixtures.loop)
+        secrets.failWrites = true
+        let next = Loop.create(name: "TREK", template: .trek, editor: NodeID(3))
+        #expect(throws: MemoryKeyStorage.Failure.self) { try store.save(next) }
+        #expect(try store.load() == Fixtures.loop)
+        #expect(secrets.accounts == [Fixtures.loopId.hex])
+    }
+
+    @Test func savingTheSameLoopDoesNotRewriteTheKey() throws {
+        // Config edits rewrite the JSON only; the key is never deleted and
+        // re-added (a failure in between would lose it).
+        let dir = Self.tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let secrets = MemoryKeyStorage()
+        let store = KeychainLoopStore(directory: dir, keys: secrets)
+        try store.save(Fixtures.loop)
+        secrets.failWrites = true
+        var edited = Fixtures.loop
+        edited.config = try edited.config.edited(by: NodeID(9), name: "EDITED")
+        try store.save(edited)
+        #expect(try store.load() == edited)
+        #expect(!secrets.log.contains("deleteAll"))
+        #expect(secrets.log.filter { $0.hasPrefix("write") } == ["write \(Fixtures.loopId.hex)"])
+    }
+
+    @Test func aNewLoopsKeyIsAddedBeforeTheOldOneGoes() throws {
+        let dir = Self.tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let secrets = MemoryKeyStorage()
+        let store = KeychainLoopStore(directory: dir, keys: secrets)
+        try store.save(Fixtures.loop)
+        let next = Loop.create(name: "TREK", template: .trek, editor: NodeID(3))
+        try store.save(next)
+        #expect(secrets.log.suffix(2) == ["write \(next.loopId.hex)", "deleteAll except \(next.loopId.hex)"])
+        #expect(!secrets.log.contains("deleteAll"))
+    }
+
+    @Test func aTransientKeyReadErrorKeepsTheConfig() throws {
+        // e.g. errSecInteractionNotAllowed before first unlock: not "no key".
+        let dir = Self.tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let secrets = MemoryKeyStorage()
+        let store = KeychainLoopStore(directory: dir, keys: secrets)
+        try store.save(Fixtures.loop)
+        secrets.readError = LoopStoreError.keychain(errSecInteractionNotAllowed)
+        #expect(throws: LoopStoreError.keychain(errSecInteractionNotAllowed)) { try store.load() }
+        #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent(KeychainLoopStore.fileName).path))
+        secrets.readError = nil
+        #expect(try store.load() == Fixtures.loop)
+    }
+
+    @Test func anUnreadableConfigFileIsAnErrorNotNoLoop() throws {
+        // Only "file not found" means no loop; anything else is rethrown so
+        // the app doesn't show L1 (and start a new loop) over a real one.
+        let dir = Self.tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = KeychainLoopStore(directory: dir, keys: MemoryKeyStorage())
+        try FileManager.default.createDirectory(
+            at: dir.appendingPathComponent(KeychainLoopStore.fileName), withIntermediateDirectories: true)
+        #expect(throws: (any Error).self) { try store.load() }
+    }
+
+    @Test func configIsWrittenWithFileProtection() {
+        #expect(KeychainLoopStore.writingOptions.contains(.atomic))
+        #expect(KeychainLoopStore.writingOptions.contains(.completeFileProtectionUntilFirstUserAuthentication))
+    }
+
+    @Test func keychainWriteUpdatesAnExistingItem() {
+        let update = KeychainKeyStorage.updateAttributes(Data([4, 5]))
+        #expect(update[kSecValueData as String] as? Data == Data([4, 5]))
+        #expect(update[kSecAttrAccessible as String] as? String == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
     }
 
     @Test func keychainItemIsThisDeviceOnlyAfterFirstUnlock() {
