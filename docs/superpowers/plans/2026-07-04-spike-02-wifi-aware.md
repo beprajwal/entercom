@@ -315,7 +315,7 @@ final class AwareSession {
                 stats.record(seq: chunk.seq, bytes: data.count,
                              sentAtNanos: chunk.sentAtNanos,
                              receivedAtNanos: DispatchTime.now().uptimeNanoseconds)
-                liveKbps = stats.kbps
+                liveKbps = stats.liveKbps(atNanos: DispatchTime.now().uptimeNanoseconds)
             }
         } catch {
             stats.close(expectedCount: expected, endedAtNanos: DispatchTime.now().uptimeNanoseconds)
