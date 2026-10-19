@@ -1,4 +1,5 @@
 import EntercomCore
+import EntercomLoop
 import SwiftUI
 
 /// Ride screen, zones top → bottom by falling glance frequency and rising
@@ -13,7 +14,7 @@ struct RideView: View {
             header
             RosterStrip(roster: model.roster)
             TrafficLCD(lines: model.traffic)
-            PresetGrid(enabled: model.canTalk) { model.send($0) }
+            PresetGrid(keys: model.presetKeys, enabled: model.canTalk) { model.send($0) }
             PTTPlate(
                 state: model.ptt, enabled: model.canTalk,
                 onDown: { model.pttDown() }, onUp: { model.pttUp() }
@@ -148,22 +149,24 @@ struct TrafficLCD: View {
     }
 }
 
-/// Zone C: 3 × 2 preset keys. Hazard is the only orange key.
+/// Zone C: 3 × 2 preset keys from the loop's template. The urgent key is
+/// the only orange one.
 struct PresetGrid: View {
+    let keys: [PresetKey]
     let enabled: Bool
-    let send: (Preset) -> Void
+    let send: (PresetKey) -> Void
 
-    private let rows: [[Preset]] = [[.stopping, .hazard, .regroup], [.puncture, .left, .right]]
+    private var rows: [[PresetKey]] { [Array(keys.prefix(3)), Array(keys.dropFirst(3).prefix(3))] }
 
     var body: some View {
         VStack(spacing: 10) {
-            ForEach(rows, id: \.self) { row in
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 10) {
-                    ForEach(row, id: \.self) { preset in
-                        Button(preset.label) { send(preset) }
+                    ForEach(Array(row.enumerated()), id: \.offset) { _, key in
+                        Button(key.label) { send(key) }
                             .buttonStyle(PlateButtonStyle(
-                                fill: preset.isUrgent ? Theme.urgent : Theme.key,
-                                ink: preset.isUrgent ? Theme.urgentInk : Theme.ink
+                                fill: key.urgent ? Theme.urgent : Theme.key,
+                                ink: key.urgent ? Theme.urgentInk : Theme.ink
                             ))
                     }
                 }

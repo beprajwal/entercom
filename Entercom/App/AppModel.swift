@@ -1,6 +1,8 @@
 import CoreBluetooth
+import CryptoKit
 import EntercomBLE
 import EntercomCore
+import EntercomLoop
 import EntercomMPC
 import EntercomVoice
 import Foundation
@@ -38,6 +40,23 @@ final class AppModel {
     private(set) var bluetoothDenied = false
 
     let nodeId = Settings.nodeId
+
+    /// The loop this device talks in. Every payload is sealed with its key
+    /// and the radios only link to its members.
+    /// TODO(M3-B): replace with the loop from `LoopStore` (L1 when there is
+    /// none: transports don't start) once the loop screens land. Until then
+    /// every dev build shares this hard-coded loop so devices still hear
+    /// each other — its key is in the source, so it is NOT private.
+    private(set) var loop = AppModel.devLoop
+    /// TODO(M3-B): remove with `loop`'s dev default.
+    private static let devLoop = Loop(
+        loopId: LoopID(Data(repeating: 0xDE, count: LoopID.size))!,
+        key: SymmetricKey(data: Data("entercom-dev-loop-key-not-secret".utf8)),
+        config: try! LoopConfig(name: "DEV LOOP", template: .ride, version: 1, editor: NodeID(0))
+    )
+
+    /// The Talk screen's keys: the active loop's template.
+    var presetKeys: [PresetKey] { loop.config.template.keys }
 
     private var transport: Transport?
     private var messenger: Messenger?
@@ -129,23 +148,27 @@ final class AppModel {
         sentLines = [:]
         pendingDeliveries = [:]
 
+        let cipher = LoopCipher(loop: loop)
+        let tags = LoopTags(sealer: cipher)
         let transport: Transport
         let ble: BLETransport?
         /// Links to a node through radios other than BLE (AUTO only).
         let otherRadios: @Sendable (NodeID) -> Int
         switch transportKind {
         case .auto:
-            let radio = BLETransport(nodeId: nodeId)
-            let composite = CompositeTransport([(MPCTransport(nodeId: nodeId), priority: 2), (radio, priority: 1)])
+            let radio = BLETransport(nodeId: nodeId, loopTags: tags)
+            let composite = CompositeTransport([
+                (MPCTransport(nodeId: nodeId, loopTags: tags), priority: 2), (radio, priority: 1),
+            ])
             (transport, ble) = (composite, radio)
             otherRadios = { [weak composite] node in composite?.linkCount(to: node, excludingMember: 1) ?? 0 }
         case .ble:
-            let radio = BLETransport(nodeId: nodeId)
+            let radio = BLETransport(nodeId: nodeId, loopTags: tags)
             (transport, ble, otherRadios) = (radio, radio, { _ in 0 })
         case .mpc:
-            (transport, ble, otherRadios) = (MPCTransport(nodeId: nodeId), nil, { _ in 0 })
+            (transport, ble, otherRadios) = (MPCTransport(nodeId: nodeId, loopTags: tags), nil, { _ in 0 })
         }
-        let messenger = Messenger(nodeId: nodeId, displayName: displayName, transport: transport)
+        let messenger = Messenger(nodeId: nodeId, displayName: displayName, transport: transport, sealer: cipher)
         // BLE's connection manager may drop a weak link for a stronger one,
         // but never one whose node nothing else reaches: no other radio
         // links to it, and no other neighbour's presence lists it.
@@ -187,14 +210,22 @@ final class AppModel {
             let who = Self.callSign(for: envelope.senderId, relayedBy: from, roster: roster)
             switch envelope.type {
             case .preset:
-                guard let preset = try? Preset.decode(envelope.payload) else { return }
+                guard let preset = try? TextPreset.decode(envelope.payload) else { return }
                 inArrivalOrder { [weak self] in
                     guard let self, self.messenger === messenger else { return }
-                    self.playback.enqueueSpeech(preset.spokenText, urgent: preset.isUrgent)
+                    // The urgent flag travels with the label: it preempts clips.
+                    self.playback.enqueueSpeech(preset.spokenText, urgent: preset.urgent)
                     let ageMs = Date().timeIntervalSince1970 * 1000 - Double(envelope.timestampMillis)
                     let caughtUp = ageMs > Self.catchUpAge * 1000
-                    self.log("\(who)" + (caughtUp ? " · CAUGHT UP" : "") + " · \(preset.label)", urgent: preset.isUrgent)
+                    self.log("\(who)" + (caughtUp ? " · CAUGHT UP" : "") + " · \(preset.label)", urgent: preset.urgent)
                 }
+            case .loopConfig:
+                // Last-writer-wins; the editor must be the authenticated sender.
+                guard let incoming = try? LoopConfigMessage.decode(envelope.payload),
+                      let next = try? loop.config.applying(incoming, sentBy: envelope.senderId) else { return }
+                loop.config = next
+                // TODO(M3-B): persist with LoopStore and show the edit on L5.
+                log("\(who) · KEYS UPDATED")
             case .voiceClip:
                 guard let clip = try? VoiceClip.decode(envelope.payload),
                       clip.codec == VoiceClip.codecOpus16kMono else { return }
@@ -309,7 +340,8 @@ final class AppModel {
         }
     }
 
-    func send(_ preset: Preset) {
+    func send(_ key: PresetKey) {
+        let preset = TextPreset(key)
         guard canTalk, let messenger else { return }
         Task {
             let result = try? await messenger.broadcast(.preset, payload: preset.payload)
@@ -317,12 +349,12 @@ final class AppModel {
             guard self.messenger === messenger else { return }
             guard let result, result.delivered > 0 else {
                 if let result { pendingDeliveries[result.msgId] = nil }
-                return log("YOU · \(preset.label) · NOT DELIVERED", urgent: preset.isUrgent)
+                return log("YOU · \(preset.label) · NOT DELIVERED", urgent: preset.urgent)
             }
             let stamp = Self.stamp()
             let partial = result.delivered < result.attempted ? " · \(result.delivered)/\(result.attempted)" : ""
-            let id = appendLine("\(stamp) YOU · \(preset.label)" + partial, urgent: preset.isUrgent)
-            let sent = SentPreset(lineId: id, stamp: stamp, label: preset.label, urgent: preset.isUrgent)
+            let id = appendLine("\(stamp) YOU · \(preset.label)" + partial, urgent: preset.urgent)
+            let sent = SentPreset(lineId: id, stamp: stamp, label: preset.label, urgent: preset.urgent)
             sentLines[result.msgId] = sent
             // Drop mappings for lines that scrolled out of the buffer.
             let live = Set(traffic.map(\.id))
