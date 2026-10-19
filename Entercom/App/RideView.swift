@@ -22,9 +22,12 @@ struct RideView: View {
         .padding(16)
         // The screen never scrolls, so cap text growth where it still fits.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .background(Theme.olive.ignoresSafeArea())
+        .background(Theme.surface.ignoresSafeArea())
         .sheet(isPresented: $showSettings) {
-            SettingsSheet(name: model.displayName, kind: model.transportKind) { name, kind in
+            SettingsSheet(
+                name: model.displayName, kind: model.transportKind,
+                appearance: Binding(get: { model.appearance }, set: { model.setAppearance($0) })
+            ) { name, kind in
                 model.apply(name: name, kind: kind)
                 showSettings = false
             }
@@ -36,7 +39,7 @@ struct RideView: View {
             Text("ENTERCOM")
                 .font(Theme.operatorFont(20, bold: true))
                 .tracking(5)
-                .foregroundStyle(Theme.paper)
+                .foregroundStyle(Theme.ink)
             Text(model.transportKind.label)
                 .font(Theme.machineFont(13))
                 .foregroundStyle(Theme.lcdText)
@@ -63,9 +66,9 @@ struct RosterStrip: View {
                 Text("NO PEERS")
                     .font(Theme.operatorFont(15))
                     .tracking(3)
-                    .foregroundStyle(Theme.paper.opacity(0.6))
+                    .foregroundStyle(Theme.inkMuted)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Chamfer(cut: 6).fill(Theme.oliveDark))
+                    .background(Chamfer(cut: 6).fill(Theme.panel))
             } else {
                 // Segment counts age without events; redraw every 5 s.
                 TimelineView(.periodic(from: .now, by: 5)) { _ in
@@ -90,9 +93,9 @@ struct RosterPlate: View {
 
     private var fill: Color {
         switch segments {
-        case 4...: Theme.fresh
-        case 2...: Theme.tan
-        default: Theme.signalOrange
+        case 4...: Theme.signalFresh
+        case 2...: Theme.signalStale
+        default: Theme.signalLost
         }
     }
 
@@ -105,20 +108,20 @@ struct RosterPlate: View {
             if entry.hops > 1 {
                 Text("·\(entry.hops)")
                     .font(Theme.machineFont(11))
-                    .foregroundStyle(Theme.lcdText)
+                    .foregroundStyle(Theme.hopBadge)
             }
             HStack(spacing: 2) {
                 ForEach(0..<4, id: \.self) { i in
                     Rectangle()
-                        .fill(i < segments ? fill : Theme.olive)
+                        .fill(i < segments ? fill : Theme.signalUnfilled)
                         .frame(width: 3, height: 18)
                 }
             }
         }
-        .foregroundStyle(Theme.paper)
+        .foregroundStyle(Theme.ink)
         .padding(.horizontal, 10)
         .frame(minHeight: 44)
-        .background(Chamfer(cut: 6).fill(Theme.oliveDark))
+        .background(Chamfer(cut: 6).fill(Theme.panel))
     }
 }
 
@@ -132,7 +135,7 @@ struct TrafficLCD: View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(lines) { line in
                 Text(line.text)
-                    .foregroundStyle(line.urgent ? Theme.signalOrange : Theme.lcdText)
+                    .foregroundStyle(line.urgent ? Theme.lcdUrgent : Theme.lcdText)
             }
         }
         .font(Theme.machineFont(14))
@@ -141,7 +144,7 @@ struct TrafficLCD: View {
         .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity, alignment: .bottomLeading)
         .clipped()
         .background(Theme.lcdGlass)
-        .overlay(Rectangle().stroke(Theme.oliveDark, lineWidth: 3))
+        .overlay(Rectangle().stroke(Theme.lcdBorder, lineWidth: 3))
     }
 }
 
@@ -159,7 +162,8 @@ struct PresetGrid: View {
                     ForEach(row, id: \.self) { preset in
                         Button(preset.label) { send(preset) }
                             .buttonStyle(PlateButtonStyle(
-                                fill: preset.isUrgent ? Theme.signalOrange : Theme.oliveLight
+                                fill: preset.isUrgent ? Theme.urgent : Theme.key,
+                                ink: preset.isUrgent ? Theme.urgentInk : Theme.ink
                             ))
                     }
                 }
@@ -194,17 +198,17 @@ struct PTTPlate: View {
                         .font(Theme.machineFont(16))
                     GeometryReader { geo in
                         Rectangle()
-                            .fill(Theme.paper)
+                            .fill(onAir ? Theme.urgentInk : Theme.pttInk)
                             .frame(width: geo.size.width * remaining / 10)
                     }
                     .frame(height: 6)
                     .padding(.horizontal, 24)
                 }
             }
-            .foregroundStyle(Theme.paper)
+            .foregroundStyle(onAir ? Theme.urgentInk : Theme.pttInk)
             .frame(maxWidth: .infinity, minHeight: 112)
-            .background(Chamfer(cut: 16).fill(onAir ? Theme.signalOrange : Theme.tan))
-            .background(Chamfer(cut: 16).fill(Theme.oliveDark).offset(y: pressed ? 0 : 4))
+            .background(Chamfer(cut: 16).fill(onAir ? Theme.urgent : Theme.pttFill))
+            .background(Chamfer(cut: 16).fill(Theme.panel).offset(y: pressed ? 0 : 4))
             .offset(y: pressed ? 4 : 0)
             .padding(.bottom, 4)
             .opacity(enabled || onAir ? 1 : 0.45)
