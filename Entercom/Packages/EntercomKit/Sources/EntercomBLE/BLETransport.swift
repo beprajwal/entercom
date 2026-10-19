@@ -294,6 +294,15 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
         links[id] = link
     }
 
+    /// Restarts the scan now instead of at the next evaluation (every few
+    /// seconds): a joiner that just put the loop on air finds its riders at
+    /// once — also after the pairing radio's own scan stopped, which on iOS
+    /// can leave this one's reports coalesced. No-op until powered on (the
+    /// power-on starts a scan anyway).
+    public func rescan() {
+        queue.async { [self] in restartScan() }
+    }
+
     private func restartScan() {
         guard let central, central.state == .poweredOn, !stopped else { return }
         central.stopScan()
