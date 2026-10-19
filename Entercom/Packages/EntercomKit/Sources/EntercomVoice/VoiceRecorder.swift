@@ -14,6 +14,7 @@ public final class VoiceRecorder {
 
     private let engine = AVAudioEngine()
     private var collector: SampleCollector?
+    private var hold: SessionHold?
 
     public init() {}
 
@@ -23,11 +24,11 @@ public final class VoiceRecorder {
         guard collector == nil else { return }
         // Hold the session while the mic is live: nothing else going idle
         // may deactivate it under the recording (that would cut it).
-        AudioSetup.acquire()
+        let hold = AudioSetup.acquire()
         let input = engine.inputNode
         let inputFormat = input.outputFormat(forBus: 0)
         guard let converter = AVAudioConverter(from: inputFormat, to: OpusCodec.pcmFormat) else {
-            AudioSetup.release()
+            AudioSetup.release(hold)
             throw RecorderError.converterUnavailable
         }
         let collector = SampleCollector(
@@ -39,10 +40,11 @@ public final class VoiceRecorder {
             try engine.start()
         } catch {
             input.removeTap(onBus: 0)
-            AudioSetup.release()
+            AudioSetup.release(hold)
             throw error
         }
         self.collector = collector
+        self.hold = hold
     }
 
     /// Builds the tap block outside main-actor isolation. A closure written
@@ -61,7 +63,8 @@ public final class VoiceRecorder {
         engine.stop()
         self.collector = nil
         let samples = collector.drain()
-        AudioSetup.release()
+        if let hold { AudioSetup.release(hold) }
+        hold = nil
         return samples
     }
 }
@@ -70,12 +73,13 @@ extension VoiceRecorder {
     /// How many leading samples of a recording to drop because they carry
     /// `earcon`, started at `playedAt` (`systemUptime`), when the recorder
     /// started at `recordingStartedAt` while it may still have sounded —
-    /// the listen-open beep before PTT. `margin` covers output latency and
-    /// the speaker's ring-out. The recorder starts at once (PTT feels
+    /// the listen-open beep before PTT. `margin` (150 ms) covers output
+    /// latency — Bluetooth routes add 100 ms and more — and the speaker's
+    /// ring-out. The recorder starts at once (PTT feels
     /// instant) and the beep is cut afterwards.
     public static func earconSamples(
         _ earcon: Earcon, playedAt: TimeInterval, recordingStartedAt: TimeInterval,
-        margin: TimeInterval = 0.04, sampleRate: Double = OpusCodec.sampleRate
+        margin: TimeInterval = 0.15, sampleRate: Double = OpusCodec.sampleRate
     ) -> Int {
         let end = playedAt + EarconSynth.targetDuration(of: earcon) + margin
         return max(0, Int(((end - recordingStartedAt) * sampleRate).rounded(.up)))

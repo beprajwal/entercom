@@ -20,9 +20,9 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
     /// Bumped on every schedule; a completion from an older schedule (one we
     /// stopped to resume elsewhere) is ignored.
     private var scheduleID = 0
-    /// Whether this output holds the audio session (from the first sound of
-    /// a run until the queue goes idle).
-    private var holdingSession = false
+    /// This output's audio session hold (from the first sound of a run
+    /// until the queue goes idle).
+    private var hold: SessionHold?
 
     public override init() {
         super.init()
@@ -184,17 +184,16 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
         // A running engine counts as session I/O: stop it before giving the
         // session back. `playClip` restarts it.
         engine.stop()
-        guard holdingSession else { return }
-        holdingSession = false
-        AudioSetup.release()
+        guard let hold else { return }
+        self.hold = nil
+        AudioSetup.release(hold)
     }
 
     private func holdSession() {
-        if holdingSession {
+        if let hold, AudioSetup.isCurrent(hold) {
             AudioSetup.activate() // a call or Siri may have deactivated it
         } else {
-            holdingSession = true
-            AudioSetup.acquire()
+            hold = AudioSetup.acquire() // none yet, or voided by a reset
         }
     }
 }
@@ -213,6 +212,11 @@ extension SystemAudioOutput: AVSpeechSynthesizerDelegate {
         speechDone = nil
         done?()
     }
+}
+
+/// One outstanding audio session hold (`AudioSetup.acquire`).
+public struct SessionHold: Sendable, Equatable {
+    let epoch: Int
 }
 
 /// Platform audio setup and permissions.
@@ -265,33 +269,42 @@ public enum AudioSetup {
 
     /// Outstanding session holds (see the type's doc).
     @MainActor public private(set) static var holds = 0
+    /// Bumped by `resetHolds()`: holds taken before it are void.
+    @MainActor private static var epoch = 0
 
     /// Media services were reset (iOS `mediaServicesWereResetNotification`):
     /// the session and every engine on it are new, so every hold is void.
-    /// Zeroes the count — a part that still thinks it holds one finds its
-    /// `release()` a no-op. The app then re-applies the category and
-    /// restarts what it needs (each restart takes a fresh hold).
+    /// Zeroes the count and starts a new epoch — a hold from before, given
+    /// back late, is ignored instead of counting against holds taken
+    /// since. The app then re-applies the category and restarts what it
+    /// needs (each restart takes a fresh hold).
     @MainActor public static func resetHolds() {
         holds = 0
+        epoch += 1
     }
+
+    /// Whether `hold` was taken since the last reset (still counts).
+    @MainActor public static func isCurrent(_ hold: SessionHold) -> Bool { hold.epoch == epoch }
 
     /// Whether anything holds the session (a sound playing, a mic live).
     @MainActor public static var isHeld: Bool { holds > 0 }
 
     /// Takes a hold and (re-)activates the session — a call, Siri or the
     /// last `release` may have left it inactive. Under `.duckOthers` this
-    /// dips the rider's music. Pair every call with one `release()`.
-    @MainActor public static func acquire() {
+    /// dips the rider's music. Give the returned hold back exactly once.
+    @MainActor public static func acquire() -> SessionHold {
         holds += 1
         #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
+        return SessionHold(epoch: epoch)
     }
 
     /// Gives a hold back. The last one deactivates the session (with
     /// `.notifyOthersOnDeactivation`, so the rider's music comes back up).
-    @MainActor public static func release() {
-        guard holds > 0 else { return }
+    /// A hold from before a reset is ignored.
+    @MainActor public static func release(_ hold: SessionHold) {
+        guard hold.epoch == epoch, holds > 0 else { return }
         holds -= 1
         guard holds == 0 else { return }
         #if os(iOS)
