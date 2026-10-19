@@ -1,0 +1,23 @@
+Entercom/Packages/EntercomKit/Sources/EntercomBLE/BLETransport.swift
+  s_cc7d6cfac4ebeb::t_093d6cef3d3a70 23,25-26,445-446,451-461,501,622
+Entercom/Packages/EntercomKit/Tests/EntercomBLETests/RadioMemoryTests.swift
+  s_cc7d6cfac4ebeb::t_093d6cef3d3a70 10,17-42
+Entercom/Packages/EntercomKit/Sources/EntercomBLE/RadioMemory.swift
+  s_cc7d6cfac4ebeb::t_093d6cef3d3a70 1,8-14,16,19-20,27,29,31-45,58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b9c7eeb2d5ba11462b3f9b1e39b91e76f8b276b6",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
