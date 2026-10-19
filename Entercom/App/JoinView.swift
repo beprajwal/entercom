@@ -13,47 +13,82 @@ struct JoinView: View {
     @State private var typed = ""
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                ScreenHeader(title: "JOIN A LOOP", back: { model.closeJoin() })
-                if case .confirm(let preview) = model.joinPhase {
+        if case .confirm(let preview) = model.joinPhase {
+            ScrollView {
+                VStack(spacing: 14) {
+                    ScreenHeader(title: "JOIN BY QR", back: { model.closeJoin() })
                     ConfirmJoinPanel(preview: preview, join: { Task { await model.confirmJoin() } }, cancel: {
                         model.cancelJoin()
                     })
-                } else {
-                    entry
                 }
+                .padding(16)
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity)
             }
-            .padding(16)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
-        }
-        .foregroundStyle(Theme.ink)
-        .background(Theme.surface.ignoresSafeArea())
-    }
-
-    @ViewBuilder private var entry: some View {
-        #if os(iOS)
-        SectionLabel("SCAN THE LOOP QR")
-        CameraSection(active: !model.joinPhase.isWorking) { model.scanned($0) }
-        #endif
-
-        SectionLabel("OR TYPE THE CODE")
-        LCDField(placeholder: "XXXX-XXXX-XXXX", text: $typed)
-            .onSubmit(join)
-        Button(model.joinPhase.isWorking ? "JOINING…" : "JOIN", action: join)
-            .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
-            .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty || model.joinPhase.isWorking)
-            .opacity(typed.trimmingCharacters(in: .whitespaces).isEmpty || model.joinPhase.isWorking ? 0.45 : 1)
-
-        if let lines = statusLines {
-            LCDReadout(lines: lines)
-        }
-        if model.joinPhase.isWorking {
-            Button("STOP") { model.cancelJoin() }
-                .buttonStyle(PlateButtonStyle())
+            .foregroundStyle(Theme.ink)
+            .background(Theme.surface.ignoresSafeArea())
+        } else {
+            // L4 as designed: header band · full-height viewfinder · code band.
+            VStack(spacing: 0) {
+                ScreenHeader(title: "JOIN BY QR", back: { model.closeJoin() })
+                    .padding(.horizontal, 24)
+                    .padding(.top, 16)
+                    .padding(.bottom, 16)
+                    .background(Theme.surface)
+                #if os(iOS)
+                CameraSection(active: !model.joinPhase.isWorking) { model.scanned($0) }
+                #else
+                Theme.lcdGlass.frame(maxHeight: .infinity)
+                    .overlay {
+                        Text("NO CAMERA ON THIS MAC · TYPE THE CODE BELOW")
+                            .font(Theme.machineFont(14))
+                            .foregroundStyle(Theme.lcdText)
+                            .padding(24)
+                    }
+                #endif
+                codeBand
+            }
+            .foregroundStyle(Theme.ink)
+            .background(Theme.lcdGlass.ignoresSafeArea())
         }
     }
+
+    /// Bottom band: "OR TYPE THE CODE", field and JOIN side by side, the
+    /// pairing note, then live status.
+    private var codeBand: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("OR TYPE THE CODE")
+                .font(Theme.operatorFont(13))
+                .tracking(3)
+            HStack(spacing: 10) {
+                LCDField(placeholder: "XXXX-XXXX-XXXX", text: $typed)
+                    .onSubmit(join)
+                Button(model.joinPhase.isWorking ? "…" : "JOIN", action: join)
+                    .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
+                    .frame(width: 96)
+                    .disabled(typedIsEmpty || model.joinPhase.isWorking)
+                    .opacity(typedIsEmpty || model.joinPhase.isWorking ? 0.45 : 1)
+            }
+            if let lines = statusLines {
+                LCDReadout(lines: lines)
+                if model.joinPhase.isWorking {
+                    Button("STOP") { model.cancelJoin() }
+                        .buttonStyle(PlateButtonStyle())
+                }
+            } else {
+                Text("Stay near the person who started the loop — the code pairs over the radio.")
+                    .font(Theme.machineFont(12))
+                    .foregroundStyle(Theme.inkMuted)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 20)
+        .padding(.bottom, 32)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
+    }
+
+    private var typedIsEmpty: Bool { typed.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private func join() {
         guard !model.joinPhase.isWorking else { return }
@@ -110,12 +145,13 @@ private struct CameraSection: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Group {
+        // Full-width, full-height viewfinder: dark glass, faint scan lines,
+        // centred 250 pt tan brackets with an orange scan line, LCD strip.
+        ZStack {
+            Theme.lcdGlass
             switch access {
             case .authorized:
                 QRScannerView(active: active, found: found)
-                    .overlay(CornerBrackets().stroke(Theme.primary, lineWidth: 4).padding(18))
-                    .background(Theme.lcdGlass)
             case .notDetermined:
                 Button("TURN ON CAMERA") {
                     Task {
@@ -124,21 +160,50 @@ private struct CameraSection: View {
                     }
                 }
                 .buttonStyle(PlateButtonStyle())
-                .padding(24)
+                .frame(maxWidth: 260)
             default:
                 VStack(spacing: 12) {
                     LCDReadout(lines: ["CAMERA OFF", "ALLOW IT IN SETTINGS, OR TYPE THE CODE"])
                     Button("OPEN SETTINGS") { openURL(URL(string: "app-settings:")!) }
                         .buttonStyle(PlateButtonStyle())
                 }
-                .padding(12)
+                .padding(24)
+            }
+            ScanLines().allowsHitTesting(false)
+            if access == .authorized {
+                ZStack {
+                    CornerBrackets().stroke(Theme.primary, style: StrokeStyle(lineWidth: 6, lineCap: .butt, lineJoin: .miter))
+                    Rectangle().fill(Theme.urgent).frame(height: 3).padding(.horizontal, 12)
+                }
+                .frame(width: 250, height: 250)
+                .allowsHitTesting(false)
             }
         }
-        .frame(maxWidth: .infinity)
-        .aspectRatio(1, contentMode: .fit)
-        .frame(maxWidth: 320)
-        .background(Chamfer(cut: 12).fill(Theme.panel))
-        .clipShape(Chamfer(cut: 12))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .overlay(alignment: .bottom) {
+            Text("POINT AT A RIDER'S LOOP CODE")
+                .font(Theme.machineFont(14))
+                .foregroundStyle(Theme.lcdText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Theme.lcdGlass)
+                .padding(24)
+        }
+    }
+}
+
+/// Faint horizontal scan lines over the viewfinder (2 pt dark every 4 pt).
+private struct ScanLines: View {
+    var body: some View {
+        Canvas { ctx, size in
+            var y: CGFloat = 0
+            while y < size.height {
+                ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 2)), with: .color(.black.opacity(0.12)))
+                y += 4
+            }
+        }
     }
 }
 
