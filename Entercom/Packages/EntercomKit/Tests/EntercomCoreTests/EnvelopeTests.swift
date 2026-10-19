@@ -42,6 +42,17 @@ import Testing
         #expect(try Envelope.decode(try e.encoded()) == e)
     }
 
+    @Test func presenceTypeRoundTrips() throws {
+        #expect(MessageType.presence.rawValue == 4)
+        var e = Self.sample
+        e.type = .presence
+        e.ttl = 8
+        e.payload = Presence.payload(displayName: "Prajwal")
+        let decoded = try Envelope.decode(try e.encoded())
+        #expect(decoded == e)
+        #expect(try Presence.decode(decoded.payload) == "Prajwal")
+    }
+
     @Test func rejectsTooShort() {
         #expect(throws: Envelope.DecodeError.tooShort) { try Envelope.decode(Data(Self.golden.prefix(31))) }
     }
