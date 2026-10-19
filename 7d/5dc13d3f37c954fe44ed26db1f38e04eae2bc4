@@ -1,0 +1,19 @@
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/RelayTests.swift
+  s_cc7d6cfac4ebeb::t_0b5c339d043476 337-355,358-359,369
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7d5dc13d3f37c954fe44ed26db1f38e04eae2bc4",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
