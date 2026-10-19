@@ -40,6 +40,7 @@ struct RootView: View {
                 model.pttUp()
             }
         }
+        .preferredColorScheme(model.appearance.colorScheme)
         #if os(macOS)
         // scenePhase barely changes on macOS; app activation is the cue.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -66,7 +67,7 @@ struct PermissionNotice: View {
                 .font(Theme.operatorFont(16))
                 .multilineTextAlignment(.center)
             Button("OPEN SETTINGS") { openURL(settingsURL) }
-                .buttonStyle(PlateButtonStyle(fill: Theme.tan, ink: Theme.oliveDark))
+                .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
                 .frame(maxWidth: 260)
             if bluetooth && !microphone {
                 Button("USE MPC", action: useMPC)
@@ -74,10 +75,10 @@ struct PermissionNotice: View {
                     .frame(maxWidth: 260)
             }
         }
-        .foregroundStyle(Theme.paper)
+        .foregroundStyle(Theme.ink)
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.olive.ignoresSafeArea())
+        .background(Theme.surface.ignoresSafeArea())
     }
 
     private var message: String {
