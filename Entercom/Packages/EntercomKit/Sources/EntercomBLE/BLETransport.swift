@@ -20,8 +20,9 @@ enum EntercomGATT {
 /// 1. Central connects, discovers the service, reads CTRL → peer node ID and
 ///    loop tag (`BLECtrl`: `nodeId(8) · loopTag(4)`, M3). A tag that isn't
 ///    one of ours (`LoopTags.accepts`) is another loop's phone: we disconnect
-///    and ignore that peripheral for the rest of this transport's life, so
-///    strangers never take a link slot.
+///    and ignore that peripheral for `ForeignPeers.ttl` (10 min), or until
+///    our advertised tag changes (UTC midnight), so strangers never take a
+///    link slot.
 /// 2. If the peer's node ID is *lower* than ours, the peer should be the
 ///    central (`BLELinkRules`): we disconnect and ignore that peripheral —
 ///    unless it has left us without a link for `LinkSelector.lonelyAfter`
@@ -81,9 +82,9 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     // Central-role state
     private var connecting: [UUID: CBPeripheral] = [:]
     private var ignored: Set<UUID> = []
-    /// Peripherals of another loop (CTRL tag mismatch): never connected
-    /// again by this transport, not even as a lonely fallback.
-    private var foreign: Set<UUID> = []
+    /// Peripherals of another loop (CTRL tag mismatch): not connected again,
+    /// not even as a lonely fallback, for 10 min or until our tag changes.
+    private var foreign: ForeignPeers<UUID>
     /// Every peripheral seen recently, for connecting it later, and when it
     /// was last heard. Its RSSI lives in `selector`.
     private var discovered: [UUID: (peripheral: CBPeripheral, seen: TimeInterval)] = [:]
@@ -135,6 +136,7 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
         self.nodeId = nodeId
         self.loopTags = loopTags
         self.selector = selector
+        foreign = ForeignPeers(tag: loopTags?.advertised())
         (events, continuation) = AsyncStream.makeStream(of: TransportEvent.self)
         super.init()
     }
@@ -322,6 +324,8 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     private func evaluateLinks() {
         guard !stopped, let central, central.state == .poweredOn else { return }
         let now = Self.now()
+        // A new UTC day (new tags): yesterday's strangers get another look.
+        foreign.note(tag: loopTags?.advertised())
         let held = centralPeers
         for p in held.values where p.state == .connected { p.readRSSI() }
         // Peers not heard for three intervals have probably left.
@@ -409,7 +413,7 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
         advertisementData: [String: Any], rssi RSSI: NSNumber
     ) {
         let id = p.identifier
-        guard !stopped, !foreign.contains(id) else { return }
+        guard !stopped, !foreign.contains(id, now: Self.now()) else { return }
         // CoreBluetooth reports 127 when RSSI isn't available.
         if RSSI.intValue != 127 { selector.observe(id, rssi: RSSI.intValue, from: .scan) }
         discovered[id] = (p, Self.now())
@@ -436,9 +440,9 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
         restartScan()
     }
 
-    /// Another loop's phone: not connected again by this transport.
+    /// Another loop's phone: not connected again for a while (`foreign`).
     private func markForeign(_ p: CBPeripheral) {
-        foreign.insert(p.identifier)
+        foreign.insert(p.identifier, now: Self.now())
         discovered[p.identifier] = nil
         selector.forget(p.identifier)
     }
@@ -481,9 +485,9 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
             case .malformed:
                 return abandon(p)
             case .foreignLoop:
-                // Another loop's phone: drop it for the whole session.
+                // Another loop's phone: leave it alone for a while.
                 markForeign(p)
-                return abandon(p, ignore: true)
+                return abandon(p)
             case .backOff(let peerNode):
                 peripheralNodes[p.identifier] = peerNode
                 selector.deferToPeer(p.identifier, now: now)
@@ -506,7 +510,7 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
         // skew beyond a day). Ignored like a foreign CTRL read.
         if (error as? CBATTError)?.code == .insufficientAuthorization {
             markForeign(p)
-            return abandon(p, ignore: true)
+            return abandon(p)
         }
         guard error == nil, let rx = self.characteristic(EntercomGATT.rx, of: p) else { return abandon(p) }
         p.setNotifyValue(true, for: rx)
