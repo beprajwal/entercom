@@ -18,7 +18,9 @@ A **loop** is the set of people who can hear each other. Someone starts a loop (
 | `template` | id (1 B) + 6 keys | RIDE / TREK / HOME / CUSTOM; each key = label ≤ 16 B + urgent flag; exactly one urgent |
 | `configVersion` | UInt32 + editor NodeID | last-writer-wins: higher version, then higher NodeID |
 
-- One active loop per device in M3. Storage: key in the Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so it works while locked after first unlock); the rest as JSON in Application Support.
+- One active loop per device in M3. Storage: key in the Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so it works while locked after first unlock); the rest as JSON in Application Support, written atomically with `.completeFileProtectionUntilFirstUserAuthentication`.
+- **The store never drops the key.** `save` of the same loop (a config edit) leaves the Keychain item alone; a new loop's key is added (add, or `SecItemUpdate` in place) *before* the JSON is rewritten, and other loops' keys are deleted only after the JSON names the new loop. `load` returns "no loop" only when the JSON file doesn't exist or the key is definitely missing (`errSecItemNotFound`); any other file or keychain error is rethrown and nothing is deleted.
+- **macOS:** the data-protection keychain (`kSecUseDataProtectionKeychain`) needs a signed build with an application-identifier entitlement (team signing / provisioning profile); unsigned or ad-hoc builds get `errSecMissingEntitlement` (-34018). Unit tests use an in-memory key storage.
 - Leaving deletes the key and the config.
 - With no loop, transports don't start; the app shows L1.
 
