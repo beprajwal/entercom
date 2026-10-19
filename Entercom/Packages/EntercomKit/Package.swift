@@ -1,0 +1,26 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+// EntercomKit — walkie-talkie slice libraries.
+// Dependency direction is enforced by target dependencies:
+// EntercomBLE / EntercomMPC / EntercomVoice → EntercomCore. Core imports
+// Foundation only (no CoreBluetooth, MultipeerConnectivity or AVFoundation).
+let package = Package(
+    name: "EntercomKit",
+    platforms: [.macOS(.v14), .iOS(.v17)],
+    products: [
+        .library(name: "EntercomCore", targets: ["EntercomCore"]),
+        .library(name: "EntercomBLE", targets: ["EntercomBLE"]),
+        .library(name: "EntercomMPC", targets: ["EntercomMPC"]),
+        .library(name: "EntercomVoice", targets: ["EntercomVoice"]),
+    ],
+    targets: [
+        .target(name: "EntercomCore"),
+        .target(name: "EntercomBLE", dependencies: ["EntercomCore"]),
+        .target(name: "EntercomMPC", dependencies: ["EntercomCore"]),
+        .target(name: "EntercomVoice", dependencies: ["EntercomCore"]),
+        .testTarget(name: "EntercomCoreTests", dependencies: ["EntercomCore"]),
+        .testTarget(name: "EntercomBLETests", dependencies: ["EntercomBLE"]),
+        .testTarget(name: "EntercomVoiceTests", dependencies: ["EntercomVoice"]),
+    ]
+)
