@@ -67,6 +67,18 @@ L1 no loop · L2 start a loop (name + WHAT'S IT FOR? picker) · L3 loop QR + gro
 Unit: invite encode/decode golden + base32 round trip; tamper/short/unknown-version rejection; AEAD round trip; wrong key / wrong loop tag / modified header (non-ttl) rejected; ttl change still authenticates; relays drop foreign-loop frames (simulator: two loops in one mesh never deliver or relay each other's frames); config LWW (concurrent edits converge); text preset encode/decode incl. urgent and 16-byte limit with UTF-8 boundary.
 Device: phone A starts a RIDE loop, phone B scans and joins, Mac pastes the code; presets/clips flow; a fourth device in a different loop nearby hears nothing and takes no BLE slot; editing keys on B updates A and the Mac; leave loop on the Mac → it stops hearing.
 
+## 7. Integration (M3 part A: protocol + radios)
+
+As built on branch `m3-integration`:
+
+- **Where sealing lives.** Core defines `PayloadSealer` (`overhead`, `seal(payload:header32:)`, `open(_:header32:now:)`, `tags(now:)`) and `PayloadSealError` (foreignLoop / authFailed / malformed / stale); Core stays Foundation-only. `LoopCipher` conforms in EntercomLoop (`LoopCipherError` is a typealias of `PayloadSealError`). `Messenger(sealer:)`: nil = M2 plaintext.
+- **Messenger.** Seals hello, presence, ACK, preset, clip and config against the final header (payloadLen = plaintext + 32). Every inbound frame is opened right after the header decode, before dedup, arrivals, roster or relay; a failure is counted in `sealFailures[reason]` and dropped, so a forged copy can't burn a genuine msgId. Relays and replays forward the sealed bytes (only ttl, CRC, replayed flag change). `maxPayload` = 65 535 − 32.
+- **Freshness.** Shared and reliable dedup remember msgIds **17 min** (cipher `maxAge` 14 min + 2 min future skew + margin), shared cap **16 384** (~16 msg/s for the whole window; only frames that opened are inserted, so strangers can't flush it). Store-and-forward stays at ≤ 10 min + 30 s by origin. Checked by `SealerConformanceTests`.
+- **Text presets.** `TextPreset` (flags · label) lives in Core; EntercomLoop adds `init(PresetKey)`. The 1-byte `Preset` is gone. `MessageType.loopConfig = 6` is reliable (acked, stored, replayed) and delivered as `.received`; the app applies it with `LoopConfig.applying(_:sentBy: envelope.senderId)`.
+- **Radios.** `LoopTags` (Core) holds the tags and the accept rule (tagged radio: tag ∈ `tags(now:)`; untagged: untagged peers only). BLE CTRL = `nodeId(8) · tag(4)`; a foreign tag on read → disconnect, ignored for the session (also as a lonely-fallback candidate); a foreign central's CTRL write is refused (`insufficientAuthorization`). MPC: discovery info `loop=<8 hex>`, invitation context = the inviter's tag (4 B), both checked; the advertiser is recreated when the advertised tag changes (checked every 60 s).
+- **Pairing on the radios.** `PairingRadio` (Core) is a separate BLE service (`E5C0DE02-0101-…`, ADVERT read / TX / RX) or MPC service type `entercom-pair`. Frames: `kind(1) · body`, kinds PAIR1 = 1, PAIR2 = 2, PAIR3 = 3, **REFUSED = 4** (one reason byte), so a joiner retries `busy` (every 2 s, fresh ephemeral key) and gives up on anything else. `PairingHost` / `PairingGuest` (EntercomLoop) drive `PairingInviter` / `PairingJoiner`; PBKDF2 per advertised nonce runs off the actor.
+- **Tests.** The simulator seals by default (real `LoopCipher`), so the relay, reliable and property suites run on sealed traffic; the property test also runs plaintext. Two loops on one air never deliver or relay each other's frames; concurrent config edits across a partition converge.
+
 ## Out of scope
 
 Multiple simultaneous loops, member removal/key rotation, short-code PAKE pairing, invite expiry.
