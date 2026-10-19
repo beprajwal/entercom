@@ -54,13 +54,24 @@ public struct BroadcastResult: Sendable, Equatable {
 ///   hold is what makes this prune: duplicates arriving during it mark more
 ///   links as served, and targets are chosen only when it ends;
 /// - the link to the originator itself (a direct peer with that node ID) is
-///   never sent to.
+///   never sent to;
+/// - **neighbour coverage**: if the first copy arrived from neighbour U (live,
+///   not a replay), links to nodes U lists as its own neighbours are skipped.
+///   U sent the message to every link of its own (minus ones it knew were
+///   served or covered, which hold it anyway), so they have it. Each node
+///   learns its direct neighbours' neighbour lists from their presence
+///   (`Presence`), forgets a list when that neighbour's link drops, and
+///   ignores one older than `Roster.maxAge`. A target whose node is unknown,
+///   or an upstream whose list is unknown, is never skipped. A replayed first
+///   copy went to one link only, so it covers nobody. Each node also floods
+///   a presence shortly after losing a link, so neighbours stop counting on
+///   a link that is gone.
 ///
 /// There is deliberately no count-based cancellation ("stay quiet after N
 /// duplicates"): a node with four or more neighbours can hear N duplicates
 /// while one neighbour is reachable only through it, and cancelling would
-/// strand that rider. Neighbour-coverage suppression (cancel only when every
-/// neighbour is known to be served) is deferred to M2.3.
+/// strand that rider. Neighbour coverage is safe where counting was not: it
+/// only skips nodes a specific upstream node is known to have sent to.
 ///
 /// Why: plain "forward once to every other link" makes a fully connected
 /// group of N send (N−1)² copies of every message (25 for six riders), all
@@ -197,6 +208,9 @@ public actor Messenger {
     private var reliableDedup = DedupCache(capacity: 2048, maxAge: 15 * 60)
     /// Links each recent message arrived on, so relays skip them.
     private var arrivals = ArrivalLinks()
+    /// Each direct neighbour's own neighbours, from its latest presence, and
+    /// when that was heard: the nodes it is known to send every relay to.
+    private var coverage: [NodeID: (nodes: Set<NodeID>, heardAt: TimeInterval)] = [:]
     /// A link-up presence is scheduled; further link-ups share it.
     private var linkUpPresencePending = false
     private var roster: Roster
@@ -362,13 +376,20 @@ public actor Messenger {
                 await self.sendHello(to: info.id)
                 self.taskFinished()
             }
-            scheduleLinkUpPresence()
+            scheduleTopologyPresence()
         case .linkDown(let id):
-            guard peers.removeValue(forKey: id) != nil else { return }
+            guard let peer = peers.removeValue(forKey: id) else { return }
             linkGenerations[id] = nil
             hellos[id] = nil
             order.removeAll { $0 == id }
+            // What that neighbour said about its links may be stale by the
+            // time it is back; wait for its next presence.
+            if let node = peer.nodeId, !peers.values.contains(where: { $0.nodeId == node }) {
+                coverage[node] = nil
+            }
             publishPeers()
+            // Our neighbours may be skipping that node on our behalf: tell them.
+            scheduleTopologyPresence()
         case .frame(let link, let data):
             framesHandled += 1
             receive(data, on: link)
@@ -411,7 +432,7 @@ public actor Messenger {
             // A type from a newer build: heard and relayed, never delivered,
             // and not a decode failure.
             if live { heard(raw.senderId, name: nil, hops: hops, now: now) }
-            relay(raw)
+            relay(raw, arrivedOn: link)
             return
         }
 
@@ -435,11 +456,15 @@ public actor Messenger {
             startReplay(to: link, peer: node, now: now)
             return // never forwarded
         case .presence:
-            guard let name = try? Presence.decode(envelope.payload) else {
+            guard let presence = try? Presence.decode(envelope.payload) else {
                 droppedFrames += 1
                 return
             }
-            if live { heard(envelope.senderId, name: name, hops: hops, now: now) }
+            if live { heard(envelope.senderId, name: presence.name, hops: hops, now: now) }
+            // Only a direct neighbour's list matters: copies arrive from neighbours.
+            if peers.values.contains(where: { $0.nodeId == envelope.senderId }) {
+                coverage[envelope.senderId] = presence.neighbours.map { (Set($0), now) }
+            }
         case .voiceClip, .preset:
             if live { heard(envelope.senderId, name: nil, hops: hops, now: now) }
             let from = peers[link] ?? Peer(link: link, nodeId: envelope.senderId)
@@ -463,7 +488,7 @@ public actor Messenger {
                 replayStore.modify(msgId, now: now) { $0.holders.insert(envelope.senderId) }
             }
         }
-        relay(raw)
+        relay(raw, arrivedOn: link)
     }
 
     private func heard(_ node: NodeID, name: String?, hops: Int, now: TimeInterval) {
@@ -500,36 +525,49 @@ public actor Messenger {
 
     // MARK: - Relay
 
-    /// Schedules the relay of a new `envelope`, unchanged but for
-    /// `ttl − 1`, by the rule in the type's doc comment. A ttl above
-    /// `defaultTTL` (never sent by us) is capped so a stray value can't
-    /// widen the flood.
-    private func relay(_ envelope: RawEnvelope) {
+    /// Schedules the relay of a new `envelope`, whose first copy came in on
+    /// `link`, unchanged but for `ttl − 1`, by the rule in the type's doc
+    /// comment. A ttl above `defaultTTL` (never sent by us) is capped so a
+    /// stray value can't widen the flood.
+    private func relay(_ envelope: RawEnvelope, arrivedOn link: LinkID) {
         guard envelope.ttl > 1 else { return }
         var copy = envelope
         copy.ttl = min(envelope.ttl, Self.defaultTTL) - 1
         guard let frame = try? copy.encoded() else { return }
         let msgId = envelope.msgId, sender = envelope.senderId
+        // A replay was sent to us alone: its sender covered no one else.
+        let upstream = envelope.isReplayed ? nil : peers[link]?.nodeId
         let delay = relayDelay()
         // Fire-and-forget for the same reason as hello: inbound handling must
         // not wait on any link's backpressure.
         pendingTasks += 1
         Task {
             if delay > .zero { try? await Task.sleep(for: delay) }
-            await self.finishRelay(msgId: msgId, sender: sender, frame: frame)
+            await self.finishRelay(msgId: msgId, sender: sender, upstream: upstream, frame: frame)
             self.taskFinished()
         }
     }
 
     /// After the relay wait: sends to the live links that still lack the
-    /// message. Targets are read now, so links that dropped or delivered a
-    /// copy meanwhile are skipped.
-    private func finishRelay(msgId: UInt64, sender: NodeID, frame: Data) async {
+    /// message. Targets (and `upstream`'s coverage) are read now, so links
+    /// that dropped or delivered a copy meanwhile are skipped.
+    private func finishRelay(msgId: UInt64, sender: NodeID, upstream: NodeID?, frame: Data) async {
         let served = arrivals.links(for: msgId)
-        let targets = order.filter { !served.contains($0) && peers[$0]?.nodeId != sender }
+        let covered = upstream.map { coverage(of: $0) } ?? []
+        let targets = order.filter { link in
+            guard !served.contains(link) else { return false }
+            guard let node = peers[link]?.nodeId else { return true } // unknown: never skipped
+            return node != sender && !covered.contains(node)
+        }
         // Best-effort: a failed hop is neither retried nor reported.
         let delivered = await send(frame, to: targets)
         addHolders(of: msgId, on: delivered)
+    }
+
+    /// The nodes `neighbour` is known to relay to, if its list is fresh.
+    private func coverage(of neighbour: NodeID) -> Set<NodeID> {
+        guard let entry = coverage[neighbour], monotonicSeconds() - entry.heardAt <= Roster.maxAge else { return [] }
+        return entry.nodes
     }
 
     private func taskFinished() { pendingTasks -= 1 }
@@ -715,10 +753,11 @@ public actor Messenger {
         try? await transport.send(frame, to: link)
     }
 
-    /// Presence after a link-up goes out once, `linkUpPresenceDelay` later,
-    /// however many links came up meanwhile — a node joining a group of N
-    /// raises N links at once, and each would otherwise flood its own presence.
-    private func scheduleLinkUpPresence() {
+    /// Presence after a link comes up or goes down goes out once,
+    /// `linkUpPresenceDelay` later, however many links changed meanwhile — a
+    /// node joining a group of N raises N links at once, and each would
+    /// otherwise flood its own presence. It carries our new neighbour list.
+    private func scheduleTopologyPresence() {
         guard !linkUpPresencePending else { return }
         linkUpPresencePending = true
         let delay = linkUpPresenceDelay
@@ -732,7 +771,11 @@ public actor Messenger {
     }
 
     private func broadcastPresence() async {
-        _ = try? await broadcast(.presence, payload: Presence.payload(displayName: displayName))
+        var neighbours: [NodeID] = []
+        for link in order {
+            if let node = peers[link]?.nodeId, !neighbours.contains(node) { neighbours.append(node) }
+        }
+        _ = try? await broadcast(.presence, payload: Presence.payload(displayName: displayName, neighbours: neighbours))
     }
 
     private func publishPeers() {
