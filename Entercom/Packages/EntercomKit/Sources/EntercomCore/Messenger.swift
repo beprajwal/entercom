@@ -78,10 +78,13 @@ public struct BroadcastResult: Sendable, Equatable {
 /// transport keeps its own per-link FIFO order.
 ///
 /// **Reliable tier.** Reliable types (`MessageType.isReliable`: presets) are
-/// acknowledged: a node that delivers one for the first time floods an
-/// `ack` naming its msgId, and the original sender — the only node holding
-/// that msgId in its sent table — counts distinct ackers and reports them as
-/// `.delivery` events. There are no retries: re-sending the same msgId
+/// acknowledged: a node that delivers one for the first time sends an `ack`
+/// naming its msgId — over the direct link with ttl 1 when the originator is
+/// a direct peer, else flooded with ttl = hops the message travelled + 1 —
+/// batching ACKs made within `ackWindow` into envelopes of up to
+/// `Ack.maxIds`. The original sender — the only node holding that msgId in
+/// its sent table — counts distinct ackers and reports them as `.delivery`
+/// events. There are no retries: re-sending the same msgId
 /// can't get past nodes that already have it (dedup), so it would never
 /// reach a rider who missed it. Voice and control traffic stay best-effort.
 ///
@@ -107,6 +110,13 @@ public actor Messenger {
     public static let defaultLinkUpPresenceDelay: Duration = .milliseconds(1500)
     /// Gap between frames replayed to a newly linked neighbour.
     public static let defaultReplayPacing: Duration = .milliseconds(10)
+    /// How long ACKs are gathered (per destination: one direct peer, or the
+    /// flood) before going out together in one envelope. A replay delivers
+    /// many presets back to back; this turns their ACKs into one message.
+    public static let defaultAckWindow: Duration = .milliseconds(300)
+    /// Bounds of the random extra wait added to each ACK batch, so riders
+    /// who received the same frame at once don't all transmit at once.
+    public static let ackJitterRange: ClosedRange<Duration> = .zero ... .milliseconds(300)
     /// How long reliable messages are tracked for ACKs: long enough for a
     /// rider who rode out of range to come back, short enough that a stale
     /// "hazard" isn't news.
@@ -131,8 +141,13 @@ public actor Messenger {
     static let expectedMinSegments = 2
 
     /// A uniformly random delay within `relayDelayRange`, at millisecond resolution.
-    public static func randomRelayDelay() -> Duration {
-        let low = relayDelayRange.lowerBound.components, high = relayDelayRange.upperBound.components
+    public static func randomRelayDelay() -> Duration { random(in: relayDelayRange) }
+
+    /// A uniformly random delay within `ackJitterRange`, at millisecond resolution.
+    public static func randomAckJitter() -> Duration { random(in: ackJitterRange) }
+
+    private static func random(in range: ClosedRange<Duration>) -> Duration {
+        let low = range.lowerBound.components, high = range.upperBound.components
         let lowMs = Int(low.seconds) * 1000 + Int(low.attoseconds / 1_000_000_000_000_000)
         let highMs = Int(high.seconds) * 1000 + Int(high.attoseconds / 1_000_000_000_000_000)
         return .milliseconds(Int.random(in: lowMs...highMs))
@@ -159,6 +174,8 @@ public actor Messenger {
     private let linkUpPresenceDelay: Duration
     private let runsPresenceTimer: Bool
     private let replayPacing: Duration
+    private let ackWindow: Duration
+    private let ackJitter: @Sendable () -> Duration
 
     private var peers: [LinkID: Peer] = [:]
     private var order: [LinkID] = []
@@ -179,6 +196,8 @@ public actor Messenger {
     private var replayStore = ExpiringStore<RawEnvelope>(
         capacity: Messenger.reliableCapacity, maxAge: Messenger.reliableMaxOriginAge
     )
+    /// Our ACKs not yet sent, by destination (see `queueAck`).
+    private var pendingAcks: [AckRoute: AckBatch] = [:]
     /// Our own reliable messages awaiting ACKs, by msgId.
     private var sentReliable = ExpiringStore<DeliveryTracking>(
         capacity: Messenger.reliableCapacity, maxAge: Messenger.reliableRetention
@@ -204,6 +223,8 @@ public actor Messenger {
     ///     presence goes out.
     ///   - runsPresenceTimer: whether `run()` floods presence every
     ///     `presenceInterval`. Tests turn it off and call `tickPresence()`.
+    ///   - ackWindow: how long ACKs to one destination are gathered into one envelope.
+    ///   - ackJitter: extra random wait per ACK batch; `randomAckJitter()` by default.
     public init(
         nodeId: NodeID,
         displayName: String,
@@ -214,7 +235,9 @@ public actor Messenger {
         presenceInterval: Duration = Messenger.presenceInterval,
         linkUpPresenceDelay: Duration = Messenger.defaultLinkUpPresenceDelay,
         runsPresenceTimer: Bool = true,
-        replayPacing: Duration = Messenger.defaultReplayPacing
+        replayPacing: Duration = Messenger.defaultReplayPacing,
+        ackWindow: Duration = Messenger.defaultAckWindow,
+        ackJitter: @escaping @Sendable () -> Duration = { Messenger.randomAckJitter() }
     ) {
         self.nodeId = nodeId
         self.displayName = displayName
@@ -226,6 +249,8 @@ public actor Messenger {
         self.linkUpPresenceDelay = linkUpPresenceDelay
         self.runsPresenceTimer = runsPresenceTimer
         self.replayPacing = replayPacing
+        self.ackWindow = ackWindow
+        self.ackJitter = ackJitter
         roster = Roster(localNode: nodeId)
         (events, continuation) = AsyncStream.makeStream(of: MessengerEvent.self)
     }
@@ -395,7 +420,7 @@ public actor Messenger {
             continuation.yield(.received(envelope, from: from))
             if envelope.type.isReliable {
                 store(raw, now: now, age: originAge)
-                sendAck(for: envelope.msgId)
+                queueAck(for: raw)
             }
         case .ack:
             guard let acked = try? Ack.decode(envelope.payload) else {
@@ -403,8 +428,8 @@ public actor Messenger {
                 return
             }
             if live { heard(envelope.senderId, name: nil, hops: hops, now: now) }
-            // A no-op unless the acked message is one of ours.
-            recordAck(of: acked, by: envelope.senderId, now: now)
+            // A no-op for msgIds that aren't ours.
+            for msgId in acked { recordAck(of: msgId, by: envelope.senderId, now: now) }
         }
         relay(raw)
     }
@@ -539,14 +564,62 @@ public actor Messenger {
         }
     }
 
-    /// Floods our ACK of `msgId` (implicitly to its original sender).
-    /// Fire-and-forget, like relays: inbound handling must not wait on any
-    /// link's backpressure.
-    private func sendAck(for msgId: UInt64) {
+    /// Where one of our ACKs goes: straight to the acked message's
+    /// originator when it is a direct peer, else into the flood.
+    private enum AckRoute: Hashable {
+        case direct(LinkID)
+        case flood
+    }
+
+    private struct AckBatch {
+        var msgIds: [UInt64]
+        /// Flood ttl: the largest any member needs (for a direct batch,
+        /// used only if the link is gone by the time it is sent).
+        var ttl: UInt8
+    }
+
+    /// Queues our ACK of the reliable message `raw` (implicitly to its
+    /// originator). A direct peer gets it over its own link with ttl 1;
+    /// otherwise it floods with ttl = hops the message travelled + 1 (capped
+    /// at `defaultTTL`) — enough to retrace its path, not the whole mesh.
+    /// ACKs to one destination within `ackWindow` (+ jitter) of the first
+    /// share envelopes of up to `Ack.maxIds`.
+    private func queueAck(for raw: RawEnvelope) {
+        let route: AckRoute = order.first { peers[$0]?.nodeId == raw.senderId }.map { .direct($0) } ?? .flood
+        let ttl = UInt8(min(Self.hops(ttl: raw.ttl) + 1, Int(Self.defaultTTL)))
+        if var batch = pendingAcks[route] {
+            batch.msgIds.append(raw.msgId)
+            batch.ttl = max(batch.ttl, ttl)
+            pendingAcks[route] = batch
+            return
+        }
+        pendingAcks[route] = AckBatch(msgIds: [raw.msgId], ttl: ttl)
+        let wait = ackWindow + ackJitter()
+        // Fire-and-forget, like relays: inbound handling must not wait on
+        // any link's backpressure.
         pendingTasks += 1
         Task {
-            _ = try? await self.broadcast(.ack, payload: Ack.payload(acking: msgId))
+            if wait > .zero { try? await Task.sleep(for: wait) }
+            await self.flushAcks(route)
             self.taskFinished()
+        }
+    }
+
+    private func flushAcks(_ route: AckRoute) async {
+        guard let batch = pendingAcks.removeValue(forKey: route) else { return }
+        var targets = order, ttl = batch.ttl
+        if case .direct(let link) = route, peers[link] != nil {
+            (targets, ttl) = ([link], 1)
+        }
+        for start in stride(from: 0, to: batch.msgIds.count, by: Ack.maxIds) {
+            let chunk = Array(batch.msgIds[start ..< min(start + Ack.maxIds, batch.msgIds.count)])
+            let envelope = Envelope(
+                type: .ack, ttl: ttl, msgId: UInt64.random(in: 0...UInt64.max), senderId: nodeId,
+                timestampMillis: wallClockMillis(), payload: Ack.payload(acking: chunk)
+            )
+            guard let frame = try? envelope.encoded() else { continue }
+            _ = dedup.insertIfNew(envelope.msgId, now: monotonicSeconds())
+            _ = await send(frame, to: targets)
         }
     }
 

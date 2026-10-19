@@ -218,10 +218,14 @@ final class MeshSim: Sendable {
     /// - Parameters:
     ///   - relayDelay: node number → its next relay wait.
     ///   - linkDelay: airtime of the directed link from → to.
+    ///   - replayPacing: gap between replayed frames.
+    ///   - ackWindow: how long each node gathers ACKs into one envelope.
     init(
         count: Int,
         relayDelay: @escaping @Sendable (_ node: Int) -> Duration = { _ in .zero },
-        linkDelay: @escaping @Sendable (_ from: Int, _ to: Int) -> Duration = { _, _ in .zero }
+        linkDelay: @escaping @Sendable (_ from: Int, _ to: Int) -> Duration = { _, _ in .zero },
+        replayPacing: Duration = Messenger.defaultReplayPacing,
+        ackWindow: Duration = .zero
     ) {
         let clock = clock
         let radio = SimRadio(linkDelay: linkDelay)
@@ -234,7 +238,8 @@ final class MeshSim: Sendable {
                 wallClockMillis: { clock.wallMillis },
                 relayDelay: { relayDelay(i) },
                 // Short link-up presence delay and no real timer: tests drive ticks themselves.
-                linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false
+                linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false,
+                replayPacing: replayPacing, ackWindow: ackWindow, ackJitter: { .zero }
             )
             return Node(
                 number: i, nodeId: NodeID(UInt64(i)), name: "N\(i)",
