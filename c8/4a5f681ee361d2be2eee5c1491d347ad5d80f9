@@ -1,0 +1,20 @@
+Entercom/App/LoopScreens.swift
+  s_cc7d6cfac4ebeb::t_3767766dbb1353 132-143,145,147-149,151-153,159,162
+  s_cc7d6cfac4ebeb::t_cc6a0cf29eb3cc 180-181,187-191,194
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c84a5f681ee361d2be2eee5c1491d347ad5d80f9",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
