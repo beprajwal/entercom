@@ -46,6 +46,7 @@ targets:
         UIAppFonts: [ChakraPetch-SemiBold.ttf, ChakraPetch-Bold.ttf, FragmentMono-Regular.ttf]
         NSBluetoothAlwaysUsageDescription: Entercom talks to nearby riders over Bluetooth.
         NSMicrophoneUsageDescription: Entercom records your voice while you hold the talk button.
+        NSCameraUsageDescription: Entercom scans a loop's QR code to join it.
         NSLocalNetworkUsageDescription: Entercom finds nearby riders over the local network.
         NSBonjourServices: [_entercom._tcp, _entercom._udp, _entercom-pair._tcp, _entercom-pair._udp]
         UIBackgroundModes: [bluetooth-central, bluetooth-peripheral, audio]

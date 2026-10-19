@@ -69,7 +69,7 @@ extension RootView {
         switch model.screen {
         case .noLoop: NoLoopView(model: model, openSettings: openSettings)
         case .startLoop: StartLoopView(model: model)
-        case .join: NoLoopView(model: model, openSettings: openSettings)
+        case .join: JoinView(model: model)
         case .showCode: ShowCodeView(model: model)
         case .talk, .loop, .editKeys: RideView(model: model)
         }
