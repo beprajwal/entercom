@@ -1,0 +1,21 @@
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_a0df654cd476dd 26,28-29,53,91,130,154-175
+Entercom/App/RideView.swift
+  s_cc7d6cfac4ebeb::t_a0df654cd476dd 14,54-56,58,62,70-77,82-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "760375bb6ec1b297eabbc0259d52a505c624fe9c",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
