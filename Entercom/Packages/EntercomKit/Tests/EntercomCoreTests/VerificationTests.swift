@@ -112,4 +112,40 @@ import Testing
         endA.stop()
         endB.stop()
     }
+
+    @Test func aLoweredTtlFirstCopyCannotStopTheRelay() async throws {
+        // ttl isn't authenticated: whoever holds a copy can hand it to us
+        // with ttl 1 before the genuine one arrives, so dedup would swallow
+        // the genuine copy and we'd never relay it on.
+        let (t, m, rec) = SealingTests.scripted()
+        #expect(try await Self.verified(Self.l1, as: 3, on: t, m))
+        #expect(try await Self.verified(Self.l2, as: 5, on: t, m))
+        t.emit(.frame(Self.l2, try SealingTests.sealedFrame(msgId: 60, sender: 9, ttl: 1)))
+        #expect(await rec.wait { MessengerTests.received($0).map(\.msgId) == [60] })
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(t.sent(msgId: 60).isEmpty)
+        // The genuine copy: not delivered again, but relayed after all.
+        t.emit(.frame(Self.l2, try SealingTests.sealedFrame(msgId: 60, sender: 9, ttl: 6)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(MessengerTests.received(await rec.events).map(\.msgId) == [60])
+        #expect(t.sent(msgId: 60) == [Self.l1])
+        let relayed = try #require(t.sent.first { MeshSim.msgId(of: $0.frame) == 60 })
+        #expect(try Envelope.decodeHeader(relayed.frame).ttl == 5)
+        // Once only: a third copy changes nothing.
+        t.emit(.frame(Self.l1, try SealingTests.sealedFrame(msgId: 60, sender: 9, ttl: 7)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(t.sent(msgId: 60) == [Self.l1])
+    }
+
+    @Test func aTtlOneFrameFromTheLinksOwnNodeIsNotSecondGuessed() async throws {
+        let (t, m, rec) = SealingTests.scripted()
+        #expect(try await Self.verified(Self.l1, as: 3, on: t, m))
+        #expect(try await Self.verified(Self.l2, as: 5, on: t, m))
+        // Node 5's own frame with ttl 1 (as a direct ACK goes): meant for us only.
+        t.emit(.frame(Self.l2, try SealingTests.sealedFrame(msgId: 62, sender: 5, ttl: 1)))
+        #expect(await rec.wait { MessengerTests.received($0).map(\.msgId) == [62] })
+        t.emit(.frame(Self.l1, try SealingTests.sealedFrame(msgId: 62, sender: 5, ttl: 6)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(t.sent(msgId: 62).isEmpty)
+    }
 }
