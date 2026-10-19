@@ -70,6 +70,23 @@ public enum Hello {
         guard let name = String(data: payload, encoding: .utf8) else { throw PayloadError.malformed }
         return name
     }
+
+    /// Sealed loops (M3): `recipient(8, big-endian) · name`. The hello is
+    /// addressed to the node at the other end of the link, so a hello
+    /// captured on one link can't verify a stranger's link to anyone else
+    /// (see `Messenger`, "Verified links").
+    public static func payload(displayName: String, recipient: NodeID) -> Data {
+        var w = ByteWriter()
+        w.u64(recipient.raw)
+        w.bytes(payload(displayName: displayName))
+        return w.data
+    }
+
+    public static func decode(bound payload: Data) throws -> (recipient: NodeID, name: String) {
+        var r = ByteReader(payload)
+        guard let recipient = r.u64(), let name = r.bytes(r.remaining) else { throw PayloadError.malformed }
+        return (NodeID(recipient), try decode(name))
+    }
 }
 
 /// Presence payload: `nameLen`(1) · name (UTF-8, ≤ 32 bytes) · `count`(1) ·

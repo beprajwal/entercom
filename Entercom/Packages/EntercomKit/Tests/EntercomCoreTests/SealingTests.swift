@@ -46,6 +46,14 @@ import Testing
         return (t, m, rec)
     }
 
+    /// Raises L1 and L2, named by the radio as nodes 3 and 4, and verifies
+    /// both with their nodes' hellos (see `VerificationTests`).
+    static func verifiedUp(on t: ScriptedTransport, _ m: Messenger) async throws -> Bool {
+        let one = try await VerificationTests.verified(l1, as: 3, on: t, m)
+        let two = try await VerificationTests.verified(l2, as: 4, on: t, m)
+        return one && two
+    }
+
     static func open(_ frame: Data, with cipher: LoopCipher = cipherA) throws -> (RawEnvelope, Data) {
         let raw = try Envelope.decodeHeader(frame)
         return (raw, try cipher.open(raw.payload, header32: frame.prefix(Envelope.headerSize), now: Date()))
@@ -69,8 +77,10 @@ import Testing
         #expect(await eventsB.wait { MessengerTests.received($0).map(\.payload) == [TextPreset.hazard.payload] })
         #expect(await eventsA.wait { ReliableTests.deliveries($0, of: result.msgId).last?.acked == 1 })
         _ = try await a.broadcast(.voiceClip, payload: try VoiceClip(packets: [Data([1, 2, 3])]).encoded())
+        _ = try await b.broadcast(.loopConfig, payload: Data("config".utf8))
         await a.tickPresence()
         #expect(await eventsB.wait { MessengerTests.received($0).count == 2 })
+        #expect(await eventsA.wait { MessengerTests.received($0).map(\.type) == [.loopConfig] })
         #expect(await eventsB.wait { events in
             events.contains { if case .rosterChanged(let r) = $0 { r.contains { $0.name == "Alice" } } else { false } }
         })
@@ -86,14 +96,100 @@ import Testing
                 try Self.cipherB.open(raw.payload, header32: frame.prefix(Envelope.headerSize), now: Date())
             }
         }
-        #expect(types == [.hello, .presence, .preset, .ack, .voiceClip])
+        #expect(types == [.hello, .presence, .preset, .ack, .voiceClip, .loopConfig])
         endA.stop()
         endB.stop()
     }
 
+    @Test func replayedStoredFramesGoOutSealedAndStillOpen() async throws {
+        // 1 – 2 send a preset and a config; 3 links to 2 later and gets
+        // both replayed: the stored sealed bytes, flagged, ttl − 1.
+        let sim = MeshSim(count: 3, replayPacing: .zero)
+        defer { sim.shutdown() }
+        sim.link([(1, 2)])
+        #expect(await sim.idle())
+        _ = try await sim[1].messenger.broadcast(.preset, payload: TextPreset.hazard.payload)
+        _ = try await sim[1].messenger.broadcast(.loopConfig, payload: Data("config".utf8))
+        #expect(await sim.idle())
+        sim.link([(2, 3)])
+        #expect(await sim.idle())
+        #expect(Set(await LoopMeshTests.received(sim[3]).map(\.type)) == [.preset, .loopConfig])
+
+        let replayed = sim.radio.transmissions.filter { $0.from == 2 && $0.to == 3 }
+            .compactMap { tx in (try? Envelope.decodeHeader(tx.frame)).map { (tx.frame, $0) } }
+            .filter { $0.1.isReplayed }
+        #expect(Set(replayed.compactMap { MessageType(rawValue: $0.1.rawType) }) == [.preset, .loopConfig])
+        for (frame, raw) in replayed {
+            #expect(raw.ttl == Messenger.defaultTTL - 1)
+            let plaintext = try MeshSim.loopSealer.open(raw.payload, header32: frame.prefix(Envelope.headerSize), now: Date(timeIntervalSince1970: TimeInterval(sim.clock.wallMillis) / 1000))
+            #expect(raw.payload.count == plaintext.count + LoopCipher.overhead)
+            #expect(raw.payload.range(of: plaintext) == nil)
+        }
+    }
+
+    @Test func aFrameSealedJustBeforeUtcMidnightOpensJustAfter() async throws {
+        // 23:59:59 UTC on day D, received at 00:00:01 on day D + 1: sealed
+        // under D's loop tag, which the receiver still accepts as yesterday's.
+        let midnight: UInt64 = 20_000 * 86_400_000
+        let receiverNow = midnight + 1_000
+        let t = ScriptedTransport()
+        let m = Messenger(
+            nodeId: NodeID(1), displayName: "Alice", transport: t,
+            wallClockMillis: { receiverNow }, relayDelay: { .zero },
+            linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false, replayPacing: .zero,
+            ackWindow: .zero, ackJitter: { .zero }, sealer: Self.cipherA
+        )
+        let rec = EventRecorder(m.events)
+        Task { await m.run() }
+        t.emit(.linkUp(LinkInfo(id: Self.l1, capabilities: Self.caps, peer: NodeID(3))))
+        t.emit(.frame(Self.l1, try Self.sealedFrame(
+            .hello, msgId: 1, sender: 3, ttl: 1, payload: Hello.payload(displayName: "N3", recipient: NodeID(1)),
+            timestampMillis: midnight - 2_000
+        )))
+        let beforeMidnight = midnight - 1_000
+        #expect(LoopCipher.epochDay(Date(timeIntervalSince1970: TimeInterval(beforeMidnight) / 1000)) == 19_999)
+        t.emit(.frame(Self.l1, try Self.sealedFrame(msgId: 2, sender: 3, timestampMillis: beforeMidnight)))
+        #expect(await rec.wait { MessengerTests.received($0).map(\.msgId) == [2] })
+        #expect(await m.sealFailures.isEmpty)
+    }
+
+    @Test func dedupOutlastsTheSealingWindowFromTheEarliestFirstSight() async throws {
+        // A clip stamped 2 min ahead (the most the cipher allows) is first
+        // seen at once and replayed 16 min later, when it is 14 min old by
+        // its stamp — the oldest the cipher still opens. Dedup must still
+        // know it. (The live window is widened so the clip reaches dedup:
+        // by default the 2-min rule would already have dropped it.)
+        let clock = ManualClock()
+        let t = ScriptedTransport()
+        let m = Messenger(
+            nodeId: NodeID(1), displayName: "Alice", transport: t,
+            monotonicSeconds: { clock.now }, wallClockMillis: { clock.wallMillis }, relayDelay: { .zero },
+            linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false, replayPacing: .zero,
+            ackWindow: .zero, ackJitter: { .zero }, sealer: Self.cipherA, liveMaxOriginAge: 30 * 60
+        )
+        let rec = EventRecorder(m.events)
+        Task { await m.run() }
+        #expect(try await VerificationTests.verified(Self.l1, as: 3, on: t, m))
+        let clip = try Self.sealedFrame(.voiceClip, msgId: 30, sender: 9, ttl: 7,
+                                        payload: try VoiceClip(packets: [Data([1])]).encoded(),
+                                        timestampMillis: clock.wallMillis + 119_500)
+        t.emit(.frame(Self.l1, clip))
+        #expect(await rec.wait { MessengerTests.received($0).map(\.msgId) == [30] })
+        clock.advance(by: 16 * 60 - 1)
+        // It does still open…
+        let raw = try Envelope.decodeHeader(clip)
+        _ = try Self.cipherA.open(raw.payload, header32: clip.prefix(Envelope.headerSize),
+                                  now: Date(timeIntervalSince1970: TimeInterval(clock.wallMillis) / 1000))
+        // …but isn't delivered twice.
+        t.emit(.frame(Self.l1, clip))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(MessengerTests.received(await rec.events).map(\.msgId) == [30])
+        #expect(await m.sealFailures.isEmpty)
+    }
+
     @Test func foreignLoopFramesAreDroppedCountedAndNeverRelayed() async throws {
         let (t, m, rec) = Self.scripted()
-        #expect(await MessengerTests.up([Self.l1, Self.l2], on: t, m))
+        #expect(try await Self.verifiedUp(on: t, m))
         // Another loop's hello, presence and preset, as its members would send them.
         t.emit(.frame(Self.l1, try Self.sealedFrame(.hello, msgId: 1, sender: 9, ttl: 1,
                                                    payload: Hello.payload(displayName: "Mallory"), cipher: Self.cipherB)))
@@ -106,15 +202,15 @@ import Testing
         #expect(await m.sealFailures == [.foreignLoop: 3])
         #expect(await m.droppedFrames == 0)
         #expect(MessengerTests.received(await rec.events).isEmpty)
-        #expect(await m.currentRoster.isEmpty)
-        #expect(await m.currentPeers.allSatisfy { $0.name == nil })
+        #expect(await !m.currentRoster.contains { $0.nodeId == NodeID(9) })
+        #expect(await m.currentPeers.map(\.name) == ["N3", "N4"])
         for msgId: UInt64 in 1...3 { #expect(t.sent(msgId: msgId).isEmpty) }
     }
 
     @Test func tamperedStaleAndPlaintextFramesAreDroppedByReason() async throws {
         let clock = ManualClock()
         let (t, m, rec) = Self.scripted(clock: clock)
-        #expect(await MessengerTests.up([Self.l1, Self.l2], on: t, m))
+        #expect(try await Self.verifiedUp(on: t, m))
 
         // Tampered ciphertext (last byte of the GCM tag).
         var tampered = try Self.sealedFrame(msgId: 10, sender: 9)
@@ -132,7 +228,7 @@ import Testing
 
         #expect(await m.sealFailures == [.authFailed: 2, .stale: 1, .malformed: 1])
         #expect(MessengerTests.received(await rec.events).isEmpty)
-        #expect(await m.currentRoster.isEmpty)
+        #expect(await !m.currentRoster.contains { $0.nodeId == NodeID(9) })
         for msgId: UInt64 in 10...14 { #expect(t.sent(msgId: msgId).isEmpty) }
 
         // A rejected copy doesn't burn the msgId: the genuine frame still lands.
@@ -144,7 +240,7 @@ import Testing
 
     @Test func relayedAndReplayedCopiesStillOpen() async throws {
         let (t, m, rec) = Self.scripted()
-        #expect(await MessengerTests.up([Self.l1, Self.l2], on: t, m))
+        #expect(try await Self.verifiedUp(on: t, m))
         t.emit(.frame(Self.l1, try Self.sealedFrame(msgId: 20, sender: 9, ttl: 5)))
         #expect(await rec.wait { MessengerTests.received($0).count == 1 })
         #expect(await idle(m) { t.emittedFrames })
@@ -159,7 +255,7 @@ import Testing
     @Test func payloadLimitLeavesRoomForTheSealingOverhead() async throws {
         let (t, m, _) = Self.scripted()
         #expect(m.maxPayload == Envelope.maxPayload - LoopCipher.overhead)
-        #expect(await MessengerTests.up([Self.l1], on: t, m))
+        #expect(try await Self.verifiedUp(on: t, m))
         _ = try await m.broadcast(.voiceClip, payload: Data(count: m.maxPayload))
         await #expect(throws: Envelope.EncodeError.payloadTooLarge(m.maxPayload + 1)) {
             try await m.broadcast(.voiceClip, payload: Data(count: m.maxPayload + 1))

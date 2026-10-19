@@ -20,8 +20,9 @@ enum EntercomGATT {
 /// 1. Central connects, discovers the service, reads CTRL → peer node ID and
 ///    loop tag (`BLECtrl`: `nodeId(8) · loopTag(4)`, M3). A tag that isn't
 ///    one of ours (`LoopTags.accepts`) is another loop's phone: we disconnect
-///    and ignore that peripheral for the rest of this transport's life, so
-///    strangers never take a link slot.
+///    and ignore that peripheral for `ForeignPeers.ttl` (10 min), or until
+///    our advertised tag changes (UTC midnight), so strangers never take a
+///    link slot.
 /// 2. If the peer's node ID is *lower* than ours, the peer should be the
 ///    central (`BLELinkRules`): we disconnect and ignore that peripheral —
 ///    unless it has left us without a link for `LinkSelector.lonelyAfter`
@@ -81,9 +82,9 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     // Central-role state
     private var connecting: [UUID: CBPeripheral] = [:]
     private var ignored: Set<UUID> = []
-    /// Peripherals of another loop (CTRL tag mismatch): never connected
-    /// again by this transport, not even as a lonely fallback.
-    private var foreign: Set<UUID> = []
+    /// Peripherals of another loop (CTRL tag mismatch): not connected again,
+    /// not even as a lonely fallback, for 10 min or until our tag changes.
+    private var foreign: ForeignPeers<UUID>
     /// Every peripheral seen recently, for connecting it later, and when it
     /// was last heard. Its RSSI lives in `selector`.
     private var discovered: [UUID: (peripheral: CBPeripheral, seen: TimeInterval)] = [:]
@@ -92,6 +93,9 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     /// Whether a node would be cut off if our link to it dropped (set by
     /// the app from Messenger and, in AUTO, the composite). Nil: every link may go.
     private var isSolePath: (@Sendable (NodeID) -> Bool)?
+    /// Whether the message layer has verified the node behind our links
+    /// (`Messenger.isVerified`). Nil: any link counts (M2 behaviour).
+    private var isVerified: (@Sendable (NodeID) -> Bool)?
 
     /// Central role: node ID of each peripheral whose CTRL we've read.
     private var peripheralNodes: [UUID: NodeID] = [:]
@@ -132,6 +136,7 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
         self.nodeId = nodeId
         self.loopTags = loopTags
         self.selector = selector
+        foreign = ForeignPeers(tag: loopTags?.advertised())
         (events, continuation) = AsyncStream.makeStream(of: TransportEvent.self)
         super.init()
     }
@@ -154,6 +159,18 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     /// must not block on an actor. Without one, no link is pinned.
     public func setSolePathCheck(_ check: @escaping @Sendable (NodeID) -> Bool) {
         queue.async { [self] in isSolePath = check }
+    }
+
+    /// Tells the transport which nodes the message layer has verified
+    /// (`Messenger.isVerified`: in a sealed loop, the node's own hello has
+    /// opened on a link to it). The CTRL node ID is only a claim, so the
+    /// one-link-per-node rules — refusing a higher-ID central we already
+    /// link to, not falling back to a lower-ID peripheral we already link
+    /// to — count only links to verified nodes: a stranger who connected
+    /// first claiming a member's ID can't keep the real member out. Called
+    /// on the BLE queue; must not block. Without one, every link counts.
+    public func setVerifiedCheck(_ check: @escaping @Sendable (NodeID) -> Bool) {
+        queue.async { [self] in isVerified = check }
     }
 
     public func stop() {
@@ -199,7 +216,10 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     /// it rolls over at UTC midnight by itself).
     private func ctrlValue() -> Data { BLECtrl.encode(node: nodeId, tag: loopTags?.advertised()) }
 
-    private func acceptsTag(_ tag: UInt32?) -> Bool { LoopTags.accepts(peerTag: tag, ours: loopTags) }
+    /// We hold a link to `node` and the message layer has verified `node`.
+    private func hasVerifiedLink(to node: NodeID) -> Bool {
+        links.values.contains { $0.peerNode == node } && (isVerified?(node) ?? true)
+    }
 
     private func linkUp(_ link: Link) {
         // Re-raising an existing link ID (e.g. re-subscribe) must not overwrite
@@ -304,6 +324,8 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     private func evaluateLinks() {
         guard !stopped, let central, central.state == .poweredOn else { return }
         let now = Self.now()
+        // A new UTC day (new tags): yesterday's strangers get another look.
+        foreign.note(tag: loopTags?.advertised())
         let held = centralPeers
         for p in held.values where p.state == .connected { p.readRSSI() }
         // Peers not heard for three intervals have probably left.
@@ -391,7 +413,7 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
         advertisementData: [String: Any], rssi RSSI: NSNumber
     ) {
         let id = p.identifier
-        guard !stopped, !foreign.contains(id) else { return }
+        guard !stopped, !foreign.contains(id, now: Self.now()) else { return }
         // CoreBluetooth reports 127 when RSSI isn't available.
         if RSSI.intValue != 127 { selector.observe(id, rssi: RSSI.intValue, from: .scan) }
         discovered[id] = (p, Self.now())
@@ -416,6 +438,13 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
         selector.linkDown(p.identifier)
         linkDown(Self.centralLinkID(p))
         restartScan()
+    }
+
+    /// Another loop's phone: not connected again for a while (`foreign`).
+    private func markForeign(_ p: CBPeripheral) {
+        foreign.insert(p.identifier, now: Self.now())
+        discovered[p.identifier] = nil
+        selector.forget(p.identifier)
     }
 
     private func abandon(_ p: CBPeripheral, ignore: Bool = false) {
@@ -444,26 +473,27 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
     public func peripheral(_ p: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         switch characteristic.uuid {
         case EntercomGATT.ctrl:
-            guard error == nil, let ctrl = BLECtrl.decode(characteristic.value) else { return abandon(p) }
-            guard acceptsTag(ctrl.tag) else {
-                // Another loop's phone: drop it for the whole session.
-                foreign.insert(p.identifier)
-                discovered[p.identifier] = nil
-                selector.forget(p.identifier)
-                return abandon(p, ignore: true)
-            }
-            let peerNode = ctrl.node
-            peripheralNodes[p.identifier] = peerNode
+            guard error == nil else { return abandon(p) }
+            let now = Self.now()
             // Lower node ID should be central. If the peer is lower, it will
             // connect to us instead: back off — unless it hasn't for too long
-            // and we still have no link to it (the lonely fallback).
-            if !BLELinkRules.centralIsExpected(us: nodeId, peer: peerNode) {
-                let now = Self.now()
-                guard selector.isLonely(p.identifier, now: now),
-                      !links.values.contains(where: { $0.peerNode == peerNode }) else {
-                    selector.deferToPeer(p.identifier, now: now)
-                    return abandon(p, ignore: true)
-                }
+            // and we still have no verified link to it (the lonely fallback).
+            switch BLELinkRules.onCtrlRead(
+                characteristic.value, us: nodeId, tags: loopTags, lonely: selector.isLonely(p.identifier, now: now),
+                verifiedLink: hasVerifiedLink(to:)
+            ) {
+            case .malformed:
+                return abandon(p)
+            case .foreignLoop:
+                // Another loop's phone: leave it alone for a while.
+                markForeign(p)
+                return abandon(p)
+            case .backOff(let peerNode):
+                peripheralNodes[p.identifier] = peerNode
+                selector.deferToPeer(p.identifier, now: now)
+                return abandon(p, ignore: true)
+            case .proceed(let peerNode):
+                peripheralNodes[p.identifier] = peerNode
             }
             p.writeValue(ctrlValue(), for: characteristic, type: .withResponse)
         case EntercomGATT.rx:
@@ -479,10 +509,8 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
         // The peripheral refused our tag: another loop after all (or a day
         // skew beyond a day). Ignored like a foreign CTRL read.
         if (error as? CBATTError)?.code == .insufficientAuthorization {
-            foreign.insert(p.identifier)
-            discovered[p.identifier] = nil
-            selector.forget(p.identifier)
-            return abandon(p, ignore: true)
+            markForeign(p)
+            return abandon(p)
         }
         guard error == nil, let rx = self.characteristic(EntercomGATT.rx, of: p) else { return abandon(p) }
         p.setNotifyValue(true, for: rx)
@@ -573,20 +601,18 @@ extension BLETransport: CBPeripheralManagerDelegate {
         for request in requests {
             switch request.characteristic.uuid {
             case EntercomGATT.ctrl:
-                if let ctrl = BLECtrl.decode(request.value), !acceptsTag(ctrl.tag) {
+                // A higher-ID central is a lonely fallback: refused if we
+                // already hold a verified link to that node (one link per pair).
+                switch BLELinkRules.onCtrlWrite(request.value, us: nodeId, tags: loopTags, verifiedLink: hasVerifiedLink(to:)) {
+                case .accept(let node):
+                    centralNodes[request.central.identifier] = node
+                    ctrlResult = ctrlResult ?? .success
+                case .foreignLoop:
                     // Another loop's central: refused, so it gives up the link.
                     ctrlResult = .insufficientAuthorization
-                } else if let node = BLECtrl.decode(request.value)?.node {
-                    // A higher-ID central is a lonely fallback: refused if we
-                    // already hold a link to that node (one link per pair).
-                    let linked = links.values.contains { $0.peerNode == node }
-                    if BLELinkRules.acceptsCentral(us: nodeId, central: node, linkedToCentral: linked) {
-                        centralNodes[request.central.identifier] = node
-                        ctrlResult = ctrlResult ?? .success
-                    } else {
-                        ctrlResult = .unlikelyError
-                    }
-                } else {
+                case .duplicate:
+                    ctrlResult = .unlikelyError
+                case .malformed:
                     ctrlResult = .invalidAttributeValueLength
                 }
             case EntercomGATT.tx:

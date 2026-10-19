@@ -21,7 +21,16 @@ import Testing
         let sim = MeshSim(count: 6, sealer: { $0 <= 3 ? MeshSim.loopSealer : Self.otherLoop })
         defer { sim.shutdown() }
         sim.link([(1, 2), (2, 3), (4, 5), (5, 6), (1, 4), (2, 5), (3, 6), (2, 4)])
-        #expect(await sim.settle())
+        // Only same-loop links verify (their hellos open): links into the
+        // other loop stay up on the radio but never become peers.
+        #expect(await eventually {
+            for node in sim.nodes {
+                let loop: Set<Int> = node.number <= 3 ? [1, 2, 3] : [4, 5, 6]
+                let peers = await node.messenger.currentPeers.compactMap { SimTransport.node(of: $0.link) }.sorted()
+                if peers != sim.radio.neighbours(of: node.number).filter(loop.contains) { return false }
+            }
+            return true
+        })
         #expect(await sim.idle())
         for node in sim.nodes { await node.messenger.tickPresence() }
         #expect(await sim.idle())
