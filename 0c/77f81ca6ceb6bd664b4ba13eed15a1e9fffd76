@@ -1,0 +1,23 @@
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/SystemAudioOutput.swift
+  s_cc7d6cfac4ebeb::t_ed8202d4d6cbc7 16-22,30-32,48-65,67,77-81,83,97,102-114,117-120,124-125,127,132-152,160-167
+  s_cc7d6cfac4ebeb::t_1d6f8fe711e357 211-217,235-238,245,249-250,256
+  s_cc7d6cfac4ebeb::t_261b225ff62402 168
+docs/superpowers/specs/2026-10-19-walkie-talkie-design.md
+  s_cc7d6cfac4ebeb::t_fc9efc11bcd912 116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0c77f81ca6ceb6bd664b4ba13eed15a1e9fffd76",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
