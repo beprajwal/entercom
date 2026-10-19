@@ -22,3 +22,15 @@ import Testing
         #expect(MPCDiscovery.tag(fromContext: nil) == nil)
     }
 }
+
+@Suite struct PairingDiscoveryTests {
+    @Test func advertisementTravelsAsHex() {
+        let ad = Data([0, 1, 0xAB, 0xFF, 9, 8, 7, 6, 5, 4, 3, 2])
+        #expect(MPCPairingRadio.hex(ad) == "0001abff0908070605040302")
+        #expect(MPCPairingRadio.data(hex: MPCPairingRadio.hex(ad)) == ad)
+        #expect(MPCPairingRadio.data(hex: "abc") == nil)
+        #expect(MPCPairingRadio.data(hex: "zz") == nil)
+        #expect(MPCPairingRadio.data(hex: nil) == nil)
+        #expect(MPCPairingRadio.serviceType.count <= 15) // Bonjour limit
+    }
+}
