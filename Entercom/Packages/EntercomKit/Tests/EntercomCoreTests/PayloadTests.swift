@@ -48,8 +48,15 @@ import Testing
 
     @Test func loopConfigIsTypeSixAndReliableLikePresets() {
         #expect(MessageType.loopConfig.rawValue == 6)
-        #expect(MessageType.allReliable == [.preset, .loopConfig])
+        #expect(MessageType.allReliable == [.preset, .loopConfig, .loopEnd])
         #expect(!MessageType.voiceClip.isReliable && !MessageType.ack.isReliable)
+    }
+
+    @Test func loopEndIsTypeSevenAndReliable() {
+        // M3.1 §8: the starter's signed "end for everyone" is acked, stored
+        // and replayed, so a member out of range still gets it later.
+        #expect(MessageType(rawValue: 7) == .loopEnd)
+        #expect(MessageType.loopEnd.isReliable)
     }
 
     @Test func ackIsACountThenBigEndianMsgIds() throws {
