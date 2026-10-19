@@ -126,8 +126,10 @@ public struct PairingInviter: Sendable {
 
     private let invite: Data
     private let kc: SymmetricKey
-    /// To advertise while in pairing mode (see `PairingSecret.pairingTag`).
+    /// The code's tag (see `PairingSecret.pairingTag`).
     public let pairingTag: Data
+    /// What to advertise while in pairing mode: `nonce · pairingTag`.
+    public let advertisement: Data
     public let issuedAt: Date
     public let pendingTimeout: TimeInterval
     /// Attempts charged so far (see the type doc).
@@ -140,7 +142,8 @@ public struct PairingInviter: Sendable {
     private var pending: Pending?
 
     /// - Parameters:
-    ///   - secret: derived from the code just shown (`PairingSecret(code:)`).
+    ///   - secret: derived from the code just shown and a fresh nonce
+    ///     (`PairingSecret(code:nonce: PairingSecret.randomNonce())`).
     ///   - issuedAt: when the code was shown; it expires `validity` later.
     ///   - pendingTimeout: injectable for tests.
     public init(
@@ -149,6 +152,7 @@ public struct PairingInviter: Sendable {
         invite = LoopInvite.encode(loop)
         kc = secret.kc
         pairingTag = secret.pairingTag
+        advertisement = secret.advertisement
         self.issuedAt = issuedAt
         self.pendingTimeout = pendingTimeout
     }
@@ -207,10 +211,14 @@ public struct PairingInviter: Sendable {
     }
 }
 
-/// The joiner's half: built from the typed code, sends PAIR1, opens PAIR2,
-/// answers with PAIR3. Decrypting PAIR2 is the proof both sides knew the
-/// code; the joiner then stores the loop and sends PAIR3 so the inviter can
-/// retire the code.
+/// The joiner's half: built from the typed code and the nonce read from the
+/// inviter's advertisement; sends PAIR1, opens PAIR2, answers with PAIR3.
+/// Decrypting PAIR2 is the proof both sides knew the code.
+///
+/// `receivePair2` commits nothing. The app shows `loop.preview` ("JOIN
+/// SUNDAY RIDE (RIDE)?", L4); on confirm it saves the loop and sends PAIR3
+/// so the inviter can count the join and retire the code; on cancel it
+/// drops both (the inviter's session times out and the code stays open).
 public struct PairingJoiner: Sendable {
     private let kc: SymmetricKey
     private let ephemeral: Curve25519.KeyAgreement.PrivateKey
@@ -225,7 +233,8 @@ public struct PairingJoiner: Sendable {
     /// found a peer advertising this code's `PairingSecret.pairingTag`.
     public var pair1: Data { ephemeral.publicKey.rawRepresentation }
 
-    /// The loop from the invite, and the PAIR3 to send back.
+    /// The loop from the invite (not saved: confirm `loop.preview` first),
+    /// and the PAIR3 to send once the user confirms.
     public func receivePair2(_ pair2: Data) throws(PairingError) -> (loop: Loop, pair3: Data) {
         let bytes = Data(pair2)
         guard bytes.count >= PairingCrypto.publicKeySize + 12 + 16 else { throw .malformed }
@@ -244,5 +253,41 @@ public struct PairingJoiner: Sendable {
         // or version skew, not an attack.
         guard let loop = try? LoopInvite.decode(plaintext) else { throw .malformed }
         return (loop, PairingCrypto.confirmation(kp))
+    }
+}
+
+/// What the joiner is shown before committing to a loop (L4 confirm):
+/// enough to recognise it, nothing secret.
+public struct LoopPreview: Hashable, Sendable {
+    public let name: String
+    public let templateId: TemplateID
+    public let keyLabels: [String]
+    public let urgentLabel: String
+
+    public init(_ loop: Loop) {
+        name = loop.config.name
+        templateId = loop.config.template.id
+        keyLabels = loop.config.template.keys.map(\.label)
+        urgentLabel = loop.config.template.keys.first(where: \.urgent)?.label ?? ""
+    }
+
+    /// "JOIN SUNDAY RIDE (RIDE)?"
+    public var confirmPrompt: String { "JOIN \(name) (\(templateId.displayName))?" }
+}
+
+extension Loop {
+    /// For the joiner's confirm screen.
+    public var preview: LoopPreview { LoopPreview(self) }
+}
+
+extension TemplateID {
+    /// Upper-case name as shown on the screens.
+    public var displayName: String {
+        switch self {
+        case .ride: "RIDE"
+        case .trek: "TREK"
+        case .home: "HOME"
+        case .custom: "CUSTOM"
+        }
     }
 }

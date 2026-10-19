@@ -69,30 +69,77 @@ public struct PairingCode: Hashable, Sendable, CustomStringConvertible {
     public var description: String { grouped }
 }
 
-/// What both sides derive from the typed code before any radio traffic:
-/// `Kc = PBKDF2-HMAC-SHA256(code, "entercom-pair-v1", 600 000, 32 B)` and
-/// `pairingTag = HMAC-SHA256(Kc, "entercom-pair")[0..<4]`.
+/// What both sides derive from the typed code and the inviter's per-code
+/// nonce before any radio traffic:
+/// `Kc = PBKDF2-HMAC-SHA256(code, "entercom-pair-v1" · nonce, 600 000, 32 B)`
+/// and `pairingTag = HMAC-SHA256(Kc, "entercom-pair")[0..<4]`.
+///
+/// The inviter draws a fresh 8-byte `nonce` with each code and advertises
+/// `advertisement = nonce · pairingTag` (BLE CTRL value / MPC discovery
+/// info). The joiner reads the nonce from each advertising phone, derives
+/// `Kc` for (typed code, that nonce) and keeps the phone whose tag matches.
+/// The nonce makes every code's PBKDF2 unique, so no precomputed table over
+/// the 2^60 codes is reusable from one code to the next.
 ///
 /// PBKDF2 is deliberately slow (CryptoKit has no scrypt/Argon2 and we take
-/// no third-party crypto), so someone who records a failed impostor
-/// handshake pays 600 000 HMACs per guess of a 60-bit code. Derive it off
-/// the main actor: it takes a noticeable fraction of a second on a phone.
+/// no third-party crypto). What it protects against:
+/// - A passive listener sees `nonce · pairingTag` and can test code guesses
+///   offline against the 32-bit tag. That is a filter, not a confirmation
+///   (~2^28 codes share any tag), and each guess costs 600 000 HMACs over a
+///   2^60 space — about 2^60 × 600k ≈ 2^79.2 HMACs to sweep, infeasible for
+///   a code that dies in 10 minutes.
+/// - Someone who records a failed impostor handshake can confirm guesses
+///   against PAIR2 at the same per-guess cost (see `PairingInviter`).
+///
+/// Derive it off the main actor: it takes a noticeable fraction of a second
+/// on a phone.
 public struct PairingSecret: Sendable {
     public static let defaultIterations: UInt32 = 600_000
-    public static let salt = Data("entercom-pair-v1".utf8)
+    public static let saltPrefix = Data("entercom-pair-v1".utf8)
+    public static let nonceSize = 8
+    public static let tagSize = 4
+    /// `nonce(8) · pairingTag(4)`.
+    public static let advertisementSize = nonceSize + tagSize
 
     public let kc: SymmetricKey
-    /// Advertised by the inviter (BLE CTRL value / MPC discovery info) so the
-    /// joiner can find the right phone among many without revealing the code.
+    /// The inviter's per-code nonce, part of the PBKDF2 salt.
+    public let nonce: Data
+    /// Lets the joiner find the right phone among many without revealing
+    /// the code.
     public let pairingTag: Data
 
-    /// - Parameter iterations: injectable so tests stay fast; production uses
-    ///   the default.
-    public init(code: PairingCode, iterations: UInt32 = defaultIterations) {
+    /// - Parameters:
+    ///   - nonce: the inviter's `randomNonce()` (inviter side) or the one
+    ///     read from an advertisement (joiner side). Must be `nonceSize` bytes.
+    ///   - iterations: injectable so tests stay fast; production uses the
+    ///     default.
+    public init(code: PairingCode, nonce: Data, iterations: UInt32 = defaultIterations) {
+        precondition(nonce.count == Self.nonceSize, "a pairing nonce is 8 bytes")
         // Inputs are fixed-size and valid; CommonCrypto can't fail here.
-        let kcBytes = try! Self.pbkdf2(password: Data(code.value.utf8), salt: Self.salt, iterations: iterations, length: 32)
+        let kcBytes = try! Self.pbkdf2(
+            password: Data(code.value.utf8), salt: Self.saltPrefix + nonce, iterations: iterations, length: 32
+        )
         kc = SymmetricKey(data: kcBytes)
-        pairingTag = Data(HMAC<SHA256>.authenticationCode(for: Data("entercom-pair".utf8), using: kc)).prefix(4)
+        self.nonce = Data(nonce)
+        pairingTag = Data(HMAC<SHA256>.authenticationCode(for: Data("entercom-pair".utf8), using: kc)).prefix(Self.tagSize)
+    }
+
+    /// A fresh per-code nonce from the system CSPRNG.
+    public static func randomNonce() -> Data { randomBytes(nonceSize) }
+
+    /// What the inviter advertises in pairing mode: `nonce · pairingTag`.
+    public var advertisement: Data { nonce + pairingTag }
+
+    /// Splits an advertisement; nil unless it is exactly 12 bytes.
+    public static func parseAdvertisement(_ data: Data) -> (nonce: Data, pairingTag: Data)? {
+        guard data.count == advertisementSize else { return nil }
+        let bytes = Data(data)
+        return (bytes.prefix(nonceSize), bytes.suffix(tagSize))
+    }
+
+    /// Whether `advertisement` is this secret's (same nonce and tag).
+    public func matches(advertisement: Data) -> Bool {
+        safeCompare(Data(advertisement), self.advertisement)
     }
 
     struct PBKDF2Error: Error { let status: Int32 }
