@@ -141,7 +141,7 @@ import Testing
         let t = ScriptedTransport()
         let m = Messenger(
             nodeId: NodeID(1), displayName: "Alice", transport: t,
-            monotonicSeconds: { clock.now }, relayDelay: { .zero },
+            monotonicSeconds: { clock.now }, wallClockMillis: { clock.wallMillis }, relayDelay: { .zero },
             linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false, replayPacing: .zero
         )
         let rec = EventRecorder(m.events)
@@ -154,7 +154,8 @@ import Testing
     }
 
     static func frame(
-        _ type: MessageType = .preset, msgId: UInt64, sender: UInt64, ttl: UInt8 = 8, payload: Data? = nil
+        _ type: MessageType = .preset, msgId: UInt64, sender: UInt64, ttl: UInt8 = 8, payload: Data? = nil,
+        flags: UInt8 = 0, timestampMillis: UInt64 = wallNowMillis()
     ) throws -> Data {
         let body: Data
         if let payload {
@@ -167,7 +168,8 @@ import Testing
             }
         }
         return try Envelope(
-            type: type, ttl: ttl, msgId: msgId, senderId: NodeID(sender), timestampMillis: 0, payload: body
+            type: type, ttl: ttl, flags: flags, msgId: msgId, senderId: NodeID(sender),
+            timestampMillis: timestampMillis, payload: body
         ).encoded()
     }
 
@@ -334,13 +336,14 @@ import Testing
         let (t, m, rec) = Self.scripted(clock: clock)
         let l1 = LinkID("L1"), l2 = LinkID("L2")
         #expect(await Self.up([l1], on: t, m))
-        t.emit(.frame(l1, try Self.frame(msgId: 801, sender: 9)))
+        t.emit(.frame(l1, try Self.frame(msgId: 801, sender: 9, timestampMillis: clock.wallMillis)))
         #expect(await rec.wait { MessengerTests.received($0).count == 1 })
         clock.advance(by: 300)
-        t.emit(.frame(l1, try Self.frame(msgId: 802, sender: 9)))
+        t.emit(.frame(l1, try Self.frame(msgId: 802, sender: 9, timestampMillis: clock.wallMillis)))
         #expect(await rec.wait { MessengerTests.received($0).count == 2 })
         #expect(await idle(m) { t.emittedFrames })
-        clock.advance(by: 301) // 801 is 601 s old, 802 is 301 s old
+        // 801 is 631 s old (past retention plus the 30 s skew allowance), 802 is 331 s old.
+        clock.advance(by: 331)
 
         #expect(await Self.up([l2], on: t, m))
         #expect(await idle(m) { t.emittedFrames })
@@ -441,5 +444,80 @@ import Testing
         t.release(l2)
         #expect(await idle(m) { t.emittedFrames })
         #expect(Self.sent(t, on: l2, type: .preset).isEmpty)
+    }
+
+    // MARK: - Stale re-delivery (review #1)
+
+    /// Raises `link` and has its peer `peer` say hello on it.
+    static func upWithHello(_ link: LinkID, peer: UInt64, on t: ScriptedTransport, _ m: Messenger) async throws -> Bool {
+        guard await Self.up([link], on: t, m) else { return false }
+        t.emit(.frame(link, try Self.frame(.hello, msgId: UInt64.random(in: 1...UInt64.max), sender: peer, ttl: 1)))
+        return await eventually { await m.currentPeers.contains { $0.link == link && $0.nodeId == NodeID(peer) } }
+    }
+
+    /// Our own ACKs of `msgId`, as distinct ACK envelopes (by their msgId).
+    static func ownAckEnvelopes(_ t: ScriptedTransport, acking msgId: UInt64) -> Set<UInt64> {
+        Set(t.sent.compactMap { sent -> UInt64? in
+            guard let e = try? Envelope.decode(sent.frame), e.type == .ack, e.senderId == NodeID(1),
+                  (try? Ack.decode(e.payload)) == msgId else { return nil }
+            return e.msgId
+        })
+    }
+
+    @Test func presetForgottenBySharedDedupIsNotDeliveredAgain() async throws {
+        let (t, m, rec) = Self.scripted()
+        let l1 = LinkID("L1")
+        #expect(await Self.up([l1], on: t, m))
+        t.emit(.frame(l1, try Self.frame(msgId: 700, sender: 9)))
+        #expect(await rec.wait { MessengerTests.received($0).count == 1 })
+        // More than the shared dedup holds (500) of other traffic pushes 700 out of it.
+        for id in (10_000 as UInt64)..<10_600 { t.emit(.frame(l1, try Self.frame(.presence, msgId: id, sender: 8))) }
+        #expect(await idle(m) { t.emittedFrames })
+
+        // A neighbour replays it (one hop further on).
+        t.emit(.frame(l1, try Self.frame(msgId: 700, sender: 9, ttl: 7)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(MessengerTests.received(await rec.events).map(\.msgId) == [700])
+        #expect(Self.ownAckEnvelopes(t, acking: 700).count == 1)
+    }
+
+    @Test func presetPastRetentionByOriginAgeIsDroppedEntirely() async throws {
+        let clock = ManualClock()
+        let (t, m, rec) = Self.scripted(clock: clock)
+        let l1 = LinkID("L1"), l2 = LinkID("L2"), l3 = LinkID("L3")
+        #expect(await Self.up([l1, l2], on: t, m))
+        clock.advance(by: 700)
+        let stale = clock.wallMillis - 631_000 // retention + 30 s skew + 1 s
+        t.emit(.frame(l1, try Self.frame(msgId: 710, sender: 9, timestampMillis: stale)))
+        t.emit(.frame(l1, try Self.frame(msgId: 711, sender: 9, timestampMillis: clock.wallMillis - 620_000)))
+        #expect(await rec.wait { MessengerTests.received($0).count == 1 })
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(MessengerTests.received(await rec.events).map(\.msgId) == [711]) // within the skew allowance
+        #expect(t.sent(msgId: 710).isEmpty) // not relayed
+        #expect(Self.ownAckEnvelopes(t, acking: 710).isEmpty)
+
+        #expect(try await Self.upWithHello(l3, peer: 5, on: t, m))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(t.sent(msgId: 710).isEmpty) // not stored, so not replayed
+    }
+
+    @Test func carriedPresetExpiresByOriginAgeNotLocalStoreTime() async throws {
+        let sim = MeshSim(count: 3)
+        defer { sim.shutdown() }
+        let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
+        sim.advance(by: 9 * 60)
+        // 1 carries it to 2 at 9 min: still fresh, so 2 delivers and stores it.
+        sim.connect(1, 2)
+        #expect(await Self.waitForReceived(sim, nodes: [2]))
+        #expect(await sim.idle())
+        sim.disconnect(1, 2)
+        #expect(await sim.settle())
+        sim.advance(by: 2 * 60) // 11 min since 1 sent it, 2 min since 2 stored it
+        sim.connect(2, 3)
+        #expect(await sim.settle())
+        #expect(await sim.idle())
+        #expect(await Self.received(sim[2]).map(\.msgId) == [result.msgId])
+        #expect(await Self.received(sim[3]).isEmpty)
+        #expect(sim.transmissions(of: result.msgId).allSatisfy { $0.to != 3 })
     }
 }
