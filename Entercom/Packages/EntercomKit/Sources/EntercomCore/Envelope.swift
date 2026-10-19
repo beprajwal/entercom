@@ -160,6 +160,14 @@ public struct RawEnvelope: Equatable, Sendable {
         self.payload = payload
     }
 
+    /// The same envelope with its type as a raw byte.
+    public init(_ envelope: Envelope) {
+        self.init(
+            rawType: envelope.type.rawValue, ttl: envelope.ttl, flags: envelope.flags, msgId: envelope.msgId,
+            senderId: envelope.senderId, timestampMillis: envelope.timestampMillis, payload: envelope.payload
+        )
+    }
+
     public func encoded() throws -> Data {
         guard payload.count <= Envelope.maxPayload else { throw Envelope.EncodeError.payloadTooLarge(payload.count) }
         var w = ByteWriter()
