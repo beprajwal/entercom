@@ -21,12 +21,13 @@ public final class VoiceRecorder {
 
     public func start() throws {
         guard collector == nil else { return }
-        // Playback deactivates the session when it goes idle (to un-duck the
-        // rider's music), so re-activate before touching the input node.
-        AudioSetup.activate()
+        // Hold the session while the mic is live: nothing else going idle
+        // may deactivate it under the recording (that would cut it).
+        AudioSetup.acquire()
         let input = engine.inputNode
         let inputFormat = input.outputFormat(forBus: 0)
         guard let converter = AVAudioConverter(from: inputFormat, to: OpusCodec.pcmFormat) else {
+            AudioSetup.release()
             throw RecorderError.converterUnavailable
         }
         let collector = SampleCollector(
@@ -38,10 +39,10 @@ public final class VoiceRecorder {
             try engine.start()
         } catch {
             input.removeTap(onBus: 0)
+            AudioSetup.release()
             throw error
         }
         self.collector = collector
-        AudioSetup.recorderRunning = true
     }
 
     /// Builds the tap block outside main-actor isolation. A closure written
@@ -59,8 +60,9 @@ public final class VoiceRecorder {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         self.collector = nil
-        AudioSetup.recorderRunning = false
-        return collector.drain()
+        let samples = collector.drain()
+        AudioSetup.release()
+        return samples
     }
 }
 
