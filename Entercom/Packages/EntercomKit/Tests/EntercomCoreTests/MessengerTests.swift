@@ -25,6 +25,33 @@ actor EventRecorder<Event: Sendable> {
     }
 }
 
+/// Transport whose events are driven by the test. `failSends` makes every
+/// `send` throw. Mutable state is guarded by `lock`, hence `@unchecked Sendable`.
+final class ScriptedTransport: Transport, @unchecked Sendable {
+    let events: AsyncStream<TransportEvent>
+    private let continuation: AsyncStream<TransportEvent>.Continuation
+    private let lock = NSLock()
+    private var _failSends = false
+
+    init() {
+        (events, continuation) = AsyncStream.makeStream(of: TransportEvent.self)
+    }
+
+    var failSends: Bool {
+        get { lock.withLock { _failSends } }
+        set { lock.withLock { _failSends = newValue } }
+    }
+
+    func emit(_ event: TransportEvent) { continuation.yield(event) }
+
+    func start() {}
+    func stop() { continuation.finish() }
+
+    func send(_ frame: Data, to link: LinkID) async throws {
+        if lock.withLock({ _failSends }) { throw TransportError.linkLost }
+    }
+}
+
 @Suite struct MessengerTests {
     struct Rig {
         let loopA: LoopbackTransport
@@ -143,5 +170,73 @@ actor EventRecorder<Event: Sendable> {
         await runner.value // returns only once the transport stream finished
         var iterator = a.events.makeAsyncIterator()
         #expect(await iterator.next() == nil)
+    }
+
+    // MARK: - Scripted-transport tests
+
+    static let caps = LinkCapabilities(maxFrameBytes: 1 << 20, approxKbps: 1_000, reliable: true)
+
+    static func scripted() -> (ScriptedTransport, Messenger, EventRecorder<MessengerEvent>) {
+        let t = ScriptedTransport()
+        let m = Messenger(nodeId: NodeID(1), displayName: "Alice", transport: t)
+        let rec = EventRecorder(m.events)
+        Task { await m.run() }
+        return (t, m, rec)
+    }
+
+    @Test func dedupAcrossLinks() async throws {
+        let (t, m, rec) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        t.emit(.linkUp(LinkInfo(id: l1, capabilities: Self.caps)))
+        t.emit(.linkUp(LinkInfo(id: l2, capabilities: Self.caps)))
+        let frame = try Envelope(
+            type: .preset, msgId: 42, senderId: NodeID(9), timestampMillis: 0, payload: Preset.left.payload
+        ).encoded()
+        t.emit(.frame(l1, frame))
+        t.emit(.frame(l2, frame))
+
+        #expect(await rec.wait { Self.received($0).count == 1 })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(Self.received(await rec.events).count == 1)
+        _ = m
+    }
+
+    @Test func failedSendReportsNotDelivered() async throws {
+        let (t, m, _) = Self.scripted()
+        let l1 = LinkID("L1")
+        t.emit(.linkUp(LinkInfo(id: l1, capabilities: Self.caps)))
+        var up = false
+        for _ in 0..<200 {
+            if await m.currentPeers.contains(where: { $0.link == l1 }) { up = true; break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(up)
+        t.failSends = true
+        let result = try await m.broadcast(.preset, payload: Preset.hazard.payload)
+        #expect(result == BroadcastResult(attempted: 1, delivered: 0))
+    }
+
+    @Test func frameOnUnknownLinkIsIgnoredWithoutPoisoningDedup() async throws {
+        let (t, m, rec) = Self.scripted()
+        let l9 = LinkID("L9")
+        let frame = try Envelope(
+            type: .preset, msgId: 77, senderId: NodeID(9), timestampMillis: 0, payload: Preset.left.payload
+        ).encoded()
+        t.emit(.frame(l9, frame))
+        t.emit(.linkUp(LinkInfo(id: l9, capabilities: Self.caps)))
+        t.emit(.frame(l9, frame))
+
+        #expect(await rec.wait { Self.received($0).count == 1 })
+        try await Task.sleep(for: .milliseconds(100))
+        let events = await rec.events
+        #expect(Self.received(events).count == 1)
+        #expect(await m.droppedFrames == 0)
+        // The delivered copy is the post-linkUp one: the early frame was ignored, not delivered.
+        let linkUpIndex = events.firstIndex {
+            if case .peersChanged(let peers) = $0 { return peers.contains { $0.link == l9 } }
+            return false
+        }
+        let receivedIndex = events.firstIndex { if case .received = $0 { true } else { false } }
+        #expect(linkUpIndex != nil && receivedIndex != nil && linkUpIndex! < receivedIndex!)
     }
 }
