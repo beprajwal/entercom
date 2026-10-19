@@ -1,0 +1,29 @@
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/ReliableTests.swift
+  s_cc7d6cfac4ebeb::t_4892978eeadda2 311-312,331,361,379,393,419,439,454-455,734-767,769-779
+  s_cc7d6cfac4ebeb::t_eaf309616099b0 768,780
+  s_cc7d6cfac4ebeb::t_e96d235c278fc1 710-733,781
+docs/superpowers/specs/2026-10-19-m2.2-reliable-design.md
+  s_cc7d6cfac4ebeb::t_d6b3ea88d32bc4 17,43,63-71,83-84,88
+Entercom/Packages/EntercomKit/Sources/EntercomCore/ExpiringStore.swift
+  s_cc7d6cfac4ebeb::t_ec40504f4d908e 43
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Messenger.swift
+  s_cc7d6cfac4ebeb::t_c84edbe3af47f5 186-191,350-352,365,613
+  s_cc7d6cfac4ebeb::t_f920bad6b67000 204-207,210-211,319,325-326,330-331,333,335,337-338,355-356,358,366,402-403,429,442-444,453-458,525-526,562-569,572-573,576-599,603-612,614-638
+  s_cc7d6cfac4ebeb::t_d6b3ea88d32bc4 93-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "de7f86ff891deeb2d6b7d122db33713e500ba38d",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
