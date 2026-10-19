@@ -1,0 +1,29 @@
+Entercom/App/RideView.swift
+  s_cc7d6cfac4ebeb::t_632de8054df578 2,17,152-153,155,157,159,163,165-166,168-169
+Entercom/Entercom.xcodeproj/project.pbxproj
+  s_cc7d6cfac4ebeb::t_632de8054df578 16,25,73,85,166,190,554-557,574-577
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_632de8054df578 2,5,44-60,151-152,159-162,166,169,171,213,216-217,220,222-228,343-344,352,356-357
+Entercom/Config/Info-iOS.plist
+  s_cc7d6cfac4ebeb::t_632de8054df578 29-30
+Entercom/Config/Info-macOS.plist
+  s_cc7d6cfac4ebeb::t_632de8054df578 31-32
+Entercom/project.yml
+  s_cc7d6cfac4ebeb::t_632de8054df578 36-37,50,70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2963dd7aa2dd91b43f87c59380b68ea8161e4511",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
