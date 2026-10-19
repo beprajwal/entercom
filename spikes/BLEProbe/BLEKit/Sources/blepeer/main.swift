@@ -119,10 +119,14 @@ final class ReceiveTracker: @unchecked Sendable {
         self.mtu = mtu
     }
 
-    /// Starts (or restarts) a run. Safe to call while a previous run's
-    /// close is still scheduled in the grace drain — bumping `generation`
-    /// makes that stale close a no-op.
+    /// Starts (or restarts) a run. A previous run still in progress — or
+    /// sitting in its grace drain — is closed and logged first, so
+    /// back-to-back runs never silently discard their predecessor; bumping
+    /// `generation` then makes its pending scheduled close a no-op.
     func startRun() {
+        if stats != nil {
+            closeRun(expectedGeneration: generation)
+        }
         generation += 1
         runIndex += 1
         let now = nowNanos()
