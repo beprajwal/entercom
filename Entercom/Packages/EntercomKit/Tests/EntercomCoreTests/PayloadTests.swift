@@ -57,6 +57,57 @@ import Testing
         #expect(throws: PayloadError.malformed) { try Hello.decode(Data([0xFF, 0xFE])) }
     }
 
+    // MARK: - Presence (M2.3 §4)
+
+    @Test func presenceCarriesNameAndNeighbours() throws {
+        let ids = [NodeID(0x0102_0304_0506_0708), NodeID(9)]
+        let payload = Presence.payload(displayName: "Al", neighbours: ids)
+        #expect(payload == Data([2, 0x41, 0x6C, 2, 1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 0, 0, 0, 0, 9]))
+        let decoded = try Presence.decode(payload)
+        #expect(decoded.name == "Al")
+        #expect(decoded.neighbours == ids)
+    }
+
+    @Test func presenceWithNoNeighboursIsStillTheNewForm() throws {
+        let payload = Presence.payload(displayName: "Al", neighbours: [])
+        #expect(payload == Data([2, 0x41, 0x6C, 0]))
+        let decoded = try Presence.decode(payload)
+        #expect(decoded.name == "Al")
+        #expect(decoded.neighbours == [])
+    }
+
+    @Test func presenceDecodesTheOldNameOnlyForm() throws {
+        // What M2.1/M2.2 builds send: the bare hello encoding.
+        let decoded = try Presence.decode(Hello.payload(displayName: "Prajwal"))
+        #expect(decoded.name == "Prajwal")
+        #expect(decoded.neighbours == nil) // unknown, not "none"
+        #expect(try Presence.decode(Data()).name == "")
+        #expect(try Presence.decode(Hello.payload(displayName: String(repeating: "x", count: 32))).name
+            == String(repeating: "x", count: 32))
+    }
+
+    @Test func presenceKeepsAtMostSixteenNeighbours() throws {
+        let ids = (1...20).map { NodeID(UInt64($0)) }
+        let decoded = try Presence.decode(Presence.payload(displayName: "N", neighbours: ids))
+        #expect(decoded.neighbours == Array(ids.prefix(Presence.maxNeighbours)))
+        #expect(Presence.maxNeighbours == 16)
+    }
+
+    @Test func presenceTruncatesLongNamesLikeHello() throws {
+        let payload = Presence.payload(displayName: String(repeating: "🚲", count: 11), neighbours: [NodeID(1)])
+        let decoded = try Presence.decode(payload)
+        #expect(decoded.name == String(repeating: "🚲", count: 8))
+        #expect(decoded.neighbours == [NodeID(1)])
+    }
+
+    @Test func presenceRejectsMalformedNewForms() {
+        // Too long for either form.
+        #expect(throws: PayloadError.self) { try Presence.decode(Data([1, 0x41, 17] + [UInt8](repeating: 0, count: 17 * 8))) }
+        #expect(throws: PayloadError.self) { try Presence.decode(Data(count: 60)) }
+        // Invalid UTF-8 in either form.
+        #expect(throws: PayloadError.malformed) { try Presence.decode(Data([0xFF, 0xFE])) }
+    }
+
     @Test func voiceClipRoundTrip() throws {
         let clip = VoiceClip(packets: [Data([1, 2, 3]), Data(), Data(repeating: 9, count: 40)])
         let bytes = try clip.encoded()

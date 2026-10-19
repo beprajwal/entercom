@@ -244,11 +244,14 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         relayDelay: Duration = .zero,
         linkUpPresenceDelay: Duration = .milliseconds(20),
         presenceInterval: Duration = Messenger.presenceInterval,
-        runsPresenceTimer: Bool = false
+        runsPresenceTimer: Bool = false,
+        clock: ManualClock? = nil
     ) -> (ScriptedTransport, Messenger, EventRecorder<MessengerEvent>) {
         let t = ScriptedTransport()
+        let seconds: @Sendable () -> TimeInterval = if let clock { { clock.now } } else { { ProcessInfo.processInfo.systemUptime } }
         let m = Messenger(
             nodeId: NodeID(1), displayName: "Alice", transport: t,
+            monotonicSeconds: seconds,
             relayDelay: { relayDelay }, presenceInterval: presenceInterval,
             linkUpPresenceDelay: linkUpPresenceDelay, runsPresenceTimer: runsPresenceTimer
         )
@@ -367,6 +370,132 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         #expect(acks.compactMap { try? Envelope.decode($0.frame).ttl } == [1])
         // And the relay doesn't go back to the originator either.
         #expect(t.sent(msgId: 700) == [l2])
+    }
+
+    // MARK: - Neighbour coverage (M2.3 §4)
+
+    static func presence(from sender: UInt64, msgId: UInt64, neighbours: [UInt64]) throws -> Data {
+        try Envelope(
+            type: .presence, ttl: 8, msgId: msgId, senderId: NodeID(sender), timestampMillis: wallNowMillis(),
+            payload: Presence.payload(displayName: "N\(sender)", neighbours: neighbours.map { NodeID($0) })
+        ).encoded()
+    }
+
+    /// Us (node 1) with links L2, L3, L4 to nodes 2, 3, 4, all named by the radio.
+    static func coverageRig(clock: ManualClock? = nil) async -> (ScriptedTransport, Messenger) {
+        let (t, m, _) = Self.scripted(clock: clock)
+        for n in 2...4 { t.emit(.linkUp(LinkInfo(id: LinkID("L\(n)"), capabilities: caps, peer: NodeID(UInt64(n))))) }
+        _ = await eventually { await m.currentPeers.count == 3 }
+        _ = await idle(m) { t.emittedFrames }
+        return (t, m)
+    }
+
+    static let l2 = LinkID("L2"), l3 = LinkID("L3"), l4 = LinkID("L4")
+
+    @Test func relaySkipsNodesTheUpstreamNeighbourCovered() async throws {
+        let (t, m) = await Self.coverageRig()
+        // Node 2 says it is linked to us and to node 3.
+        t.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 800, neighbours: [1, 3])))
+        #expect(await idle(m) { t.emittedFrames })
+        // Node 9's message reaches us first from node 2, which sent it to node 3 too.
+        t.emit(.frame(Self.l2, try Self.frame(msgId: 801, sender: 9, ttl: 7)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(t.sent(msgId: 801) == [Self.l4])
+    }
+
+    @Test func replayedFirstCopyIsNotSuppressed() async throws {
+        let (t, m) = await Self.coverageRig()
+        t.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 810, neighbours: [1, 3])))
+        #expect(await idle(m) { t.emittedFrames })
+        // A replay goes to one link only: node 2 did not send it to node 3.
+        let replayed = try Envelope(
+            type: .preset, ttl: 7, flags: Envelope.replayedFlag, msgId: 811, senderId: NodeID(9),
+            timestampMillis: wallNowMillis(), payload: Preset.left.payload
+        ).encoded()
+        t.emit(.frame(Self.l2, replayed))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(Set(t.sent(msgId: 811)) == [Self.l3, Self.l4])
+    }
+
+    @Test func unknownNeighboursAreNeverSkipped() async throws {
+        let (t, m) = await Self.coverageRig()
+        // No presence from node 2 at all...
+        t.emit(.frame(Self.l2, try Self.frame(msgId: 820, sender: 9, ttl: 7)))
+        // ...or only the old name-only form (an M2.2 build).
+        t.emit(.frame(Self.l3, try Self.frame(.presence, msgId: 821, sender: 3)))
+        #expect(await idle(m) { t.emittedFrames })
+        t.emit(.frame(Self.l3, try Self.frame(msgId: 822, sender: 9, ttl: 7)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(Set(t.sent(msgId: 820)) == [Self.l3, Self.l4])
+        #expect(Set(t.sent(msgId: 822)) == [Self.l2, Self.l4])
+    }
+
+    @Test func onlyTheFirstCopysNeighbourCounts() async throws {
+        let (t, m) = await Self.coverageRig()
+        // Node 3 covers node 4, but the first copy comes from node 2, which covers nobody.
+        t.emit(.frame(Self.l3, try Self.presence(from: 3, msgId: 830, neighbours: [1, 4])))
+        t.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 831, neighbours: [1])))
+        #expect(await idle(m) { t.emittedFrames })
+        t.emit(.frame(Self.l2, try Self.frame(msgId: 832, sender: 9, ttl: 7)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(Set(t.sent(msgId: 832)) == [Self.l3, Self.l4])
+    }
+
+    @Test func neighbourInfoExpiresWithTheRoster() async throws {
+        let clock = ManualClock()
+        let (t, m) = await Self.coverageRig(clock: clock)
+        t.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 840, neighbours: [1, 3])))
+        #expect(await idle(m) { t.emittedFrames })
+        clock.advance(by: Roster.maxAge + 1)
+        t.emit(.frame(Self.l2, try Self.frame(msgId: 841, sender: 9, ttl: 7)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(Set(t.sent(msgId: 841)) == [Self.l3, Self.l4])
+    }
+
+    @Test func neighbourInfoIsForgottenWhenItsLinkDrops() async throws {
+        let (t, m) = await Self.coverageRig()
+        t.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 850, neighbours: [1, 3])))
+        #expect(await idle(m) { t.emittedFrames })
+        // Node 2 drops and comes back: what it said before may no longer hold.
+        t.emit(.linkDown(Self.l2))
+        t.emit(.linkUp(LinkInfo(id: Self.l2, capabilities: Self.caps, peer: NodeID(2))))
+        t.emit(.frame(Self.l2, try Self.frame(msgId: 851, sender: 9, ttl: 7)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(Set(t.sent(msgId: 851)) == [Self.l3, Self.l4])
+    }
+
+    @Test func presenceFromANonNeighbourIsNotCoverage() async throws {
+        let (t, m) = await Self.coverageRig()
+        // Node 7 (not a direct neighbour) claims node 3; a copy can't arrive *from* it anyway,
+        // but its claim must not be filed under the link it came in on.
+        t.emit(.frame(Self.l2, try Self.presence(from: 7, msgId: 860, neighbours: [3])))
+        #expect(await idle(m) { t.emittedFrames })
+        t.emit(.frame(Self.l2, try Self.frame(msgId: 861, sender: 9, ttl: 7)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(Set(t.sent(msgId: 861)) == [Self.l3, Self.l4])
+    }
+
+    @Test func presenceListsOurDirectNeighbours() async throws {
+        let (t, m) = await Self.coverageRig()
+        await m.tickPresence()
+        let presence = try #require(t.sent.last { Self.type(of: $0.frame) == .presence })
+        let decoded = try Presence.decode(try Envelope.decode(presence.frame).payload)
+        #expect(decoded.name == "Alice")
+        #expect(Set(decoded.neighbours ?? []) == [NodeID(2), NodeID(3), NodeID(4)])
+    }
+
+    /// Neighbours must learn quickly that we lost a link, or they would keep
+    /// skipping that node on our behalf.
+    @Test func linkDownSendsAPresenceWithoutThatNeighbour() async throws {
+        let (t, m) = await Self.coverageRig()
+        let before = t.sent.filter { Self.type(of: $0.frame) == .presence }.count
+        t.emit(.linkDown(Self.l4))
+        #expect(await idle(m) { t.emittedFrames })
+        let presences = t.sent.filter { Self.type(of: $0.frame) == .presence }
+        #expect(presences.count > before)
+        let last = try #require(presences.last)
+        let decoded = try Presence.decode(try Envelope.decode(last.frame).payload)
+        #expect(Set(decoded.neighbours ?? []) == [NodeID(2), NodeID(3)])
     }
 
     @Test func relayNeverGoesBackToTheOriginator() async throws {
