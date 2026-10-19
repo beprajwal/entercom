@@ -1,0 +1,29 @@
+Entercom/Entercom.xcodeproj/project.pbxproj
+  s_cc7d6cfac4ebeb::t_e67246c71a51b0 11,16,35,42,61,66,128-129,291-292,308-309
+Entercom/App/SettingsSheet.swift
+  s_cc7d6cfac4ebeb::t_e67246c71a51b0 56
+Entercom/App/EntercomApp.swift
+  s_cc7d6cfac4ebeb::t_e67246c71a51b0 20,30-31,33-42,65-78,112
+Entercom/App/LoopScreens.swift
+  s_cc7d6cfac4ebeb::t_3a16cfe34bd17d 1-229
+Entercom/App/LoopUI.swift
+  s_cc7d6cfac4ebeb::t_e8296ef0b43c4f 1-321
+Entercom/App/Theme.swift
+  s_cc7d6cfac4ebeb::t_3db23ec760917b 43-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f95dc2361f2a84345eb5d624e578060ba4aed20d",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
