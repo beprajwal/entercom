@@ -11,8 +11,7 @@ struct NoLoopView: View {
     let openSettings: () -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer(minLength: 0)
+        ScreenScaffold(centered: true) {
             Image("LaunchMark")
                 .resizable()
                 .scaledToFit()
@@ -27,7 +26,7 @@ struct NoLoopView: View {
                 "CALL SIGN · \(model.displayName.uppercased())",
                 model.hasOtherLoops ? "RADIOS OFF · SWITCH, START OR JOIN" : "RADIOS OFF · START OR JOIN A LOOP",
             ])
-            Spacer(minLength: 0)
+        } actions: {
             if model.hasOtherLoops {
                 Button("MY LOOPS · \(model.library.saved.count) SAVED") { model.loopError = nil; model.route = .myLoops }
                     .buttonStyle(PlateButtonStyle())
@@ -39,10 +38,6 @@ struct NoLoopView: View {
             Button("SETTINGS", action: openSettings)
                 .buttonStyle(LinkButtonStyle())
         }
-        .padding(16)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.surface.ignoresSafeArea())
     }
 
     /// No camera on the Mac: it joins with the code.
@@ -77,10 +72,9 @@ struct StartLoopView: View {
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                ScreenHeader(title: "START A LOOP", back: { model.closeStart() })
-
+        ScreenScaffold {
+            ScreenHeader(title: "START A LOOP", back: { model.closeStart() })
+        } content: {
                 SectionLabel("LOOP NAME")
                 LCDField(placeholder: "SUNDAY RIDE", text: Binding(
                     get: { name },
@@ -103,7 +97,7 @@ struct StartLoopView: View {
                 if let error = model.loopError {
                     LCDReadout(lines: [error])
                 }
-
+        } actions: {
                 Button("CREATE") {
                     guard let template = draft.template else { return }
                     model.createLoop(name: trimmedName, template: template)
@@ -111,13 +105,7 @@ struct StartLoopView: View {
                 .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
                 .disabled(trimmedName.isEmpty || draft.template == nil)
                 .opacity(trimmedName.isEmpty || draft.template == nil ? 0.45 : 1)
-            }
-            .padding(16)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
         }
-        .foregroundStyle(Theme.ink)
-        .background(Theme.surface.ignoresSafeArea())
     }
 }
 
@@ -132,14 +120,16 @@ struct ShowCodeView: View {
         // No scrolling: the paper plate takes all the height the controls
         // don't need, and the QR grows to fill it (scans from further away,
         // easier for a rider holding a phone at arm's length).
-        VStack(spacing: 12) {
+        ScreenScaffold(scrolls: false) {
             ScreenHeader(
                 title: model.loop?.name ?? "LOOP", subtitle: "SCAN TO JOIN · OR TYPE THE CODE",
                 back: { model.closeCode(to: model.codeOrigin) }
             )
+        } content: {
             paperPlate
                 .frame(maxHeight: .infinity)
                 .layoutPriority(1)
+        } actions: {
             HStack(spacing: 10) {
                 LCDReadout(lines: [joinedLine])
                 actions
@@ -148,11 +138,6 @@ struct ShowCodeView: View {
             Button("START TALKING") { model.closeCode(to: .talk) }
                 .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
         }
-        .padding(16)
-        .frame(maxWidth: 640, maxHeight: .infinity)
-        .frame(maxWidth: .infinity)
-        .foregroundStyle(Theme.ink)
-        .background(Theme.surface.ignoresSafeArea())
     }
 
     private var paperPlate: some View {
@@ -221,26 +206,21 @@ struct LoopLoadView: View {
     let model: AppModel
 
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer(minLength: 0)
+        ScreenScaffold(centered: true) {
             Text("ENTERCOM")
                 .font(Theme.operatorFont(28, bold: true))
                 .tracking(6)
             switch model.loopLoad {
             case .failed(let reason):
                 LCDReadout(lines: ["CAN'T READ THE LOOP", reason, "NOTHING WAS DELETED"])
-                Spacer(minLength: 0)
-                Button("TRY AGAIN") { Task { await model.loadLoop() } }
-                    .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
             default:
                 LCDReadout(lines: ["READING LOOP…"])
-                Spacer(minLength: 0)
+            }
+        } actions: {
+            if case .failed = model.loopLoad {
+                Button("TRY AGAIN") { Task { await model.loadLoop() } }
+                    .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
             }
         }
-        .foregroundStyle(Theme.ink)
-        .padding(16)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.surface.ignoresSafeArea())
     }
 }

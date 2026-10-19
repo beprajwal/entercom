@@ -17,10 +17,9 @@ struct LoopDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                ScreenHeader(title: model.loop?.name ?? "LOOP", subtitle: startedLine, back: { model.route = .talk })
-
+        ScreenScaffold {
+            ScreenHeader(title: model.loop?.name ?? "LOOP", subtitle: startedLine, back: { model.route = .talk })
+        } content: {
                 if let template = model.loop?.config.template {
                     SectionLabel("TEMPLATE · \(template.id.displayName)")
                     KeyPreviewGrid(keys: template.keys)
@@ -31,24 +30,18 @@ struct LoopDetailView: View {
                 SectionLabel("RIDERS · \(model.roster.count)")
                 riders
 
-                Button("INVITE · SHOW CODE") { model.openCode() }
-                    .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
-
                 if let error = model.loopError {
                     LCDReadout(lines: [error])
                 }
+        } actions: {
+                Button("INVITE · SHOW CODE") { model.openCode() }
+                    .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
 
                 Button("LEAVE LOOP") { confirmLeave = true }
                     .buttonStyle(OutlinePlateStyle())
 
                 endControl
-            }
-            .padding(16)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
         }
-        .foregroundStyle(Theme.ink)
-        .background(Theme.surface.ignoresSafeArea())
         .confirmationDialog(
             "LEAVE \(model.loop?.name ?? "LOOP")?", isPresented: $confirmLeave, titleVisibility: .visible
         ) {
@@ -153,10 +146,9 @@ struct KeyEditorView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                ScreenHeader(title: "EDIT KEYS", subtitle: model.loop?.name, back: { model.route = .loop })
-
+        ScreenScaffold {
+            ScreenHeader(title: "EDIT KEYS", subtitle: model.loop?.name, back: { model.route = .loop })
+        } content: {
                 SectionLabel("TEMPLATE")
                 TemplatePicker(selected: choice) { id in
                     choice = id
@@ -173,7 +165,7 @@ struct KeyEditorView: View {
                 if let error = model.loopError {
                     LCDReadout(lines: [error])
                 }
-
+        } actions: {
                 HStack(spacing: 10) {
                     Button("CANCEL") { model.route = .loop }
                         .buttonStyle(PlateButtonStyle())
@@ -185,12 +177,6 @@ struct KeyEditorView: View {
                     .disabled(draft.template == nil)
                     .opacity(draft.template == nil ? 0.45 : 1)
                 }
-            }
-            .padding(16)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
         }
-        .foregroundStyle(Theme.ink)
-        .background(Theme.surface.ignoresSafeArea())
     }
 }

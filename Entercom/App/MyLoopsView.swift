@@ -18,10 +18,9 @@ struct MyLoopsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                ScreenHeader(title: "MY LOOPS", back: { model.closeMyLoops() })
-
+        ScreenScaffold {
+            ScreenHeader(title: "MY LOOPS", back: { model.closeMyLoops() })
+        } content: {
                 if let active = model.library.active {
                     SectionLabel("ON AIR")
                     OnAirCard(saved: active, riders: model.roster.count) { model.route = .talk }
@@ -55,7 +54,7 @@ struct MyLoopsView: View {
                 if let error = model.loopError {
                     LCDReadout(lines: [error])
                 }
-
+        } actions: {
                 HStack(spacing: 10) {
                     Button("START A LOOP") { model.openStart() }
                         .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
@@ -68,13 +67,7 @@ struct MyLoopsView: View {
                     .foregroundStyle(Theme.inkMuted)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
-            }
-            .padding(16)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
         }
-        .foregroundStyle(Theme.ink)
-        .background(Theme.surface.ignoresSafeArea())
     }
 }
 
@@ -207,9 +200,9 @@ struct EndLoopConfirmView: View {
 
     var body: some View {
         let name = model.loop?.name ?? "LOOP"
-        ScrollView {
-            VStack(spacing: 14) {
-                ScreenHeader(title: "END LOOP", back: { model.route = .loop })
+        ScreenScaffold {
+            ScreenHeader(title: "END LOOP", back: { model.route = .loop })
+        } content: {
                 Text("END \(name) FOR EVERYONE?")
                     .font(Theme.operatorFont(24, bold: true))
                     .tracking(3)
@@ -225,18 +218,12 @@ struct EndLoopConfirmView: View {
                 if let error = model.loopError {
                     LCDReadout(lines: [error])
                 }
-                Spacer(minLength: 12)
+        } actions: {
                 Button("END LOOP") { model.endLoop() }
                     .buttonStyle(PlateButtonStyle(fill: Theme.urgent, ink: Theme.urgentInk))
                 Button("KEEP IT") { model.route = .loop }
                     .buttonStyle(PlateButtonStyle())
-            }
-            .padding(16)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
         }
-        .foregroundStyle(Theme.ink)
-        .background(Theme.surface.ignoresSafeArea())
     }
 }
 
@@ -253,8 +240,7 @@ struct LoopEndedView: View {
             if case .endedBy(let name)? = past?.reason { return name.uppercased() }
             return "THE STARTER"
         }()
-        VStack(spacing: 16) {
-            Spacer(minLength: 0)
+        ScreenScaffold(centered: true) {
             Text("\(past?.name ?? "THE LOOP") HAS ENDED")
                 .font(Theme.operatorFont(26, bold: true))
                 .tracking(3)
@@ -267,15 +253,10 @@ struct LoopEndedView: View {
             if let error = model.loopError {
                 LCDReadout(lines: [error])
             }
-            Spacer(minLength: 0)
+        } actions: {
             Button("OK · MY LOOPS") { model.route = .myLoops }
                 .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
         }
-        .foregroundStyle(Theme.ink)
-        .padding(16)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.surface.ignoresSafeArea())
     }
 }
 
@@ -288,22 +269,21 @@ struct PastLoopView: View {
     @State private var confirmRemove = false
 
     var body: some View {
-        ScrollView {
-            if let past = model.library.past.first(where: { $0.loopId == loopId }) {
-                content(past)
-            } else {
+        if let past = model.library.past.first(where: { $0.loopId == loopId }) {
+            content(past)
+        } else {
+            ScreenScaffold {
                 ScreenHeader(title: "PAST LOOP", back: { model.route = .myLoops })
-                    .padding(16)
+            } content: {
+            } actions: {
             }
         }
-        .foregroundStyle(Theme.ink)
-        .background(Theme.surface.ignoresSafeArea())
     }
 
     private func content(_ past: PastLoop) -> some View {
-        VStack(spacing: 14) {
+        ScreenScaffold {
             ScreenHeader(title: past.name, subtitle: "PAST · \(past.howItEnded)", back: { model.route = .myLoops })
-
+        } content: {
             VStack(spacing: 0) {
                 FactRow(label: "TEMPLATE", value: past.templateId.displayName)
                 FactRow(label: "STARTED BY", value: past.startedByYou ? "YOU" : (past.starterName?.uppercased() ?? "—"))
@@ -323,16 +303,13 @@ struct PastLoopView: View {
             if let error = model.loopError {
                 LCDReadout(lines: [error])
             }
-
+        } actions: {
             Button("START A NEW LOOP LIKE THIS") { model.openStart(like: past) }
                 .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
                 .disabled(past.template == nil)
             Button("REMOVE FROM HISTORY") { confirmRemove = true }
                 .buttonStyle(OutlinePlateStyle())
         }
-        .padding(16)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
         .confirmationDialog("REMOVE \(past.name)?", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("REMOVE FROM HISTORY", role: .destructive) { model.removeFromHistory(past.loopId) }
             Button("CANCEL", role: .cancel) {}
