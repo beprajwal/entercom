@@ -12,13 +12,14 @@ import Testing
         roster.heard(node: Self.bob, name: "Bob", hops: 2, at: 5)
         #expect(roster.entries(now: 5) == [RosterEntry(nodeId: Self.bob, name: "Bob", hops: 2, lastHeard: 5)])
 
-        // A nameless envelope (a clip, a preset) keeps the last known name
-        // but takes the latest hops and time.
+        // A nameless envelope (a clip, a preset) keeps the last known name;
+        // fewer hops replace more at once.
         roster.heard(node: Self.bob, name: nil, hops: 1, at: 7)
         #expect(roster.entries(now: 7) == [RosterEntry(nodeId: Self.bob, name: "Bob", hops: 1, lastHeard: 7)])
 
+        // More hops while the shorter path is fresh: name and time update, hops stay.
         roster.heard(node: Self.bob, name: "Robert", hops: 3, at: 8)
-        #expect(roster.entries(now: 8) == [RosterEntry(nodeId: Self.bob, name: "Robert", hops: 3, lastHeard: 8)])
+        #expect(roster.entries(now: 8) == [RosterEntry(nodeId: Self.bob, name: "Robert", hops: 1, lastHeard: 8)])
     }
 
     @Test func nodeHeardWithoutANameHasNone() {
@@ -36,9 +37,11 @@ import Testing
     @Test func segmentBoundaries() {
         var roster = Roster(localNode: Self.me)
         roster.heard(node: Self.bob, name: "Bob", hops: 1, at: 100)
+        // 4 bars for 1.5 presence intervals, so one late presence doesn't flicker 4 → 2 → 4.
+        #expect(Roster.freshAge == 15)
         #expect(roster.segments(for: Self.bob, now: 100) == 4)
-        #expect(roster.segments(for: Self.bob, now: 109.9) == 4)
-        #expect(roster.segments(for: Self.bob, now: 110) == 2)
+        #expect(roster.segments(for: Self.bob, now: 114.9) == 4)
+        #expect(roster.segments(for: Self.bob, now: 115) == 2)
         #expect(roster.segments(for: Self.bob, now: 160) == 2)
         #expect(roster.segments(for: Self.bob, now: 160.1) == 1)
         #expect(roster.segments(for: Self.cara, now: 100) == nil)
@@ -75,5 +78,42 @@ import Testing
         var roster = Roster(localNode: Self.me)
         roster.heard(node: Self.bob, name: "Bob", hops: 1, at: 0)
         #expect(roster.entries(now: 301).isEmpty)
+    }
+
+    @Test func moreHopsWaitUntilTheShorterPathGoesStale() {
+        var roster = Roster(localNode: Self.me)
+        roster.heard(node: Self.bob, name: "Bob", hops: 2, at: 0)
+        // A copy over a longer path, even a later one, doesn't replace it...
+        roster.heard(node: Self.bob, name: nil, hops: 4, at: 10)
+        #expect(roster.entries(now: 10).first?.hops == 2)
+        #expect(roster.entries(now: 10).first?.lastHeard == 10)
+        // ...until 2 hops was last confirmed over 15 s ago, even though
+        // `lastHeard` was refreshed (by the 4-hop copy) since.
+        roster.heard(node: Self.bob, name: nil, hops: 4, at: 15)
+        #expect(roster.entries(now: 15).first?.hops == 2)
+        roster.heard(node: Self.bob, name: nil, hops: 4, at: 15.5)
+        #expect(roster.entries(now: 15.5).first?.hops == 4)
+        // Equal hops confirm the minimum again.
+        roster.heard(node: Self.bob, name: nil, hops: 4, at: 25)
+        roster.heard(node: Self.bob, name: nil, hops: 5, at: 35)
+        #expect(roster.entries(now: 35).first?.hops == 4)
+    }
+
+    @Test func rosterKeepsAtMost64EvictingTheLongestSilent() {
+        var roster = Roster(localNode: Self.me)
+        #expect(Roster.maxEntries == 64)
+        for i in 0..<64 {
+            // Node 100 is heard first, so it is the longest silent.
+            roster.heard(node: NodeID(UInt64(100 + i)), name: nil, hops: 1, at: TimeInterval(i))
+        }
+        roster.heard(node: NodeID(100), name: nil, hops: 1, at: 64) // refreshed: now 101 is oldest
+        #expect(roster.entries(now: 64).count == 64)
+
+        roster.heard(node: NodeID(999), name: nil, hops: 1, at: 65)
+        let ids = Set(roster.entries(now: 65).map(\.nodeId))
+        #expect(ids.count == 64)
+        #expect(ids.contains(NodeID(999)))
+        #expect(ids.contains(NodeID(100)))
+        #expect(!ids.contains(NodeID(101)))
     }
 }
