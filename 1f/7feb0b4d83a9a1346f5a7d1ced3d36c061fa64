@@ -1,0 +1,24 @@
+Entercom/Packages/EntercomKit/Tests/EntercomLoopTests/LoopCipherTests.swift
+  s_cc7d6cfac4ebeb::t_89c1fdfaf2b827 10-15,19-21,24,31-144,147-148,153-154,164,171,179-180,189,201,211,213,220-222,225
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/LoopCipher.swift
+  s_cc7d6cfac4ebeb::t_9b37dac46c3eb5 19
+  s_cc7d6cfac4ebeb::t_2120e984e29f42 8-9,16-18,37-50,57-59,61-64,66-77,80-90,92-112,120-125,128-129,133-134,142-144,147-148,150,157,161-165
+docs/superpowers/specs/2026-10-19-m3-loops-design.md
+  s_cc7d6cfac4ebeb::t_f5daa95142949f 45-47,50-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1f7feb0b4d83a9a1346f5a7d1ced3d36c061fa64",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
