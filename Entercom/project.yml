@@ -78,12 +78,11 @@ targets:
         com.apple.security.network.client: true
         com.apple.security.network.server: true
         # Loop keys live in the data-protection keychain (KeychainLoopStore),
-        # which on macOS needs an application identifier, i.e. a Mac
-        # provisioning profile. Until one exists for com.beprajwal.entercom
-        # (sign in under Xcode > Settings > Accounts, then build once with
-        # -allowProvisioningUpdates), saving a loop on the Mac fails with
-        # -34018. Then enable:
-        # keychain-access-groups: [$(AppIdentifierPrefix)com.beprajwal.entercom]
+        # which on macOS needs an application identifier — a Mac provisioning
+        # profile, created by building with -allowProvisioningUpdates while an
+        # Apple ID is signed in to Xcode. Without it saving a loop fails with
+        # -34018.
+        keychain-access-groups: [$(AppIdentifierPrefix)com.beprajwal.entercom]
     settings:
       groups: [common]
       base:
