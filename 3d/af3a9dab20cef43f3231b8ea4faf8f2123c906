@@ -1,0 +1,33 @@
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Messenger.swift
+  s_cc7d6cfac4ebeb::t_30ac682049f67b 152-160,306-307,356-359,592-594,596-602,604-605,737-739,741-743,1093-1094,1096,1098-1119,1131-1136
+  s_cc7d6cfac4ebeb::t_a2d0d474a84305 186-191
+  s_cc7d6cfac4ebeb::t_aa23832f4085ce 305,405-406,422-423,425,595,1095,1097
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/SealingTests.swift
+  s_cc7d6cfac4ebeb::t_aa23832f4085ce 36-39,45
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Log.swift
+  s_cc7d6cfac4ebeb::t_30ac682049f67b 1-12
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/MeshSim.swift
+  s_cc7d6cfac4ebeb::t_a16b1fdccb79ae 217,221-227,350
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/HelloRetryTests.swift
+  s_cc7d6cfac4ebeb::t_d3e6b56db1b978 57-60
+  s_cc7d6cfac4ebeb::t_a6b022387143cf 4,66
+  s_cc7d6cfac4ebeb::t_a16b1fdccb79ae 1-3,5-56,61-65,67-95
+Entercom/Packages/EntercomKit/Package.swift
+  s_cc7d6cfac4ebeb::t_fbfd500eb08858 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3daf3a9dab20cef43f3231b8ea4faf8f2123c906",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
