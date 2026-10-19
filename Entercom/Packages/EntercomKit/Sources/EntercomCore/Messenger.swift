@@ -110,6 +110,14 @@ public actor Messenger {
     public static let reliableRetention: TimeInterval = 10 * 60
     /// Most reliable messages tracked at once; the oldest is dropped first.
     public static let reliableCapacity = 200
+    /// How far apart two riders' wall clocks may be before a reliable
+    /// message's origin timestamp is held against it.
+    public static let clockSkewAllowance: TimeInterval = 30
+    /// A reliable message older than this by its origin timestamp is dead:
+    /// not delivered, stored, acked, relayed or replayed. Ageing by origin
+    /// (not by when a node got it) means carrying it node to node can't
+    /// extend its life.
+    public static let reliableMaxOriginAge: TimeInterval = reliableRetention + clockSkewAllowance
     /// Riders whose roster entry shows at least this many signal-age bars
     /// (heard within the last minute) are expected to ACK. Riders gone
     /// silent longer are not counted against delivery.
@@ -148,6 +156,10 @@ public actor Messenger {
     private var peers: [LinkID: Peer] = [:]
     private var order: [LinkID] = []
     private var dedup = DedupCache()
+    /// Reliable msgIds only, kept longer than any reliable message lives
+    /// (`reliableMaxOriginAge`), so other traffic pushing one out of the
+    /// shared `dedup` can't make it look new when a neighbour replays it.
+    private var reliableDedup = DedupCache(capacity: 2048, maxAge: 15 * 60)
     /// Links each recent message arrived on, so relays skip them.
     private var arrivals = ArrivalLinks()
     /// A link-up presence is scheduled; further link-ups share it.
@@ -156,9 +168,9 @@ public actor Messenger {
     /// What the last `rosterChanged` showed, to suppress no-op events.
     private var publishedRoster: [RosterSignature] = []
     /// Reliable envelopes to replay on link-up, by msgId, with the ttl they
-    /// arrived with (`defaultTTL` for our own).
+    /// arrived with (`defaultTTL` for our own). Aged by origin timestamp.
     private var replayStore = ExpiringStore<RawEnvelope>(
-        capacity: Messenger.reliableCapacity, maxAge: Messenger.reliableRetention
+        capacity: Messenger.reliableCapacity, maxAge: Messenger.reliableMaxOriginAge
     )
     /// Our own reliable messages awaiting ACKs, by msgId.
     private var sentReliable = ExpiringStore<DeliveryTracking>(
@@ -257,8 +269,9 @@ public actor Messenger {
         let now = monotonicSeconds()
         _ = dedup.insertIfNew(envelope.msgId, now: now)
         if type.isReliable {
+            _ = reliableDedup.insertIfNew(envelope.msgId, now: now)
             track(envelope.msgId, now: now)
-            store(RawEnvelope(envelope), now: now)
+            store(RawEnvelope(envelope), now: now, age: 0)
         }
 
         let targets = order
@@ -322,11 +335,16 @@ public actor Messenger {
         guard peers[link] != nil else { return }
         guard raw.senderId != nodeId else { return }
         let now = monotonicSeconds()
+        let reliable = MessageType(rawValue: raw.rawType)?.isReliable == true
+        let originAge = originAge(of: raw)
+        // A dead reliable message is dropped outright: delivering, acking,
+        // storing or relaying it would only spread stale news.
+        if reliable, originAge > Self.reliableMaxOriginAge { return }
         let hops = hops(of: raw)
         // Every copy, duplicates included, marks its link as already served.
         arrivals.record(raw.msgId, on: link, now: now)
         // Dedup is also what stops relay loops: each node relays a msgId once.
-        guard dedup.insertIfNew(raw.msgId, now: now) else {
+        guard isNew(raw, reliable: reliable, now: now) else {
             // A duplicate may have come a shorter way; the roster keeps the minimum.
             roster.heard(node: raw.senderId, name: nil, hops: hops, at: now)
             publishRosterIfChanged()
@@ -370,7 +388,7 @@ public actor Messenger {
             let from = peers[link] ?? Peer(link: link, nodeId: envelope.senderId)
             continuation.yield(.received(envelope, from: from))
             if envelope.type.isReliable {
-                store(raw, now: now)
+                store(raw, now: now, age: originAge)
                 sendAck(for: envelope.msgId)
             }
         case .ack:
@@ -384,6 +402,26 @@ public actor Messenger {
             recordAck(of: acked, by: envelope.senderId, now: now)
         }
         relay(raw)
+    }
+
+    /// First sighting of `raw`'s msgId? Reliable messages must also be new
+    /// to `reliableDedup` and not already in the replay store: the shared
+    /// dedup can forget a msgId while we still hold it (more than 500 other
+    /// messages since), and a replay of it must not deliver, ACK and flood
+    /// it all over again.
+    private func isNew(_ raw: RawEnvelope, reliable: Bool, now: TimeInterval) -> Bool {
+        let shared = dedup.insertIfNew(raw.msgId, now: now)
+        guard reliable else { return shared }
+        let longLived = reliableDedup.insertIfNew(raw.msgId, now: now)
+        return shared && longLived && !replayStore.contains(raw.msgId, now: now)
+    }
+
+    /// Seconds since `raw` was sent, by its origin timestamp and our wall
+    /// clock; 0 for a timestamp ahead of ours.
+    private func originAge(of raw: RawEnvelope) -> TimeInterval {
+        let wallNow = wallClockMillis()
+        guard wallNow > raw.timestampMillis else { return 0 }
+        return TimeInterval(wallNow - raw.timestampMillis) / 1000
     }
 
     /// Hops `raw` travelled: 1 if its sender is one of our direct peers
@@ -459,17 +497,20 @@ public actor Messenger {
         continuation.yield(.delivery(msgId: msgId, acked: counts.acked, expected: counts.expected))
     }
 
-    /// Keeps a reliable envelope for replay, as it arrived (first copy wins).
-    private func store(_ envelope: RawEnvelope, now: TimeInterval) {
-        replayStore.insert(envelope.msgId, envelope, now: now)
+    /// Keeps a reliable envelope for replay, as it arrived (first copy
+    /// wins), `age` seconds old already by its origin timestamp.
+    private func store(_ envelope: RawEnvelope, now: TimeInterval, age: TimeInterval) {
+        replayStore.insert(envelope.msgId, envelope, now: now, age: age)
     }
 
-    /// Stored envelopes still within `reliableRetention`, newest first,
-    /// encoded as relays: `ttl − 1` from the stored ttl (capped like any
-    /// relay), skipping those whose ttl would reach 0.
+    /// Stored envelopes still within `reliableMaxOriginAge` (by the store's
+    /// clock and, in case the wall clock moved differently, by origin
+    /// timestamp too), newest first, encoded as relays: `ttl − 1` from the
+    /// stored ttl (capped like any relay), skipping those whose ttl would
+    /// reach 0.
     private func replayFrames(now: TimeInterval) -> [Data] {
         replayStore.newestFirst(now: now).compactMap { envelope in
-            guard envelope.ttl > 1 else { return nil }
+            guard envelope.ttl > 1, originAge(of: envelope) <= Self.reliableMaxOriginAge else { return nil }
             var copy = envelope
             copy.ttl = min(envelope.ttl, Self.defaultTTL) - 1
             return try? copy.encoded()

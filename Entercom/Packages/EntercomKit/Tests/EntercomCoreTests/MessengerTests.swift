@@ -186,7 +186,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         _ = await r.eventsB.wait(until: Self.named("Alice", 1))
 
         let frame = try Envelope(
-            type: .preset, msgId: 99, senderId: NodeID(1), timestampMillis: 0, payload: Preset.left.payload
+            type: .preset, msgId: 99, senderId: NodeID(1), timestampMillis: wallNowMillis(), payload: Preset.left.payload
         ).encoded()
         r.loopB.inject(frame)
         r.loopB.inject(frame)
@@ -203,7 +203,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
 
         r.loopB.inject(Data([0xDE, 0xAD]))
         let echo = try Envelope(
-            type: .preset, msgId: 5, senderId: NodeID(2), timestampMillis: 0, payload: Preset.left.payload
+            type: .preset, msgId: 5, senderId: NodeID(2), timestampMillis: wallNowMillis(), payload: Preset.left.payload
         ).encoded()
         r.loopB.inject(echo)
 
@@ -263,7 +263,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         t.emit(.linkUp(LinkInfo(id: l1, capabilities: Self.caps)))
         t.emit(.linkUp(LinkInfo(id: l2, capabilities: Self.caps)))
         let frame = try Envelope(
-            type: .preset, msgId: 42, senderId: NodeID(9), timestampMillis: 0, payload: Preset.left.payload
+            type: .preset, msgId: 42, senderId: NodeID(9), timestampMillis: wallNowMillis(), payload: Preset.left.payload
         ).encoded()
         t.emit(.frame(l1, frame))
         t.emit(.frame(l2, frame))
@@ -292,7 +292,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         let (t, m, rec) = Self.scripted()
         let l9 = LinkID("L9")
         let frame = try Envelope(
-            type: .preset, msgId: 77, senderId: NodeID(9), timestampMillis: 0, payload: Preset.left.payload
+            type: .preset, msgId: 77, senderId: NodeID(9), timestampMillis: wallNowMillis(), payload: Preset.left.payload
         ).encoded()
         t.emit(.frame(l9, frame))
         t.emit(.linkUp(LinkInfo(id: l9, capabilities: Self.caps)))
@@ -320,7 +320,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         default: Preset.left.payload
         }
         return try Envelope(
-            type: type, ttl: ttl, msgId: msgId, senderId: NodeID(sender), timestampMillis: 0, payload: payload
+            type: type, ttl: ttl, msgId: msgId, senderId: NodeID(sender), timestampMillis: wallNowMillis(), payload: payload
         ).encoded()
     }
 
