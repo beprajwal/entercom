@@ -106,7 +106,7 @@ extension AppModel {
         loopError = nil
         activate(loop, route: .talk)
         log("LOOP \(loop.name) STARTED")
-        openCode()
+        openCode(from: .talk)
     }
 
     /// L5 LEAVE LOOP: deletes the key and the config, stops the radios, L1.
@@ -170,11 +170,12 @@ extension AppModel {
     // MARK: - L3: show the code
 
     /// Opens L3 with a fresh code and nonce (never reused across visits).
-    func openCode() {
+    func openCode(from origin: Route = .loop) {
         guard let loop else { return }
+        codeOrigin = origin
         route = .showCode
         joinedThisVisit = 0
-        inviteQR = QRImage.make(for: loop)
+        inviteModules = QRModules(for: loop)
         newCode()
     }
 
@@ -182,7 +183,7 @@ extension AppModel {
     func closeCode(to next: Route) {
         stopHost()
         codeSession = nil
-        inviteQR = nil
+        inviteModules = nil
         if route == .showCode { route = next }
     }
 
