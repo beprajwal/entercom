@@ -17,6 +17,7 @@ final class FakeBackend: HandsFreeBackend {
     var level: Float = 0
     var windowDeadline: TimeInterval?
     var isWakeListeningEnabled = false
+    var lastOwnAudio: TimeInterval?
 
     /// Permissions granted before (no prompt needed).
     @ObservationIgnored var granted = false
@@ -223,6 +224,20 @@ func eventually(_ condition: () -> Bool) async -> Bool {
         #expect(rig.results == [.cancelled, .preset("HAZARD")])
     }
 
+    @Test func aPresetMatchedRightAfterOurAudioStoppedIsStillEcho() async {
+        // The final result of a hazard read out arrives after the speech
+        // ended: within the echo tail it is still not sent.
+        let rig = Rig()
+        rig.handsFree.rebuild(labels: Self.keys)
+        rig.ownAudio = false
+        rig.current.lastOwnAudio = ProcessInfo.processInfo.systemUptime - 0.5
+        rig.current.close(with: .preset("HAZARD"))
+        #expect(rig.results == [.cancelled])
+        rig.current.lastOwnAudio = ProcessInfo.processInfo.systemUptime - HandsFree.echoTail - 0.1
+        rig.current.close(with: .preset("HAZARD"))
+        #expect(rig.results == [.cancelled, .preset("HAZARD")])
+    }
+
     @Test func aClipIsNotTreatedAsEcho() async {
         let rig = Rig()
         rig.handsFree.rebuild(labels: Self.keys)
@@ -358,17 +373,77 @@ func eventually(_ condition: () -> Bool) async -> Bool {
     }
 }
 
-private func check(_ gate: inout EchoGate, ownAudioPlaying: Bool, at t: TimeInterval) -> Bool {
-    gate.isEcho(ownAudioPlaying: ownAudioPlaying, at: t)
-}
+@Suite struct OwnAudioTimelineTests {
+    static func seg(_ words: [(String, Double, Double)], final: Bool = true) -> TranscriptSegment {
+        TranscriptSegment(text: words.map(\.0).joined(separator: " "), start: words.first?.1 ?? 0,
+                          end: words.last?.2 ?? 0, isFinal: final,
+                          words: words.map { .init($0.0, start: $0.1, end: $0.2) })
+    }
 
-@Suite struct EchoGateTests {
-    @Test func echoWhileOwnAudioPlaysAndForTheTailAfter() {
-        var gate = EchoGate(tail: 0.8)
-        #expect(!check(&gate, ownAudioPlaying: false, at: 0))
-        #expect(check(&gate, ownAudioPlaying: true, at: 1))
-        #expect(check(&gate, ownAudioPlaying: true, at: 2))
-        #expect(check(&gate, ownAudioPlaying: false, at: 2.5)) // results trail the audio
-        #expect(!check(&gate, ownAudioPlaying: false, at: 2.9))
+    @Test func wordsInsideOurAudioAreDroppedHoweverLateTheyArrive() {
+        var t = OwnAudioTimeline(margin: 0.25)
+        t.mark(playing: true, at: 10)  // a hazard read out from 10 s…
+        t.mark(playing: false, at: 11.5) // …to 11.5 s on the mic's clock
+        // Its final result arrives later (at arrival nothing plays): the
+        // words are judged by their audio times.
+        #expect(t.filter(Self.seg([("hazard", 10.4, 10.9)])) == nil)
+        #expect(t.filter(Self.seg([("hazard", 11.6, 12.0)])) == nil) // within the margin
+        let riders = Self.seg([("regroup", 13, 13.5)])
+        #expect(t.filter(riders) == riders)
+    }
+
+    @Test func aMixedSegmentKeepsOnlyTheRidersWords() {
+        var t = OwnAudioTimeline(margin: 0.1)
+        t.mark(playing: true, at: 5)
+        t.mark(playing: false, at: 6)
+        let mixed = Self.seg([("hazard", 5.2, 5.6), ("entercom", 7, 7.4), ("left", 7.5, 7.8)])
+        let kept = t.filter(mixed)
+        #expect(kept?.words.map(\.text) == ["entercom", "left"])
+        #expect(kept?.text == "entercom left")
+        #expect(kept?.start == 7)
+    }
+
+    @Test func anOpenIntervalCoversEverythingAfterItsStart() {
+        var t = OwnAudioTimeline(margin: 0.1)
+        t.mark(playing: true, at: 3)
+        #expect(t.isPlaying)
+        #expect(t.filter(Self.seg([("stopping", 50, 51)])) == nil)
+        #expect(t.filter(Self.seg([("stopping", 1, 2)])) != nil)
+    }
+
+    @Test func aSegmentWithoutWordTimesIsJudgedWhole() {
+        var t = OwnAudioTimeline(margin: 0)
+        t.mark(playing: true, at: 2)
+        t.mark(playing: false, at: 3)
+        let volatile = TranscriptSegment(text: "hazard", start: 2.5, end: 2.8, isFinal: false)
+        #expect(t.filter(volatile) == nil)
+        let later = TranscriptSegment(text: "hazard", start: 4, end: 4.3, isFinal: false)
+        #expect(t.filter(later) == later)
+    }
+
+    @Test func ourAudioIsCutOutOfAWindowsClip() {
+        var t = OwnAudioTimeline(margin: 0)
+        // A 4 s window clip from audio time 10 at 10 Hz (40 samples); a
+        // received clip played from 11 to 12.
+        t.mark(playing: true, at: 11)
+        t.mark(playing: false, at: 12)
+        let samples = (0..<40).map(Float.init)
+        let cut = t.removingOwnAudio(from: samples, startingAt: 10, sampleRate: 10)
+        #expect(cut == Array(samples[0..<10]) + Array(samples[20..<40]))
+        // Nothing of ours: untouched.
+        #expect(OwnAudioTimeline().removingOwnAudio(from: samples, startingAt: 10, sampleRate: 10) == samples)
+        // Playing through the end of the window: only the rider's start stays.
+        var open = OwnAudioTimeline(margin: 0)
+        open.mark(playing: true, at: 13)
+        #expect(open.removingOwnAudio(from: samples, startingAt: 10, sampleRate: 10) == Array(samples[0..<30]))
+    }
+
+    @Test func aNewPipelineStartsAFreshClock() {
+        var t = OwnAudioTimeline(margin: 0)
+        t.mark(playing: true, at: 100)
+        t.reset(playingNow: false)
+        #expect(t.filter(Self.seg([("hazard", 100, 101)])) != nil)
+        t.reset(playingNow: true)
+        #expect(t.filter(Self.seg([("hazard", 0.2, 0.5)])) == nil)
     }
 }
