@@ -22,7 +22,7 @@ public final class EarconPlayer {
     /// Bumped per schedule; a completion from an older one (stopped to play
     /// a newer earcon) is ignored.
     private var scheduleID = 0
-    private var holdingSession = false
+    private var hold: SessionHold?
     /// Safety net: finishes the run if a completion never arrives (engine
     /// stopped by a route change and not restarted).
     private var watchdog: Task<Void, Never>?
@@ -49,11 +49,10 @@ public final class EarconPlayer {
 
     public func play(_ earcon: Earcon) {
         guard isEnabled, let buffer = buffer(for: earcon) else { return }
-        if holdingSession {
+        if let hold, AudioSetup.isCurrent(hold) {
             AudioSetup.activate()
         } else {
-            holdingSession = true
-            AudioSetup.acquire()
+            hold = AudioSetup.acquire()
         }
         if !engine.isRunning {
             do { try engine.start() } catch { return finished() }
@@ -98,9 +97,9 @@ public final class EarconPlayer {
         watchdog = nil
         pending = nil
         engine.stop()
-        guard holdingSession else { return }
-        holdingSession = false
-        AudioSetup.release()
+        guard let hold else { return }
+        self.hold = nil
+        AudioSetup.release(hold)
     }
 
     private func recoverFromEngineStop() {

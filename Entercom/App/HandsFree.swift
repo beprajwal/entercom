@@ -7,14 +7,25 @@ extension HandsFree {
     /// (iOS / macOS 26); before that there is no engine and Settings hides
     /// the hands-free rows.
     static func live() -> HandsFree {
-        HandsFree(
+        // HandsFree holds at most one session hold at a time.
+        let held = HeldSession()
+        return HandsFree(
             trigger: EarbudTrigger(),
-            acquireSession: { AudioSetup.acquire() },
-            releaseSession: { AudioSetup.release() },
+            acquireSession: { held.hold = AudioSetup.acquire() },
+            releaseSession: {
+                if let hold = held.hold { AudioSetup.release(hold) }
+                held.hold = nil
+            },
             makeBackend: { labels in
                 if #available(iOS 26.0, macOS 26.0, *) { return HandsFreeEngine(labels: labels) }
                 return nil
             }
         )
     }
+}
+
+/// The hands-free coordinator's current session hold.
+@MainActor
+private final class HeldSession {
+    var hold: SessionHold?
 }
