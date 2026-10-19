@@ -52,12 +52,24 @@ import Testing
         foreign.insert("a", now: 200)
         #expect(foreign.contains("a", now: 200 + 599))
         #expect(!foreign.contains("a", now: 200 + 601)) // then 10 min
-        foreign.insert("a", now: 1000)
-        #expect(foreign.contains("a", now: 1000 + 599)) // and stays there
-        #expect(!foreign.contains("a", now: 1000 + 601))
+        foreign.insert("a", now: 700) // within 10 min of the last strike
+        #expect(foreign.contains("a", now: 700 + 599)) // and stays there
+        #expect(!foreign.contains("a", now: 700 + 601))
         // Other phones start at 30 s.
-        foreign.insert("b", now: 1000)
-        #expect(!foreign.contains("b", now: 1031))
+        foreign.insert("b", now: 700)
+        #expect(!foreign.contains("b", now: 731))
+    }
+
+    @Test func strikesOlderThanTenMinutesArePruned() {
+        var foreign = ForeignPeers<Int>(tag: 1)
+        for i in 0..<100 { foreign.insert(i, now: 0) }
+        #expect(foreign.strikeCount == 100)
+        foreign.insert(1000, now: 10 * 60 + 1)
+        #expect(foreign.strikeCount == 1) // the old ones don't pile up all ride
+        // A phone seen foreign long ago starts over at 30 s.
+        foreign.insert(5, now: 2000)
+        foreign.insert(5, now: 2000 + 10 * 60 + 1)
+        #expect(!foreign.contains(5, now: 2000 + 10 * 60 + 32))
     }
 
     @Test func clearingAPhoneResetsItsBackOff() {
