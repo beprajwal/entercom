@@ -17,6 +17,9 @@ public enum MessageType: UInt8, Sendable {
     case voiceClip = 1
     case preset = 2
     case hello = 3
+    /// Periodic "I'm here", flooded mesh-wide so every node can build a
+    /// roster beyond its direct links. M1 builds drop it as an unknown type.
+    case presence = 4
 }
 
 /// Wire envelope: fixed 32-byte big-endian header + opaque payload.
