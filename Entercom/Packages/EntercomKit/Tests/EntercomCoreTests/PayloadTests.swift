@@ -17,6 +17,20 @@ import Testing
         #expect(throws: PayloadError.malformed) { try Preset.decode(Data([1, 2])) }
     }
 
+    @Test func ackRoundTripIsEightBigEndianBytes() throws {
+        let payload = Ack.payload(acking: 0x0102_0304_0506_0708)
+        #expect(payload == Data([1, 2, 3, 4, 5, 6, 7, 8]))
+        #expect(try Ack.decode(payload) == 0x0102_0304_0506_0708)
+        #expect(throws: PayloadError.malformed) { try Ack.decode(Data([1, 2, 3])) }
+        #expect(throws: PayloadError.malformed) { try Ack.decode(Data(repeating: 0, count: 9)) }
+    }
+
+    @Test func onlyPresetsAreReliable() {
+        #expect(MessageType.ack.rawValue == 5)
+        #expect(MessageType.preset.isReliable)
+        for type in [MessageType.voiceClip, .hello, .presence, .ack] { #expect(!type.isReliable) }
+    }
+
     @Test func helloRoundTrip() throws {
         #expect(try Hello.decode(Hello.payload(displayName: "Prajwal")) == "Prajwal")
     }

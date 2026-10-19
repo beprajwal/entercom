@@ -25,10 +25,20 @@ public enum MessengerEvent: Sendable, Equatable {
     /// membership, a name, hops or a signal-age segment count changes — not
     /// on every refresh of `lastHeard`.
     case rosterChanged([RosterEntry])
+    /// Delivery of one of our own reliable messages (`msgId` from its
+    /// `BroadcastResult`): emitted once at send with `acked` 0, then on each
+    /// rider's first ACK. `expected` is the riders heard within the last
+    /// minute when it was sent, plus any other rider that has since acked —
+    /// a rider who acks was a recipient, so `acked` never exceeds `expected`.
+    case delivery(msgId: UInt64, acked: Int, expected: Int)
 }
 
 public struct BroadcastResult: Sendable, Equatable {
+    /// The new envelope's ID: matches later `.delivery` events for it.
+    public var msgId: UInt64
+    /// Live links it was handed to.
     public var attempted: Int
+    /// Links whose transport took it (not an end-to-end ACK).
     public var delivered: Int
 }
 
@@ -65,8 +75,15 @@ public struct BroadcastResult: Sendable, Equatable {
 /// arrive in a different order than they were sent. Nothing reorders them.
 ///
 /// Sends to several links (broadcast or relay) go out concurrently; each
-/// transport keeps its own per-link FIFO order. All delivery is best-effort:
-/// no ACKs, no retries.
+/// transport keeps its own per-link FIFO order.
+///
+/// **Reliable tier.** Reliable types (`MessageType.isReliable`: presets) are
+/// acknowledged: a node that delivers one for the first time floods an
+/// `ack` naming its msgId, and the original sender — the only node holding
+/// that msgId in its sent table — counts distinct ackers and reports them as
+/// `.delivery` events. There are no retries: re-sending the same msgId
+/// can't get past nodes that already have it (dedup), so it would never
+/// reach a rider who missed it. Voice and control traffic stay best-effort.
 public actor Messenger {
     /// TTL on our own broadcasts; also the radius of the mesh in hops.
     public static let defaultTTL: UInt8 = 8
@@ -76,6 +93,16 @@ public actor Messenger {
     public static let relayDelayRange: ClosedRange<Duration> = .milliseconds(20) ... .milliseconds(150)
     /// Wait between a link coming up and the (single, coalesced) presence it triggers.
     public static let defaultLinkUpPresenceDelay: Duration = .milliseconds(1500)
+    /// How long reliable messages are tracked for ACKs: long enough for a
+    /// rider who rode out of range to come back, short enough that a stale
+    /// "hazard" isn't news.
+    public static let reliableRetention: TimeInterval = 10 * 60
+    /// Most reliable messages tracked at once; the oldest is dropped first.
+    public static let reliableCapacity = 200
+    /// Riders whose roster entry shows at least this many signal-age bars
+    /// (heard within the last minute) are expected to ACK. Riders gone
+    /// silent longer are not counted against delivery.
+    static let expectedMinSegments = 2
 
     /// A uniformly random delay within `relayDelayRange`, at millisecond resolution.
     public static func randomRelayDelay() -> Duration {
@@ -116,6 +143,10 @@ public actor Messenger {
     private var roster: Roster
     /// What the last `rosterChanged` showed, to suppress no-op events.
     private var publishedRoster: [RosterSignature] = []
+    /// Our own reliable messages awaiting ACKs, by msgId.
+    private var sentReliable = ExpiringStore<DeliveryTracking>(
+        capacity: Messenger.reliableCapacity, maxAge: Messenger.reliableRetention
+    )
     /// Set by the first `run()`: `transport.events` is single-consumer, so a
     /// second concurrent iteration would split events between two loops.
     private var running = false
@@ -194,7 +225,9 @@ public actor Messenger {
         await broadcastPresence()
     }
 
-    /// Sends one message, with `defaultTTL`, to every live link.
+    /// Sends one message, with `defaultTTL`, to every live link. A reliable
+    /// type is tracked for ACKs (see `MessengerEvent.delivery`) before it
+    /// goes out, so no ACK can arrive ahead of its tracking entry.
     @discardableResult
     public func broadcast(_ type: MessageType, payload: Data) async throws -> BroadcastResult {
         let envelope = Envelope(
@@ -202,12 +235,14 @@ public actor Messenger {
             timestampMillis: wallClockMillis(), payload: payload
         )
         let frame = try envelope.encoded()
-        _ = dedup.insertIfNew(envelope.msgId, now: monotonicSeconds())
+        let now = monotonicSeconds()
+        _ = dedup.insertIfNew(envelope.msgId, now: now)
+        if type.isReliable { track(envelope.msgId, now: now) }
 
         let targets = order
-        // Best-effort tier: a failed link is reported via the count, never retried.
+        // A failed link is reported via the count, never retried.
         let delivered = await send(frame, to: targets)
-        return BroadcastResult(attempted: targets.count, delivered: delivered)
+        return BroadcastResult(msgId: envelope.msgId, attempted: targets.count, delivered: delivered)
     }
 
     /// Sends `frame` to every link in `links` at once, so one link's
@@ -309,6 +344,16 @@ public actor Messenger {
             publishRosterIfChanged()
             let from = peers[link] ?? Peer(link: link, nodeId: envelope.senderId)
             continuation.yield(.received(envelope, from: from))
+            if envelope.type.isReliable { sendAck(for: envelope.msgId) }
+        case .ack:
+            guard let acked = try? Ack.decode(envelope.payload) else {
+                droppedFrames += 1
+                return
+            }
+            roster.heard(node: envelope.senderId, name: nil, hops: hops, at: now)
+            publishRosterIfChanged()
+            // A no-op unless the acked message is one of ours.
+            recordAck(of: acked, by: envelope.senderId, now: now)
         }
         relay(raw)
     }
@@ -354,6 +399,48 @@ public actor Messenger {
     }
 
     private func taskFinished() { pendingTasks -= 1 }
+
+    // MARK: - Reliable delivery
+
+    /// Who should and who did confirm one of our reliable messages.
+    private struct DeliveryTracking: Sendable {
+        var expected: Set<NodeID>
+        var acked: Set<NodeID> = []
+    }
+
+    /// Starts tracking our reliable message `msgId`, expecting every rider
+    /// heard within the last minute, and announces it with nothing acked.
+    private func track(_ msgId: UInt64, now: TimeInterval) {
+        let expected = Set(roster.entries(now: now)
+            .filter { $0.segments(now: now) >= Self.expectedMinSegments }
+            .map(\.nodeId))
+        sentReliable.insert(msgId, DeliveryTracking(expected: expected), now: now)
+        continuation.yield(.delivery(msgId: msgId, acked: 0, expected: expected.count))
+    }
+
+    /// Counts `acker`'s ACK of `msgId` if that is our tracked message and
+    /// this rider hasn't acked it before. A rider who acks but wasn't
+    /// expected (silent at send time, or caught up later) joins `expected`.
+    private func recordAck(of msgId: UInt64, by acker: NodeID, now: TimeInterval) {
+        let counts = sentReliable.modify(msgId, now: now) { tracking -> (acked: Int, expected: Int)? in
+            guard tracking.acked.insert(acker).inserted else { return nil }
+            tracking.expected.insert(acker)
+            return (tracking.acked.count, tracking.expected.count)
+        }
+        guard let counts = counts ?? nil else { return }
+        continuation.yield(.delivery(msgId: msgId, acked: counts.acked, expected: counts.expected))
+    }
+
+    /// Floods our ACK of `msgId` (implicitly to its original sender).
+    /// Fire-and-forget, like relays: inbound handling must not wait on any
+    /// link's backpressure.
+    private func sendAck(for msgId: UInt64) {
+        pendingTasks += 1
+        Task {
+            _ = try? await self.broadcast(.ack, payload: Ack.payload(acking: msgId))
+            self.taskFinished()
+        }
+    }
 
     // MARK: - Hello, presence, roster
 

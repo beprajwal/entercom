@@ -166,7 +166,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         _ = await r.eventsA.wait(until: Self.named("Bob", 2))
 
         let result = try await r.a.broadcast(.preset, payload: Preset.hazard.payload)
-        #expect(result == BroadcastResult(attempted: 1, delivered: 1))
+        #expect(result.attempted == 1 && result.delivered == 1)
 
         #expect(await r.eventsB.wait { !Self.received($0).isEmpty })
         let events = await r.eventsB.events
@@ -176,6 +176,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         #expect(envelope.type == .preset)
         #expect(try Preset.decode(envelope.payload) == .hazard)
         #expect(envelope.senderId == NodeID(1))
+        #expect(envelope.msgId == result.msgId)
         #expect(from.name == "Alice")
     }
 
@@ -222,7 +223,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
             return false
         })
         let result = try await r.a.broadcast(.preset, payload: Preset.stopping.payload)
-        #expect(result == BroadcastResult(attempted: 0, delivered: 0))
+        #expect(result.attempted == 0 && result.delivered == 0)
     }
 
     @Test func stoppingTransportFinishesMessengerEvents() async {
@@ -284,7 +285,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         #expect(up)
         t.failSends = true
         let result = try await m.broadcast(.preset, payload: Preset.hazard.payload)
-        #expect(result == BroadcastResult(attempted: 1, delivered: 0))
+        #expect(result.attempted == 1 && result.delivered == 0)
     }
 
     @Test func frameOnUnknownLinkIsIgnoredWithoutPoisoningDedup() async throws {
@@ -422,7 +423,8 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
             t.sent.contains { $0.link == l2 && (try? Envelope.decode($0.frame))?.type == .preset }
         })
         t.release(l1)
-        #expect(try await sending.value == BroadcastResult(attempted: 2, delivered: 2))
+        let result = try await sending.value
+        #expect(result.attempted == 2 && result.delivered == 2)
     }
 
     @Test func relaySendsToAllLinksConcurrently() async throws {
