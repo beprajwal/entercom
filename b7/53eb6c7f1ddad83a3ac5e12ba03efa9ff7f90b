@@ -1,0 +1,39 @@
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_bbbb3a0dfc5ab9 194
+Entercom/Packages/EntercomKit/Sources/EntercomListen/HandsFreeEngine.swift
+  s_cc7d6cfac4ebeb::t_954bf95f33a08c 85-90,108,133-139,278-282
+Entercom/Packages/EntercomKit/Sources/EntercomListen/ListenPipeline.swift
+  s_cc7d6cfac4ebeb::t_954bf95f33a08c 26-36
+Entercom/Packages/EntercomKit/Sources/EntercomListen/ListenPermissions.swift
+  s_cc7d6cfac4ebeb::t_954bf95f33a08c 42-46
+Entercom/Packages/EntercomKit/Sources/EntercomListen/EarbudTrigger.swift
+  s_cc7d6cfac4ebeb::t_954bf95f33a08c 20-28
+Entercom/App/HandsFree.swift
+  s_cc7d6cfac4ebeb::t_bbbb3a0dfc5ab9 4-16,18
+Entercom/Packages/EntercomKit/Sources/EntercomListen/HandsFree.swift
+  s_cc7d6cfac4ebeb::t_954bf95f33a08c 117,264-265,337
+  s_cc7d6cfac4ebeb::t_a70dc0dee5d9a7 1-116,118-263,266-336,338-408,410-478
+  s_cc7d6cfac4ebeb::t_61add8754904bf 409
+Entercom/Packages/EntercomKit/Tests/EntercomListenTests/HandsFreeTests.swift
+  s_cc7d6cfac4ebeb::t_227e9527521117 361-364,368-372
+  s_cc7d6cfac4ebeb::t_cd97fafb0bf39b 1-186,202-360,365-367,373-374
+  s_cc7d6cfac4ebeb::t_b643de7d8b33ad 187-201
+Entercom/App/TalkView.swift
+  s_cc7d6cfac4ebeb::t_cc8f93a69da26d 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b753eb6c7f1ddad83a3ac5e12ba03efa9ff7f90b",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
