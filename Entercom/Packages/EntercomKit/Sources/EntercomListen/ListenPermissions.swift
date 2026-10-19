@@ -39,6 +39,11 @@ public enum ListenPermissions {
         }
     }
 
+    /// Microphone already granted (never prompts).
+    public static var microphoneGranted: Bool {
+        AVAudioApplication.shared.recordPermission == .granted
+    }
+
     public static var speechStatus: SFSpeechRecognizerAuthorizationStatus {
         SFSpeechRecognizer.authorizationStatus()
     }
