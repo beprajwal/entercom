@@ -2,22 +2,11 @@ import CryptoKit
 import EntercomCore
 import Foundation
 
-/// Why a sealed payload was refused. Every case means: drop the frame, count
-/// it, don't relay it, don't let it touch the roster (spec §3).
-public enum LoopCipherError: Error, Equatable, Sendable {
-    /// The loop tag isn't ours (for yesterday, today or tomorrow): another
-    /// loop's traffic. Rejected before any decryption is attempted.
-    case foreignLoop
-    /// Our loop tag but AES-GCM authentication failed: tampered, corrupted, a
-    /// header changed in an authenticated field, or a 1-in-2^32 tag collision.
-    case authFailed
-    /// Too short to hold the 32 bytes of framing, or a header that isn't 32 B.
-    case malformed
-    /// Authentic, but its (authenticated) timestamp is older than `maxAge`
-    /// or more than `maxFutureSkew` ahead: a replay of an old frame, or a
-    /// sender whose clock is badly off.
-    case stale
-}
+/// Why a sealed payload was refused: Core's `PayloadSealError`, so
+/// `Messenger` can count drops by reason without knowing about CryptoKit.
+/// Every case means: drop the frame, count it, don't relay it, don't let it
+/// touch the roster (spec §3).
+public typealias LoopCipherError = PayloadSealError
 
 /// Seals and opens envelope payloads with the loop key (spec §3).
 ///
@@ -48,7 +37,7 @@ public enum LoopCipherError: Error, Equatable, Sendable {
 /// the same key. NIST SP 800-38D caps random-nonce GCM at 2^32 messages per
 /// key (collision probability ≤ 2^-32); a loop of walkie-talkies sending a
 /// few messages a second together would need decades to get near it.
-public struct LoopCipher: Sendable {
+public struct LoopCipher: PayloadSealer {
     public static let tagSize = 4
     public static let nonceSize = 12
     public static let macSize = 16
@@ -111,6 +100,15 @@ public struct LoopCipher: Sendable {
         let day = Self.epochDay(now)
         return [tag(epochDay: day), tag(epochDay: day &- 1), tag(epochDay: day &+ 1)]
     }
+
+    /// `currentTags(now:)` as big-endian words, for the radios (BLE CTRL,
+    /// MPC discovery info): today's first.
+    public func tags(now: Date) -> [UInt32] {
+        currentTags(now: now).map { $0.reduce(UInt32(0)) { $0 << 8 | UInt32($1) } }
+    }
+
+    /// `PayloadSealer`: the bytes `seal` adds.
+    public var overhead: Int { Self.overhead }
 
     /// The loop tag a sealed payload claims, or nil if it's too short.
     public static func loopTag(of sealed: Data) -> Data? {

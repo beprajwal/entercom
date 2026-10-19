@@ -27,7 +27,7 @@ import Testing
     /// (relayed copies included).
     static func ackTransmissions(_ sim: MeshSim, acking msgId: UInt64) -> [(tx: SimRadio.Transmission, ack: Envelope)] {
         sim.radio.transmissions.compactMap { tx in
-            guard let envelope = try? Envelope.decode(tx.frame), envelope.type == .ack,
+            guard let envelope = MeshSim.opened(tx.frame), envelope.type == .ack,
                   (try? Ack.decode(envelope.payload))?.contains(msgId) == true else { return nil }
             return (tx, envelope)
         }
@@ -616,7 +616,7 @@ import Testing
     /// ACK envelopes that crossed the air acknowledging any of `msgIds`.
     static func ackTransmissionCount(_ sim: MeshSim, acking msgIds: Set<UInt64>) -> Int {
         sim.radio.transmissions.count { tx in
-            guard let e = try? Envelope.decode(tx.frame), e.type == .ack else { return false }
+            guard let e = MeshSim.opened(tx.frame), e.type == .ack else { return false }
             return !msgIds.isDisjoint(with: Self.ackedIds(e.payload))
         }
     }
