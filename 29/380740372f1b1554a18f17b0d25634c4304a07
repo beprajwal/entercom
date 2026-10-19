@@ -1,0 +1,19 @@
+spikes/WakeProbe/App/Probe.swift
+  s_cc7d6cfac4ebeb::t_a25883bb89a9a4 75-79,269,271-273,276-281,283,300-301
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "29380740372f1b1554a18f17b0d25634c4304a07",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
