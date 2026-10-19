@@ -1,0 +1,22 @@
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_b5a4a6fabc882c 50-57,100-103,167,169,181-186,188-202,205-210,214-218
+  s_cc7d6cfac4ebeb::t_d2eb028c022981 219-220
+docs/superpowers/specs/2026-10-19-m2.1-relay-design.md
+  s_cc7d6cfac4ebeb::t_d0e8d987144b4b 70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a0e160553fd4e73eb4e389a22ea1afc642557d3d",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
