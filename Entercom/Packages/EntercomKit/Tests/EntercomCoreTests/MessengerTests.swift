@@ -374,9 +374,9 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
 
     // MARK: - Neighbour coverage (M2.3 §4)
 
-    static func presence(from sender: UInt64, msgId: UInt64, neighbours: [UInt64]) throws -> Data {
+    static func presence(from sender: UInt64, msgId: UInt64, neighbours: [UInt64], timestampMillis: UInt64? = nil) throws -> Data {
         try Envelope(
-            type: .presence, ttl: 8, msgId: msgId, senderId: NodeID(sender), timestampMillis: wallNowMillis(),
+            type: .presence, ttl: 8, msgId: msgId, senderId: NodeID(sender), timestampMillis: timestampMillis ?? wallNowMillis(),
             payload: Presence.payload(displayName: "N\(sender)", neighbours: neighbours.map { NodeID($0) })
         ).encoded()
     }
@@ -394,13 +394,55 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
 
     @Test func relaySkipsNodesTheUpstreamNeighbourCovered() async throws {
         let (t, m) = await Self.coverageRig()
-        // Node 2 says it is linked to us and to node 3.
+        // Node 2 says it is linked to us and to node 3, and node 3 agrees.
         t.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 800, neighbours: [1, 3])))
+        t.emit(.frame(Self.l3, try Self.presence(from: 3, msgId: 802, neighbours: [1, 2])))
         #expect(await idle(m) { t.emittedFrames })
         // Node 9's message reaches us first from node 2, which sent it to node 3 too.
         t.emit(.frame(Self.l2, try Self.frame(msgId: 801, sender: 9, ttl: 7)))
         #expect(await idle(m) { t.emittedFrames })
         #expect(t.sent(msgId: 801) == [Self.l4])
+    }
+
+    /// Node 2 lists node 3, but node 3's own presence doesn't list node 2:
+    /// the link may be half up, or already gone on node 3's side. Only a
+    /// link both ends report is trusted to have carried the message.
+    @Test func aOneSidedListingIsNotCoverage() async throws {
+        let (t, m) = await Self.coverageRig()
+        t.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 890, neighbours: [1, 3])))
+        t.emit(.frame(Self.l3, try Self.presence(from: 3, msgId: 891, neighbours: [1])))
+        #expect(await idle(m) { t.emittedFrames })
+        t.emit(.frame(Self.l2, try Self.frame(msgId: 892, sender: 9, ttl: 7)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(Set(t.sent(msgId: 892)) == [Self.l3, Self.l4])
+        // Nor when node 3 hasn't said anything at all.
+        let (t2, m2) = await Self.coverageRig()
+        t2.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 893, neighbours: [1, 3])))
+        #expect(await idle(m2) { t2.emittedFrames })
+        t2.emit(.frame(Self.l2, try Self.frame(msgId: 894, sender: 9, ttl: 7)))
+        #expect(await idle(m2) { t2.emittedFrames })
+        #expect(Set(t2.sent(msgId: 894)) == [Self.l3, Self.l4])
+    }
+
+    /// Presences can arrive out of order (different paths, relay delays):
+    /// an older one must not overwrite a newer list.
+    @Test func anOlderPresenceDoesNotReplaceANewerList() async throws {
+        let (t, m) = await Self.coverageRig()
+        let now = wallNowMillis()
+        t.emit(.frame(Self.l3, try Self.presence(from: 3, msgId: 900, neighbours: [1, 2])))
+        // Newest: node 2 has lost node 3. Then a stale one that still lists it.
+        t.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 901, neighbours: [1], timestampMillis: now)))
+        t.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 902, neighbours: [1, 3], timestampMillis: now - 5_000)))
+        #expect(await idle(m) { t.emittedFrames })
+        t.emit(.frame(Self.l2, try Self.frame(msgId: 903, sender: 9, ttl: 7)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(Set(t.sent(msgId: 903)) == [Self.l3, Self.l4])
+        // A newer one does replace it.
+        t.emit(.frame(Self.l2, try Self.presence(from: 2, msgId: 904, neighbours: [1, 3], timestampMillis: now + 1_000)))
+        #expect(await idle(m) { t.emittedFrames })
+        t.emit(.frame(Self.l2, try Self.frame(msgId: 905, sender: 9, ttl: 7)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(t.sent(msgId: 905) == [Self.l4])
     }
 
     @Test func replayedFirstCopyIsNotSuppressed() async throws {

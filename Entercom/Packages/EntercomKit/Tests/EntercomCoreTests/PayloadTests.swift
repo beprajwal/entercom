@@ -100,9 +100,21 @@ import Testing
         #expect(decoded.neighbours == [NodeID(1)])
     }
 
+    /// A newer build may list more neighbours than we keep: the first 16
+    /// are read and the rest skipped, rather than losing the whole presence.
+    @Test func presenceAcceptsMoreThanSixteenNeighbours() throws {
+        var bytes: [UInt8] = [2, 0x41, 0x6C, 20]
+        for i in 1...20 as ClosedRange<UInt64> { bytes += withUnsafeBytes(of: i.bigEndian) { Array($0) } }
+        let decoded = try Presence.decode(Data(bytes))
+        #expect(decoded.name == "Al")
+        #expect(decoded.neighbours == (1...16).map { NodeID($0) })
+        // Still exact: a count that doesn't match the bytes isn't the new form.
+        #expect(throws: PayloadError.self) { try Presence.decode(Data(bytes.dropLast())) }
+    }
+
     @Test func presenceRejectsMalformedNewForms() {
         // Too long for either form.
-        #expect(throws: PayloadError.self) { try Presence.decode(Data([1, 0x41, 17] + [UInt8](repeating: 0, count: 17 * 8))) }
+        #expect(throws: PayloadError.self) { try Presence.decode(Data([1, 0x41, 17] + [UInt8](repeating: 0, count: 16 * 8))) }
         #expect(throws: PayloadError.self) { try Presence.decode(Data(count: 60)) }
         // Invalid UTF-8 in either form.
         #expect(throws: PayloadError.malformed) { try Presence.decode(Data([0xFF, 0xFE])) }
