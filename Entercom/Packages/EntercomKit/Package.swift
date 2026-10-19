@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "EntercomMPC", targets: ["EntercomMPC"]),
         .library(name: "EntercomVoice", targets: ["EntercomVoice"]),
         .library(name: "EntercomLoop", targets: ["EntercomLoop"]),
+        .library(name: "EntercomListen", targets: ["EntercomListen"]),
     ],
     targets: [
         .target(name: "EntercomCore"),
@@ -23,9 +24,13 @@ let package = Package(
         // Loops & security (M3): CryptoKit, CommonCrypto, Security, CoreImage.
         // Its own target so Core stays Foundation-only.
         .target(name: "EntercomLoop", dependencies: ["EntercomCore"]),
+        // Hands-free input (M4): wake word + voice commands via on-device
+        // SpeechAnalyzer (iOS/macOS 26 APIs are availability-gated inside).
+        .target(name: "EntercomListen"),
         .testTarget(name: "EntercomCoreTests", dependencies: ["EntercomCore"]),
         .testTarget(name: "EntercomBLETests", dependencies: ["EntercomBLE", "EntercomCore"]),
         .testTarget(name: "EntercomVoiceTests", dependencies: ["EntercomVoice"]),
         .testTarget(name: "EntercomLoopTests", dependencies: ["EntercomLoop"]),
+        .testTarget(name: "EntercomListenTests", dependencies: ["EntercomListen", "EntercomLoop"]),
     ]
 )
