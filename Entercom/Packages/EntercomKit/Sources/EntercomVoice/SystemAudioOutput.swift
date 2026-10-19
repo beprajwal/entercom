@@ -198,11 +198,12 @@ extension SystemAudioOutput: AVSpeechSynthesizerDelegate {
 
 /// Platform audio setup and permissions.
 public enum AudioSetup {
-    /// iOS: record + play together in `.voiceChat` mode, Bluetooth
+    /// iOS: record + play together (`.default` mode), Bluetooth
     /// headphones allowed, speaker by default, mixing with the rider's
-    /// music (ducked only while something plays — see `beginDucking`). `.voiceChat` alone does not
-    /// turn on echo cancellation for AVAudioEngine (that needs
-    /// `setVoiceProcessingEnabled` on the I/O node), so none is applied yet.
+    /// music (ducked only while something plays — see `beginDucking`). Mode is `.default`, not
+    /// `.voiceChat`: voice-chat mode routes like a phone call (mono call
+    /// speaker at call volume — found on device), and its echo cancellation
+    /// isn't used by AVAudioEngine without `setVoiceProcessingEnabled` anyway.
     /// macOS needs no session.
     public static func configureSession() throws {
         #if os(iOS)
@@ -214,7 +215,7 @@ public enum AudioSetup {
         // silently cuts the clip that just started. Ducking therefore comes
         // from *activation* alone — the session is active only while a sound
         // plays or the mic is live, and is left inactive here at launch.
-        try session.setCategory(.playAndRecord, mode: .voiceChat, options: options)
+        try session.setCategory(.playAndRecord, mode: .default, options: options)
         #endif
     }
 
