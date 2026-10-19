@@ -22,9 +22,14 @@ struct ForeignPeers<ID: Hashable> {
     private var since: [ID: TimeInterval] = [:]
     /// The node each entry's CTRL named, when it named one.
     private var nodes: [ID: NodeID] = [:]
-    /// Times each identifier was found foreign (kept past its ban, so the
-    /// next one is longer); reset by `clear` or a new tag.
-    private var strikes: [ID: Int] = [:]
+    /// Times each identifier was found foreign and when last (kept past its
+    /// ban, so the next one is longer); reset by `clear` or a new tag, and
+    /// dropped `strikeMemory` after the last one.
+    private var strikes: [ID: (count: Int, at: TimeInterval)] = [:]
+    /// How long a strike is remembered: the longest ban.
+    static var strikeMemory: TimeInterval { backOff[backOff.count - 1] }
+
+    var strikeCount: Int { strikes.count }
     private var tag: UInt32?
 
     init(tag: UInt32?) { self.tag = tag }
@@ -32,15 +37,16 @@ struct ForeignPeers<ID: Hashable> {
     var count: Int { since.count }
 
     private func ban(_ id: ID) -> TimeInterval {
-        Self.backOff[min(max(strikes[id] ?? 1, 1), Self.backOff.count) - 1]
+        Self.backOff[min(max(strikes[id]?.count ?? 1, 1), Self.backOff.count) - 1]
     }
 
     mutating func insert(_ id: ID, node: NodeID? = nil, now: TimeInterval) {
+        strikes = strikes.filter { now - $0.value.at <= Self.strikeMemory }
         since = since.filter { now - $0.value <= ban($0.key) }
         nodes = nodes.filter { since[$0.key] != nil }
         since[id] = now
         nodes[id] = node
-        strikes[id, default: 0] += 1
+        strikes[id] = ((strikes[id]?.count ?? 0) + 1, now)
     }
 
     /// `id` — or whichever entries named `node` (the same phone, seen in the
