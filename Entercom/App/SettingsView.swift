@@ -1,26 +1,54 @@
+import EntercomListen
+import EntercomVoice
 import SwiftUI
 
-/// Display name + radio (AUTO / BLE / MPC), saved together (restarts the transport),
-/// appearance, applied the moment a plate is pressed, and (in a loop) a LOOP
-/// row that opens L5. The full Settings screen is M4.
-struct SettingsSheet: View {
-    @State var name: String
-    @State var kind: TransportKind
-    @Binding var appearance: AppearanceMode
-    /// The active loop's name; nil hides the LOOP row.
-    var loopName: String?
-    var openLoop: () -> Void = {}
-    let save: (String, TransportKind) -> Void
+/// S1 Settings, full screen: CALL SIGN, LOOP (→ L5), RADIO, APPEARANCE,
+/// VOICE & SOUND (earbud button, earcons, "Entercom" wake word — beta — and
+/// the voice model), and the version / node footer with SOUND CREDITS.
+///
+/// Radio and appearance apply the moment a plate is pressed (radio restarts
+/// the transport); the call sign applies on return or when leaving.
+struct SettingsView: View {
+    let model: AppModel
+    @State private var name: String
+    @State private var showCredits = false
+    @FocusState private var nameFocused: Bool
+
+    init(model: AppModel) {
+        self.model = model
+        _name = State(initialValue: model.displayName)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("SETTINGS")
-                .font(Theme.operatorFont(20, bold: true))
-                .tracking(5)
+        if showCredits {
+            SoundCreditsView(earcons: model.earcons) { showCredits = false }
+        } else {
+            settings
+        }
+    }
 
-            if let loopName {
-                Text("LOOP").font(Theme.operatorFont(13)).tracking(3)
-                Button(action: openLoop) {
+    /// The shared scaffold: header on top, rows scrolling, the version /
+    /// node footer and SOUND CREDITS pinned at the bottom.
+    private var settings: some View {
+        ScreenScaffold {
+            ScreenHeader(
+                title: "SETTINGS", back: leave,
+                backLabel: model.settingsOrigin == .talk && model.loop != nil ? "RIDE" : "BACK"
+            )
+        } content: {
+            SectionLabel("CALL SIGN")
+            LCDField(placeholder: "CALL SIGN", text: $name)
+                .focused($nameFocused)
+                .onSubmit(saveName)
+                .onChange(of: nameFocused) { _, focused in if !focused { saveName() } }
+
+            if let loopName = model.loop?.name {
+                SectionLabel("LOOP")
+                Button {
+                    saveName()
+                    model.loopError = nil
+                    model.route = .loop
+                } label: {
                     HStack {
                         Text(loopName).lineLimit(1)
                         Spacer(minLength: 8)
@@ -31,41 +59,274 @@ struct SettingsSheet: View {
                 .buttonStyle(PlateButtonStyle())
             }
 
-            Text("CALL SIGN").font(Theme.operatorFont(13)).tracking(3)
-            TextField("Name", text: $name)
-                .font(Theme.machineFont(17))
-                .padding(10)
-                .frame(minHeight: 64)
-                .background(Theme.lcdGlass)
-                .foregroundStyle(Theme.lcdText)
-                .textFieldStyle(.plain)
-
-            Text("RADIO").font(Theme.operatorFont(13)).tracking(3)
+            SectionLabel("RADIO")
             HStack(spacing: 10) {
                 ForEach(TransportKind.allCases) { option in
-                    Button(option.label) { kind = option }
-                        .buttonStyle(OptionPlateStyle(selected: kind == option))
+                    Button(option.label) { model.apply(name: name, kind: option) }
+                        .buttonStyle(OptionPlateStyle(selected: model.transportKind == option))
                 }
             }
 
-            Text("APPEARANCE").font(Theme.operatorFont(13)).tracking(3)
+            SectionLabel("APPEARANCE")
             HStack(spacing: 10) {
                 ForEach(AppearanceMode.allCases) { option in
-                    Button(option.label) { appearance = option }
-                        .buttonStyle(OptionPlateStyle(selected: appearance == option))
+                    Button(option.label) { model.setAppearance(option) }
+                        .buttonStyle(OptionPlateStyle(selected: model.appearance == option))
                 }
             }
 
-            Spacer()
-            Button("SAVE") { save(name, kind) }
+            SectionLabel("VOICE & SOUND")
+            VoiceSoundRows(model: model, handsFree: model.handsFree)
+        } actions: {
+            footer
+        }
+    }
+
+    private var footer: some View {
+        VStack(spacing: 4) {
+            Text("ENTERCOM \(Self.version) · NODE \(model.nodeId.description.suffix(4).uppercased())")
+                .font(Theme.machineFont(12))
+                .foregroundStyle(Theme.inkMuted)
+            Button("SOUND CREDITS") { showCredits = true }
+                .buttonStyle(LinkButtonStyle())
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func saveName() {
+        model.apply(name: name, kind: model.transportKind)
+        name = model.displayName
+    }
+
+    private func leave() {
+        saveName()
+        model.closeSettings()
+    }
+
+    static var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String
+        return build.map { "\(short) (\($0))" } ?? short
+    }
+}
+
+/// VOICE & SOUND: the three rockers and, when hands-free can run here, the
+/// voice model's state with DOWNLOAD VOICE MODEL until it is installed.
+/// The earbud and wake rows are hidden where the OS has no on-device
+/// speech engine (before iOS / macOS 26, or a device it doesn't support).
+struct VoiceSoundRows: View {
+    let model: AppModel
+    let handsFree: HandsFree
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if handsFree.isSupported {
+                RockerRow(
+                    title: "Earbud button opens voice",
+                    caption: "Press once, then say a preset or just talk. Press again to cancel.",
+                    isOn: Binding(get: { model.earbudVoice }, set: { model.setEarbudVoice($0) })
+                )
+            }
+            RockerRow(
+                title: "Earcons",
+                caption: "Short beeps for listen, sent, roger, error and riders coming and going.",
+                isOn: Binding(get: { model.earconsOn }, set: { model.setEarcons($0) })
+            )
+            if handsFree.isSupported {
+                RockerRow(
+                    title: "\u{201C}Entercom\u{201D} wake word", beta: true,
+                    caption: "Keeps the mic on all ride and uses more battery. Music plays on undimmed.",
+                    isOn: Binding(get: { model.wakeWord }, set: { model.setWakeWord($0) })
+                )
+                VoiceModelRow(handsFree: handsFree)
+            }
+        }
+    }
+}
+
+/// The on-device speech model: status, progress, and the one-time download.
+struct VoiceModelRow: View {
+    let handsFree: HandsFree
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("VOICE MODEL")
+                    .font(Theme.operatorFont(13))
+                    .tracking(3)
+                Spacer(minLength: 8)
+                Text(statusText)
+                    .font(Theme.machineFont(13))
+                    .foregroundStyle(Theme.inkMuted)
+            }
+            if case .downloading(let fraction) = handsFree.modelStatus {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Rectangle().fill(Theme.signalUnfilled)
+                        Rectangle().fill(Theme.primary).frame(width: geo.size.width * max(0, min(1, fraction)))
+                    }
+                }
+                .frame(height: 8)
+                .accessibilityLabel("Downloading voice model, \(Int(fraction * 100)) percent")
+            }
+            if showsDownload {
+                Button(handsFree.preparing ? "DOWNLOADING…" : "DOWNLOAD VOICE MODEL") { handsFree.download() }
+                    .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
+                    .disabled(handsFree.preparing)
+                Text("One download, best on Wi-Fi before the ride. After that, listening runs on this phone, offline.")
+                    .font(Theme.operatorFont(13))
+                    .foregroundStyle(Theme.inkMuted)
+            }
+            if handsFree.speechDenied {
+                Text("Speech recognition is off for Entercom. Turn it on in Settings › Privacy › Speech Recognition.")
+                    .font(Theme.operatorFont(13))
+                    .foregroundStyle(Theme.inkMuted)
+            }
+            if let error = handsFree.prepareError {
+                LCDReadout(lines: ["VOICE · \(error)"])
+            }
+            if case .failed(let reason) = handsFree.phase {
+                LCDReadout(lines: ["LISTEN ERROR · \(reason.uppercased())"])
+            }
+        }
+        .padding(12)
+        .background(Chamfer(cut: 8).fill(Theme.panel))
+    }
+
+    private var showsDownload: Bool {
+        switch handsFree.modelStatus {
+        case .notInstalled, .failed: true
+        case .downloading: handsFree.preparing
+        default: false
+        }
+    }
+
+    private var statusText: String {
+        switch handsFree.modelStatus {
+        case .unknown: "CHECKING…"
+        case .unsupported: "NOT SUPPORTED"
+        case .notInstalled: "NOT INSTALLED"
+        case .downloading(let f): "DOWNLOADING \(Int(f * 100))%"
+        case .installed: "INSTALLED"
+        case .failed: "DOWNLOAD FAILED"
+        }
+    }
+}
+
+/// A setting with an ON / OFF rocker (no iOS toggles in the product). The
+/// whole row is the 64 pt target.
+struct RockerRow: View {
+    let title: String
+    var beta = false
+    var caption: String?
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(title)
+                            .font(Theme.operatorFont(16, bold: true))
+                            .multilineTextAlignment(.leading)
+                        if beta { PlateTag("BETA") }
+                    }
+                    if let caption {
+                        Text(caption)
+                            .font(Theme.operatorFont(12))
+                            .foregroundStyle(Theme.inkMuted)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                Spacer(minLength: 8)
+                Rocker(isOn: isOn)
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .background(Chamfer(cut: 8).fill(Theme.panel))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(title + (beta ? ", beta" : ""), isOn: $isOn)
+        }
+    }
+}
+
+/// Two-state rocker: the lit half is the state (tan ON, ink OFF).
+struct Rocker: View {
+    let isOn: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            half("ON", lit: isOn, fill: Theme.primary, ink: Theme.primaryInk)
+            half("OFF", lit: !isOn, fill: Theme.ink, ink: Theme.surface)
+        }
+        .overlay(Rectangle().stroke(Theme.keyEdge, lineWidth: 1.5))
+    }
+
+    private func half(_ text: String, lit: Bool, fill: Color, ink: Color) -> some View {
+        Text(text)
+            .font(Theme.machineFont(12))
+            .fontWeight(lit ? .bold : .regular)
+            .foregroundStyle(lit ? ink : Theme.inkMuted)
+            .frame(width: 44, height: 32)
+            .background(lit ? fill : Theme.surface)
+    }
+}
+
+/// SOUND CREDITS: every earcon is synthesized on the device; no third-party
+/// audio. Each one plays when pressed.
+struct SoundCreditsView: View {
+    let earcons: EarconPlayer
+    let back: () -> Void
+
+    private static let rows: [(Earcon, String, String)] = [
+        (.listenOpen, "LISTEN-OPEN", "A voice window opened, or PTT"),
+        (.sent, "SENT", "A preset left this phone"),
+        (.roger, "ROGER", "Your clip went out; after each clip played"),
+        (.error, "ERROR", "No match, nothing heard, no riders"),
+        (.riderJoin, "RIDER JOIN", "A rider joined"),
+        (.riderLost, "RIDER LOST", "A rider was lost"),
+    ]
+
+    var body: some View {
+        ScreenScaffold {
+            ScreenHeader(title: "SOUND CREDITS", back: back)
+        } content: {
+            LCDReadout(lines: [
+                "ALL EARCONS ARE GENERATED ON THIS DEVICE.",
+                "NO THIRD-PARTY AUDIO. NOTHING TO CREDIT.",
+            ])
+            Text("Square-wave tones and a radio-squelch tail, each under 400 ms, synthesized by Entercom itself.")
+                .font(Theme.operatorFont(14))
+                .foregroundStyle(Theme.inkMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(Self.rows, id: \.0) { earcon, name, when in
+                Button { earcons.play(earcon) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(name)
+                            Text(when)
+                                .font(Theme.operatorFont(12))
+                                .tracking(0)
+                                .foregroundStyle(Theme.inkMuted)
+                        }
+                        Spacer(minLength: 8)
+                        Text("▶")
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .buttonStyle(PlateButtonStyle())
+                .accessibilityHint("Plays the sound")
+            }
+        } actions: {
+            Button("BACK TO SETTINGS", action: back)
                 .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
         }
-        .foregroundStyle(Theme.ink)
-        .padding(20)
-        .frame(minWidth: 320, minHeight: 500)
-        .background(Theme.surface.ignoresSafeArea())
-        // A sheet is its own presentation; make it follow the setting too.
-        .preferredColorScheme(appearance.colorScheme)
     }
 }
 

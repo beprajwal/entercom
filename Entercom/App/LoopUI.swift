@@ -17,12 +17,14 @@ struct ScreenHeader: View {
     let title: String
     var subtitle: String?
     var back: (() -> Void)?
+    /// The back plate's word: BACK, or RIDE when it returns to the Talk screen.
+    var backLabel = "BACK"
 
     var body: some View {
         HStack(spacing: 12) {
             if let back {
                 Button(action: back) {
-                    Text("BACK")
+                    Text(backLabel)
                         .font(Theme.operatorFont(13, bold: true))
                         .tracking(1)
                         .foregroundStyle(Theme.ink)
@@ -31,7 +33,7 @@ struct ScreenHeader: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Back")
+                .accessibilityLabel(backLabel == "BACK" ? "Back" : backLabel.capitalized)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)

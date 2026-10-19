@@ -49,4 +49,22 @@ enum Settings {
         get { defaults.string(forKey: "appearance").flatMap(AppearanceMode.init) ?? .system }
         set { defaults.set(newValue.rawValue, forKey: "appearance") }
     }
+
+    /// The earbud / headset button opens a voice command window (input tier 2).
+    static var earbudVoice: Bool {
+        get { defaults.object(forKey: "earbudVoice") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "earbudVoice") }
+    }
+
+    /// Earcons: the short UI sounds.
+    static var earcons: Bool {
+        get { defaults.object(forKey: "earcons") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "earcons") }
+    }
+
+    /// "Entercom" wake word (input tier 3, beta): keeps the mic live all ride.
+    static var wakeWord: Bool {
+        get { defaults.object(forKey: "wakeWord") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "wakeWord") }
+    }
 }
