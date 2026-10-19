@@ -1,0 +1,19 @@
+Entercom/Packages/EntercomKit/Sources/EntercomMPC/MPCTransport.swift
+  s_cc7d6cfac4ebeb::t_c4dbd72978beb4 9,13-29,42-54,60-66,96-98,105,107-108,117-148,161-173,179-186,195-206,215-219,222-223,226-228,240-242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "87ba1663865180f223ad22aaf275a06efe65c257",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
