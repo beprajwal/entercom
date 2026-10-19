@@ -1,0 +1,29 @@
+name: WakeProbe
+options:
+  bundleIdPrefix: tech.krane
+  deploymentTarget:
+    # SpeechAnalyzer / SpeechTranscriber / AssetInventory are iOS 26.0+.
+    iOS: "26.0"
+targets:
+  WakeProbe:
+    type: application
+    platform: iOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSMicrophoneUsageDescription: WakeProbe listens continuously for the wake word "entercom" to measure on-device recognition.
+        NSSpeechRecognitionUsageDescription: WakeProbe transcribes speech on-device only, to detect the wake word and preset commands.
+        UIBackgroundModes:
+          - audio
+    settings:
+      base:
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: GY9DN5AY64
+        SWIFT_VERSION: "6.0"
+        PRODUCT_BUNDLE_IDENTIFIER: tech.krane.wakeprobe
+        TARGETED_DEVICE_FAMILY: "1"
+    scheme:
+      testTargets: []
