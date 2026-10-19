@@ -13,6 +13,7 @@
 		20B780FD726A6F750AF35BCC /* OFL-FragmentMono.txt in Resources */ = {isa = PBXBuildFile; fileRef = CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */; };
 		27D52348769998FBB47AB8A5 /* FragmentMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D64E63E2328CDB7CF7F2AE56 /* FragmentMono-Regular.ttf */; };
 		459ECE57A332E6EE41306C80 /* EntercomMPC in Frameworks */ = {isa = PBXBuildFile; productRef = BF806D38C6D52DC6522EB69F /* EntercomMPC */; };
+		48B4F9971E438BE1DA508450 /* EntercomLoop in Frameworks */ = {isa = PBXBuildFile; productRef = 302C1AF7805DA12213D7EB05 /* EntercomLoop */; };
 		4C281E6846D687EF8202D07E /* EntercomBLE in Frameworks */ = {isa = PBXBuildFile; productRef = 8C5074A431D1EAA40F15DA41 /* EntercomBLE */; };
 		4CA7876C1AC6CF670F10BAFF /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 347F5D41E3896AEE917EB762 /* Theme.swift */; };
 		4FB154FB760D091286612068 /* OFL-ChakraPetch.txt in Resources */ = {isa = PBXBuildFile; fileRef = 66E6D5206188E5AC3345122A /* OFL-ChakraPetch.txt */; };
@@ -21,6 +22,7 @@
 		68B93BF7109DCA17A08ED4EC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 71BC252D0471EA14EC4E8EBA /* Assets.xcassets */; };
 		693C66AABDF2AA8E071AFA7B /* RideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A195949DB57E1DD2F923F331 /* RideView.swift */; };
 		6D09FA8ADB3C4A10195D8D13 /* SettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ADC5DFBCCA8A4C3269FEEBA /* SettingsSheet.swift */; };
+		7D6AB7607A0C119428D16C85 /* EntercomLoop in Frameworks */ = {isa = PBXBuildFile; productRef = D28EF5DE281D9BF79377452A /* EntercomLoop */; };
 		8749118BA56B4180BC15A6FF /* ChakraPetch-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 806310B7F3E8862812A48EA8 /* ChakraPetch-Bold.ttf */; };
 		87A999AE5D9E8D6E2C266C30 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 965CCA565DEE980BC2318E43 /* Settings.swift */; };
 		8A938BA0D4094CE620328C66 /* RideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A195949DB57E1DD2F923F331 /* RideView.swift */; };
@@ -68,6 +70,7 @@
 				15642E201AD101CF1CA505DC /* EntercomBLE in Frameworks */,
 				DB8C7D2CD06BDDD5C9492162 /* EntercomMPC in Frameworks */,
 				E40F88B4817CAB8C35E71914 /* EntercomVoice in Frameworks */,
+				7D6AB7607A0C119428D16C85 /* EntercomLoop in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -79,6 +82,7 @@
 				4C281E6846D687EF8202D07E /* EntercomBLE in Frameworks */,
 				459ECE57A332E6EE41306C80 /* EntercomMPC in Frameworks */,
 				EF42330C2B12830BC7BBACBB /* EntercomVoice in Frameworks */,
+				48B4F9971E438BE1DA508450 /* EntercomLoop in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -159,6 +163,7 @@
 				8C5074A431D1EAA40F15DA41 /* EntercomBLE */,
 				BF806D38C6D52DC6522EB69F /* EntercomMPC */,
 				DD6338A9DD66F1631EA7CE6D /* EntercomVoice */,
+				302C1AF7805DA12213D7EB05 /* EntercomLoop */,
 			);
 			productName = EntercomMac;
 			productReference = 799A1F9B0474BC625A46689D /* EntercomMac.app */;
@@ -182,6 +187,7 @@
 				0FA196AE4E22B53118F8E8EA /* EntercomBLE */,
 				632A6171B8FFB0BC3D147BDB /* EntercomMPC */,
 				2E17367DEC16279B924B3F27 /* EntercomVoice */,
+				D28EF5DE281D9BF79377452A /* EntercomLoop */,
 			);
 			productName = Entercom;
 			productReference = DF3D6B7E375FBBEC11D238E9 /* Entercom.app */;
@@ -545,6 +551,10 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = EntercomVoice;
 		};
+		302C1AF7805DA12213D7EB05 /* EntercomLoop */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EntercomLoop;
+		};
 		359F1A562FBC1EA393900D33 /* EntercomCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = EntercomCore;
@@ -560,6 +570,10 @@
 		BF806D38C6D52DC6522EB69F /* EntercomMPC */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = EntercomMPC;
+		};
+		D28EF5DE281D9BF79377452A /* EntercomLoop */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EntercomLoop;
 		};
 		DD6338A9DD66F1631EA7CE6D /* EntercomVoice */ = {
 			isa = XCSwiftPackageProductDependency;
