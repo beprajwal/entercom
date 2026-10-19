@@ -3,16 +3,21 @@ import Foundation
 
 /// Why a pairing step was refused.
 public enum PairingError: Error, Equatable, Sendable {
-    /// More than `PairingInviter.validity` since the code was shown.
+    /// More than `PairingInviter.validity` since the code was shown; no new
+    /// handshake can start.
     case expired
-    /// `PairingInviter.maxFailedAttempts` attempts failed; show a new code.
+    /// `PairingInviter.maxFailedAttempts` handshakes were started; no new
+    /// one can start. Show a new code.
     case locked
     /// The code already admitted someone; it never works twice.
     case used
+    /// Another handshake is in flight on this code; try again once it ends
+    /// (at most `PairingInviter.defaultPendingTimeout` later).
+    case busy
     /// Wrong length or not a usable X25519 key.
     case malformed
     /// The other side didn't know the code, a message was tampered with, or
-    /// it belongs to a different handshake.
+    /// it belongs to a different (or already finished) handshake.
     case authFailed
 }
 
@@ -58,6 +63,10 @@ public struct PairingSession: Sendable {
     /// The inviter's ephemeral public key (first half of PAIR2).
     public let b: Data
     let kp: SymmetricKey
+
+    /// `a · b`: names this exact exchange. Keying on `a` alone would let a
+    /// bystander who replays an overheard PAIR1 collide with the honest one.
+    var id: Data { a + b }
 }
 
 /// The inviter's half of short-code pairing: holds the loop invite and gives
@@ -67,31 +76,52 @@ public struct PairingSession: Sendable {
 /// screen — not targeted attackers. **This is not a formal PAKE** (SPAKE2,
 /// CPace, OPAQUE): CryptoKit has none, and we take no third-party crypto. It
 /// is ephemeral X25519 keyed with a PBKDF2 hash of the code:
-/// - A passive listener learns nothing: the invite is sealed under a key that
-///   needs the ECDH secret.
+/// - A passive listener can't open PAIR2: the invite is sealed under a key
+///   that needs the ECDH secret. It can test code guesses offline against
+///   the advertised 32-bit `pairingTag`, but each guess is a 600 000-round
+///   PBKDF2 over a 2^60 space (and the tag alone can't confirm a guess:
+///   ~2^28 codes share any tag). See `PairingSecret`.
 /// - An active impostor must guess the code while it's live: 1 in 2^60 per
 ///   attempt, and only `maxFailedAttempts` attempts per code.
 /// - An impostor who records its failed run can keep guessing offline (it
 ///   knows its own ECDH secret, so a guessed code can be checked against
-///   PAIR2). Each guess costs a 600 000-iteration PBKDF2, over a 2^60 space,
-///   for a code that dies in 10 minutes anyway. Accepted for a code people
-///   can type; a real PAKE would remove this. Documented in spec §2.
+///   PAIR2). Same cost per guess, for a code that dies in 10 minutes anyway.
+///   Accepted for a code people can type; a real PAKE would remove this.
+///   Documented in spec §2.
 ///
-/// Every PAIR1 is charged as a failed attempt up front, and a correct PAIR3
-/// is what clears it (by consuming the code). Charging only on a bad PAIR3
-/// would let an impostor collect unlimited PAIR2s to attack offline by
-/// simply never answering. The cost: a nearby phone can lock the code by
-/// spamming PAIR1s, and five interrupted honest tries do the same; the fix
-/// for both is a new code.
+/// **State follows disclosure.** PAIR2 is where the invite leaves the
+/// device, so that is what the state machine tracks:
+/// - One handshake in flight per code. A PAIR1 while another session is
+///   pending is refused with `.busy` (not charged); a pending session stops
+///   blocking after `pendingTimeout` (an impostor with the wrong code never
+///   sends PAIR3, so without a timeout it would hold the code forever).
+///   Single use is therefore real: at most one device holds a decrypted
+///   invite per code unless it times out first and a second one starts.
+/// - Every PAIR1 that gets a PAIR2 is charged as a failed attempt up front,
+///   and a correct PAIR3 is what clears it (by consuming the code). Charging
+///   only on a bad PAIR3 would let an impostor collect unlimited PAIR2s to
+///   attack offline by simply never answering.
+/// - Locked and expired only stop *new* handshakes. A session that started
+///   in time already holds the invite, so its PAIR3 is accepted whenever it
+///   arrives, until a newer session replaces it: the fifth honest attempt
+///   succeeds, and so does a PAIR3 a second after the 10 minutes. Only
+///   `.used` and an unknown session reject a PAIR3.
 ///
 /// A plain value: the caller owns the clock (`now:`) and serialises access.
 public struct PairingInviter: Sendable {
     /// How long a code stays valid after it is shown.
     public static let validity: TimeInterval = 10 * 60
     public static let maxFailedAttempts = 5
+    /// How long a pending handshake blocks a new PAIR1.
+    public static let defaultPendingTimeout: TimeInterval = 15
 
     public enum Status: Equatable, Sendable {
         case open, used, locked, expired
+    }
+
+    private struct Pending: Sendable {
+        let id: Data
+        let startedAt: Date
     }
 
     private let invite: Data
@@ -99,21 +129,31 @@ public struct PairingInviter: Sendable {
     /// To advertise while in pairing mode (see `PairingSecret.pairingTag`).
     public let pairingTag: Data
     public let issuedAt: Date
+    public let pendingTimeout: TimeInterval
     /// Attempts charged so far (see the type doc).
     public private(set) var failedAttempts = 0
-    private var used = false
-    private var openSessions: Set<Data> = []
+    /// Devices this code admitted (a confirmed PAIR3): 0 or 1, since a code
+    /// is single use. The inviter's L3 shows it ("1 JOINED") and the app
+    /// adds it up across codes.
+    public private(set) var joinedCount = 0
+    private var used: Bool { joinedCount > 0 }
+    private var pending: Pending?
 
     /// - Parameters:
     ///   - secret: derived from the code just shown (`PairingSecret(code:)`).
     ///   - issuedAt: when the code was shown; it expires `validity` later.
-    public init(loop: Loop, secret: PairingSecret, issuedAt: Date) {
+    ///   - pendingTimeout: injectable for tests.
+    public init(
+        loop: Loop, secret: PairingSecret, issuedAt: Date, pendingTimeout: TimeInterval = defaultPendingTimeout
+    ) {
         invite = LoopInvite.encode(loop)
         kc = secret.kc
         pairingTag = secret.pairingTag
         self.issuedAt = issuedAt
+        self.pendingTimeout = pendingTimeout
     }
 
+    /// Whether a new handshake could start now.
     public func status(now: Date) -> Status {
         if used { return .used }
         if failedAttempts >= Self.maxFailedAttempts { return .locked }
@@ -121,13 +161,10 @@ public struct PairingInviter: Sendable {
         return .open
     }
 
-    private func requireOpen(now: Date) throws(PairingError) {
-        switch status(now: now) {
-        case .open: return
-        case .used: throw .used
-        case .locked: throw .locked
-        case .expired: throw .expired
-        }
+    /// Whether a handshake is in flight and still blocking new ones.
+    public func isBusy(now: Date) -> Bool {
+        guard let pending else { return false }
+        return now.timeIntervalSince(pending.startedAt) < pendingTimeout
     }
 
     /// Answers a PAIR1 with a PAIR2 and charges one attempt.
@@ -135,29 +172,38 @@ public struct PairingInviter: Sendable {
     public mutating func receivePair1(
         _ pair1: Data, now: Date, ephemeral: Curve25519.KeyAgreement.PrivateKey = .init()
     ) throws(PairingError) -> (pair2: Data, session: PairingSession) {
-        try requireOpen(now: now)
+        switch status(now: now) {
+        case .open: break
+        case .used: throw .used
+        case .locked: throw .locked
+        case .expired: throw .expired
+        }
         let a = Data(pair1)
         let joinerKey = try PairingCrypto.publicKey(a)
+        guard !isBusy(now: now) else { throw .busy }
         guard let shared = try? ephemeral.sharedSecretFromKeyAgreement(with: joinerKey) else { throw .malformed }
         let b = ephemeral.publicKey.rawRepresentation
         let kp = PairingCrypto.sessionKey(shared: shared, kc: kc, a: a, b: b)
         guard let sealed = try? AES.GCM.seal(invite, using: kp).combined else { throw .malformed }
 
+        let session = PairingSession(a: a, b: b, kp: kp)
         failedAttempts += 1
-        openSessions.insert(a)
-        return (b + sealed, PairingSession(a: a, b: b, kp: kp))
+        pending = Pending(id: session.id, startedAt: now) // replaces a timed-out one
+        return (b + sealed, session)
     }
 
     /// Checks the joiner's confirmation. On success the code is used up and
-    /// the joiner has the loop; the caller can leave pairing mode.
+    /// `joinedCount` goes to 1; the caller can leave pairing mode.
+    /// Fails only for `.used` or a session that isn't the current one (see
+    /// the type doc): `now` is accepted for symmetry and logging.
     public mutating func receivePair3(_ pair3: Data, session: PairingSession, now: Date) throws(PairingError) {
-        try requireOpen(now: now)
-        // One PAIR3 per session: a wrong guess ends it.
-        guard openSessions.remove(session.a) != nil,
-              HMAC<SHA256>.isValidAuthenticationCode(pair3, authenticating: PairingCrypto.pair3Label, using: session.kp)
+        guard !used else { throw .used }
+        guard let current = pending, safeCompare(current.id, session.id) else { throw .authFailed }
+        // One PAIR3 per session: a wrong one ends it and frees the code.
+        pending = nil
+        guard HMAC<SHA256>.isValidAuthenticationCode(pair3, authenticating: PairingCrypto.pair3Label, using: session.kp)
         else { throw .authFailed }
-        used = true
-        openSessions.removeAll()
+        joinedCount += 1
     }
 }
 
