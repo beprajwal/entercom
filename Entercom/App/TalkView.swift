@@ -2,12 +2,12 @@ import EntercomCore
 import EntercomLoop
 import SwiftUI
 
-/// Ride screen, zones top → bottom by falling glance frequency and rising
+/// Talk screen, zones top → bottom by falling glance frequency and rising
 /// thumb reach: A roster · B traffic LCD · C preset keys · D PTT plate.
-/// Never scrolls.
-struct RideView: View {
+/// The header names the loop; the keys are its template. Never scrolls.
+struct TalkView: View {
     @Bindable var model: AppModel
-    @State private var showSettings = false
+    let openSettings: () -> Void
 
     var body: some View {
         VStack(spacing: 14) {
@@ -24,22 +24,15 @@ struct RideView: View {
         // The screen never scrolls, so cap text growth where it still fits.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .background(Theme.surface.ignoresSafeArea())
-        .sheet(isPresented: $showSettings) {
-            SettingsSheet(
-                name: model.displayName, kind: model.transportKind,
-                appearance: Binding(get: { model.appearance }, set: { model.setAppearance($0) })
-            ) { name, kind in
-                model.apply(name: name, kind: kind)
-                showSettings = false
-            }
-        }
     }
 
     private var header: some View {
         HStack {
-            Text("ENTERCOM")
+            Text(model.loop?.name ?? "ENTERCOM")
                 .font(Theme.operatorFont(20, bold: true))
                 .tracking(5)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundStyle(Theme.ink)
             Text(model.transportKind.label)
                 .font(Theme.machineFont(13))
@@ -48,7 +41,7 @@ struct RideView: View {
                 .padding(.vertical, 2)
                 .background(Theme.lcdGlass)
             Spacer()
-            Button("SET") { showSettings = true }
+            Button("SET", action: openSettings)
                 .buttonStyle(PlateButtonStyle())
                 .frame(width: 72)
         }
