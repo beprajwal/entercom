@@ -1,12 +1,22 @@
 import EntercomCore
 import Foundation
 
+/// Which radio(s) carry the mesh. AUTO runs MPC and BLE together behind
+/// `CompositeTransport`: each neighbour stays one link while either radio
+/// reaches it, so losing Wi-Fi on one phone doesn't drop the rider.
 enum TransportKind: String, CaseIterable, Identifiable {
+    case auto
     case ble
     case mpc
 
     var id: String { rawValue }
-    var label: String { self == .ble ? "BLE" : "MPC" }
+    var label: String {
+        switch self {
+        case .auto: "AUTO"
+        case .ble: "BLE"
+        case .mpc: "MPC"
+        }
+    }
 }
 
 /// Values persisted across launches in `UserDefaults`.
@@ -29,7 +39,9 @@ enum Settings {
     }
 
     static var transportKind: TransportKind {
-        get { defaults.string(forKey: "transport").flatMap(TransportKind.init) ?? .ble }
+        // Missing (first launch, or saved before AUTO existed) → AUTO; an
+        // explicit BLE or MPC choice is kept.
+        get { defaults.string(forKey: "transport").flatMap(TransportKind.init) ?? .auto }
         set { defaults.set(newValue.rawValue, forKey: "transport") }
     }
 
