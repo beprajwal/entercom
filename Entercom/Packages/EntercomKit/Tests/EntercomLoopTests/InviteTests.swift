@@ -49,7 +49,7 @@ import Testing
     @Test func roundTripsEveryTemplateAndMultiByteText() throws {
         for template in LoopTemplate.builtIns {
             let loop = Loop.create(name: "Café 🚲", template: template, editor: NodeID(.max))
-            #expect(try LoopInvite.decode(LoopInvite.encode(loop)) == loop)
+            #expect(try LoopInvite.decode(LoopInvite.encode(loop)) == loop.withoutSigningKey)
         }
         let keys = ["ÜBER", "ß", "🚨 SOS", "x", "SIXTEEN BYTES!!!", "日本"].enumerated()
             .map { PresetKey(label: $1, urgent: $0 == 2) }
@@ -61,8 +61,8 @@ import Testing
 
     @Test func rejectsUnknownVersion() {
         var bytes = Self.golden
-        bytes[0] = 2
-        #expect(throws: LoopDecodeError.unsupportedVersion(2)) { try LoopInvite.decode(bytes) }
+        bytes[0] = 3
+        #expect(throws: LoopDecodeError.unsupportedVersion(3)) { try LoopInvite.decode(bytes) }
     }
 
     @Test func rejectsEveryTruncation() {
