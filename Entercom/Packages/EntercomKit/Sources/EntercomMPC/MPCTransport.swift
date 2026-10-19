@@ -207,9 +207,7 @@ public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
 extension MPCTransport: MCNearbyServiceBrowserDelegate {
     public func browser(_ browser: MCNearbyServiceBrowser, foundPeer peer: MCPeerID, withDiscoveryInfo info: [String: String]?) {
         queue.async { [self] in
-            guard !stopped, let peerNode = Self.node(fromHex: info?["node"]),
-                  nodeId < peerNode,                          // lower node ID invites
-                  LoopTags.accepts(peerTag: MPCDiscovery.tag(of: info), ours: loopTags) else { return }
+            guard !stopped, MPCDiscovery.invitee(us: nodeId, info: info, tags: loopTags) != nil else { return }
             let id = Self.linkID(peer)
             // Same instance, not lost since: the attempt is in flight or the
             // link is healthy (a browse restart re-reports every visible peer,
@@ -247,7 +245,7 @@ extension MPCTransport: MCNearbyServiceAdvertiserDelegate {
         // invitation supersedes whatever session this side still holds.
         let session: MCSession? = queue.sync {
             // Another loop's invitation (or an untagged one while we have a loop).
-            guard !stopped, LoopTags.accepts(peerTag: MPCDiscovery.tag(fromContext: context), ours: loopTags) else {
+            guard !stopped, MPCDiscovery.acceptsInvitation(context: context, tags: loopTags) else {
                 return nil
             }
             let id = Self.linkID(peer)
@@ -323,4 +321,20 @@ public enum MPCDiscovery {
     public static func context(tag: UInt32?) -> Data? { tag.map(LoopTags.bytes) }
 
     public static func tag(fromContext context: Data?) -> UInt32? { LoopTags.tag(from: context) }
+
+    /// The browser's rule for a found peer: the node to invite, or nil. Only
+    /// the lower node ID invites (so a pair never races two invitations),
+    /// and only a peer showing one of our current tags (`LoopTags.accepts`).
+    public static func invitee(us: NodeID, info: [String: String]?, tags: LoopTags?, now: Date = Date()) -> NodeID? {
+        guard let hex = info?["node"], let raw = UInt64(hex, radix: 16) else { return nil }
+        let peer = NodeID(raw)
+        guard us < peer, LoopTags.accepts(peerTag: tag(of: info), ours: tags, now: now) else { return nil }
+        return peer
+    }
+
+    /// The advertiser's rule for an invitation: its context must carry one
+    /// of our current tags (none, for an untagged radio).
+    public static func acceptsInvitation(context: Data?, tags: LoopTags?, now: Date = Date()) -> Bool {
+        LoopTags.accepts(peerTag: tag(fromContext: context), ours: tags, now: now)
+    }
 }
