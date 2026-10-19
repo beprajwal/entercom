@@ -32,4 +32,9 @@ enum Settings {
         get { defaults.string(forKey: "transport").flatMap(TransportKind.init) ?? .ble }
         set { defaults.set(newValue.rawValue, forKey: "transport") }
     }
+
+    static var appearance: AppearanceMode {
+        get { defaults.string(forKey: "appearance").flatMap(AppearanceMode.init) ?? .system }
+        set { defaults.set(newValue.rawValue, forKey: "appearance") }
+    }
 }

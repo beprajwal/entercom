@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// Display name + BLE ⇄ MPC switch. Saving restarts the transport.
+/// Display name + BLE ⇄ MPC switch, saved together (restarts the transport),
+/// and appearance, applied the moment a plate is pressed.
 struct SettingsSheet: View {
     @State var name: String
     @State var kind: TransportKind
+    @Binding var appearance: AppearanceMode
     let save: (String, TransportKind) -> Void
 
     var body: some View {
@@ -25,20 +27,39 @@ struct SettingsSheet: View {
             HStack(spacing: 10) {
                 ForEach(TransportKind.allCases) { option in
                     Button(option.label) { kind = option }
-                        .buttonStyle(PlateButtonStyle(
-                            fill: kind == option ? Theme.tan : Theme.oliveLight,
-                            ink: kind == option ? Theme.oliveDark : Theme.paper
-                        ))
+                        .buttonStyle(OptionPlateStyle(selected: kind == option))
+                }
+            }
+
+            Text("APPEARANCE").font(Theme.operatorFont(13)).tracking(3)
+            HStack(spacing: 10) {
+                ForEach(AppearanceMode.allCases) { option in
+                    Button(option.label) { appearance = option }
+                        .buttonStyle(OptionPlateStyle(selected: appearance == option))
                 }
             }
 
             Spacer()
             Button("SAVE") { save(name, kind) }
-                .buttonStyle(PlateButtonStyle(fill: Theme.tan, ink: Theme.oliveDark))
+                .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
         }
-        .foregroundStyle(Theme.paper)
+        .foregroundStyle(Theme.ink)
         .padding(20)
-        .frame(minWidth: 320, minHeight: 420)
-        .background(Theme.olive.ignoresSafeArea())
+        .frame(minWidth: 320, minHeight: 500)
+        .background(Theme.surface.ignoresSafeArea())
+        // A sheet is its own presentation; make it follow the setting too.
+        .preferredColorScheme(appearance.colorScheme)
+    }
+}
+
+/// One plate of a mutually exclusive option row: tan when selected.
+private struct OptionPlateStyle: ButtonStyle {
+    let selected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        PlateButtonStyle(
+            fill: selected ? Theme.primary : Theme.key,
+            ink: selected ? Theme.primaryInk : Theme.ink
+        ).makeBody(configuration: configuration)
     }
 }
