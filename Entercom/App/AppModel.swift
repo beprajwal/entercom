@@ -129,8 +129,17 @@ final class AppModel {
     var inviteModules: QRModules?
     /// Where L3's BACK returns: Talk after creating a loop, L5 after INVITE.
     var codeOrigin: Route = .loop
-    /// L3: devices admitted since L3 opened, across NEW CODEs.
+    /// L3: devices admitted by code handshake since L3 opened, across NEW CODEs.
     var joinedThisVisit = 0
+    /// L3: riders who appeared on the loop while L3 showed (a QR join never
+    /// handshakes with us; it just turns up), in arrival order, by node.
+    var visitJoiners: [(node: NodeID, name: String)] = []
+    /// Who was already on the loop when L3 opened: not "joined".
+    @ObservationIgnored var rosterAtCodeOpen: Set<NodeID> = []
+
+    /// L3's "N JOINED": code joins and riders turning up are mostly the
+    /// same phones (a code joiner then appears too), so the larger count.
+    var joinedCount: Int { max(joinedThisVisit, visitJoiners.count) }
     var pairingHost: PairingHost?
     var hostRadio: CompositePairingRadio?
     /// L4: progress of a scan / code join.
@@ -538,12 +547,17 @@ final class AppModel {
         let newIds = Set(new.map(\.nodeId))
         for entry in new {
             let id = entry.nodeId
-            if let name = entry.name { lastNames[id] = name }
+            if let name = entry.name {
+                lastNames[id] = name
+                // An unnamed joiner on L3 got its name.
+                if let i = visitJoiners.firstIndex(where: { $0.node == id }) { visitJoiners[i].name = name.uppercased() }
+            }
             guard !announced.contains(id) else { continue }
             if let name = entry.name {
                 pendingJoins.removeValue(forKey: id)?.cancel()
                 announced.insert(id)
                 log("\(name.uppercased()) JOINED")
+                noteVisitJoin(id, name: name)
                 if loop != nil { earcons.play(.riderJoin) }
             } else if pendingJoins[id] == nil {
                 pendingJoins[id] = Task { [weak self] in
@@ -564,11 +578,19 @@ final class AppModel {
         }
     }
 
+    /// L3 is up and `id` wasn't on the loop when it opened: one more joined.
+    private func noteVisitJoin(_ id: NodeID, name: String) {
+        guard route == .showCode, !rosterAtCodeOpen.contains(id),
+              !visitJoiners.contains(where: { $0.node == id }) else { return }
+        visitJoiners.append((id, name.uppercased()))
+    }
+
     private func announceUnnamedJoin(_ id: NodeID) {
         pendingJoins[id] = nil
         guard roster.contains(where: { $0.nodeId == id }), !announced.contains(id) else { return }
         announced.insert(id)
         log("\((lastNames[id] ?? "RIDER").uppercased()) JOINED")
+        noteVisitJoin(id, name: lastNames[id] ?? "RIDER")
         if loop != nil { earcons.play(.riderJoin) }
     }
 
