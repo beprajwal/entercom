@@ -80,7 +80,7 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     private var selector: LinkSelector<UUID>
     private var evaluationTimer: DispatchSourceTimer?
     /// Whether a node would be cut off if our link to it dropped (set by
-    /// the app when another radio runs alongside). Nil: every link may go.
+    /// the app from Messenger and, in AUTO, the composite). Nil: every link may go.
     private var isSolePath: (@Sendable (NodeID) -> Bool)?
 
     /// Central role: node ID of each peripheral whose CTRL we've read.
@@ -132,8 +132,12 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     }
 
     /// Tells the connection manager which nodes it must not cut off: `check`
-    /// returns true when our BLE link is that node's only link (e.g. the
-    /// composite has no MPC link to it). Called on the BLE queue.
+    /// returns true when dropping our BLE link to that node (or not opening
+    /// one) would leave it unreachable — no other radio links to it and no
+    /// other neighbour lists it (`Messenger.isSolePath`). Such links are
+    /// pinned, such candidates admitted beyond the cap, and it is asked again
+    /// right before any link is cancelled. Called on the BLE queue, so it
+    /// must not block on an actor. Without one, no link is pinned.
     public func setSolePathCheck(_ check: @escaping @Sendable (NodeID) -> Bool) {
         queue.async { [self] in isSolePath = check }
     }
