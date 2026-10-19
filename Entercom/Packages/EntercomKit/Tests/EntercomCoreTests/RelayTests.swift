@@ -237,40 +237,38 @@ import Testing
         return tx
     }
 
-    /// Relay delays staggered by node (node i waits 20·i ms) make the order
-    /// of relays, and so the count, deterministic.
+    /// Relay delays staggered by node (node i waits 20·i ms) fix the order
+    /// of relays, and so the count. The simulator runs them on virtual time,
+    /// so that order holds however loaded the machine is.
     static let staggered: @Sendable (Int) -> Duration = { .milliseconds(20 * $0) }
 
-    /// Every node floods a presence and the mesh goes quiet, so each node
-    /// knows its neighbours' neighbours before a test floods a message.
+    /// Every node floods a presence, one after another, and the mesh goes
+    /// quiet, so each node knows its neighbours' neighbours before a test
+    /// floods a message.
     static func exchangePresence(_ sim: MeshSim) async {
         #expect(await sim.settle())
         #expect(await sim.idle())
-        for node in sim.nodes { await node.messenger.tickPresence() }
-        #expect(await sim.idle())
+        for node in sim.nodes {
+            await node.messenger.tickPresence()
+            #expect(await sim.idle())
+        }
     }
 
     @Test func fullMeshOfSixStaysBelowTheStorm() async throws {
-        var worst = 0
-        for _ in 1...20 {
+        for run in 1...5 {
             let sim = MeshSim(count: 6, relayDelay: Self.staggered)
             sim.connectFullMesh()
             await Self.exchangePresence(sim)
             let tx = try await Self.floodOnce(sim)
             sim.shutdown()
-            worst = max(worst, tx.count)
+            // Plain flooding: 5 from node 1 + 4 from each of the 5 others =
+            // (N−1)² = 25. Served-link pruning alone: node 1 sends 5; node 2
+            // (40 ms) relays to 3–6: 4; node 3 (60 ms) heard 1 and 2: 3; node
+            // 4: 2; node 5: 1; node 6: 0 — 15. Neighbour coverage (M2.3): every
+            // node's first copy comes from node 1, whose presence lists them
+            // all (and each lists node 1), so no one relays: exactly 5.
+            #expect(tx.count == 5, "run \(run)")
         }
-        print("full mesh 6: worst \(worst) transmissions for one message over 20 runs")
-        // Plain flooding: 5 from node 1 + 4 from each of the 5 others = (N−1)² = 25.
-        // Served-link pruning only: node 1 sends 5; node 2 (40 ms) relays to
-        // 3–6: 4; node 3 (60 ms) heard 1 and 2, so sends to 4–6: 3; node 4: 2;
-        // node 5: 1; node 6: 0. 5 + 4 + 3 + 2 + 1 = 15 when the real-time stagger
-        // holds. Under CPU contention relays can reorder (seen 1 in ~30 runs), so
-        // assert "clearly below the storm" with headroom rather than the exact 15.
-        // Neighbour coverage (M2.3): node 1 sent to every node, and each node's
-        // first copy comes from node 1, whose presence lists them all — so no
-        // one relays: 5. Spec bound ≤ 6 leaves one stray relay of headroom.
-        #expect(worst <= 6)
     }
 
     @Test func ringOfSixSendsEachLinkAtMostOnce() async throws {
@@ -280,15 +278,14 @@ import Testing
 
         await Self.exchangePresence(sim)
         let tx = try await Self.floodOnce(sim)
-        print("ring 6: \(tx.count) transmissions for one message")
-        // Node 1 sends 2; nodes 2, 3, 6 and 5 each pass it one step on (1 each);
-        // node 4 heard it from 3 (100 ms) and relays to 5 at 180 ms, before 5
-        // (which heard it from 6 at 120 ms) relays at 220 ms — by then 5 has
-        // copies from both sides and nowhere left to send. 2 + 4 + 1 = 7 at
-        // most; never two copies over the same link in the same direction.
-        #expect(tx.count <= 7)
+        // Node 1 sends to 2 and 6 at 0 ms. Node 2 relays to 3 at 40 ms; node 3
+        // to 4 at 100 ms; node 6 to 5 at 120 ms; node 4 to 5 at 180 ms; node
+        // 5 (due at 220 ms) by then has copies from both sides: nothing left.
+        // 2 + 1 + 1 + 1 + 1 = 6, never two copies over one link one way.
+        // (1>2 and 1>6 go out at the same instant, in either order.)
         let directed = tx.map { "\($0.from)>\($0.to)" }
-        #expect(Set(directed).count == directed.count)
+        #expect(Set(directed.prefix(2)) == ["1>2", "1>6"])
+        #expect(Array(directed.dropFirst(2)) == ["2>3", "3>4", "6>5", "4>5"])
     }
 
     /// Riders 1–4 are fully linked; rider 5 hears only rider 4. Rider 4 holds
@@ -296,7 +293,7 @@ import Testing
     /// Count-based cancellation would silence it and strand rider 5.
     static func tailRiderMesh(relayDelay: @escaping @Sendable (Int) -> Duration) -> MeshSim {
         let sim = MeshSim(count: 5, relayDelay: relayDelay, linkDelay: { _, _ in .milliseconds(2) })
-        for (a, b) in [(1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4), (4, 5)] { sim.connect(a, b) }
+        sim.link([(1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4), (4, 5)])
         return sim
     }
 
@@ -310,7 +307,7 @@ import Testing
     }
 
     @Test func tailRiderGetsEveryMessageWithRandomDelays() async throws {
-        let sim = Self.tailRiderMesh { _ in Messenger.randomRelayDelay() }
+        let sim = Self.tailRiderMesh(relayDelay: MeshSim.seededRelayDelays(seed: 7))
         defer { sim.shutdown() }
         #expect(await sim.settle())
         #expect(await sim.idle())
@@ -327,10 +324,10 @@ import Testing
         }
         #expect(await Self.received(sim[5]).count == messages)
         let total = msgIds.reduce(0) { $0 + sim.transmissions(of: $1).count }
-        print("4+1 tail: \(total) transmissions for \(messages) messages")
         // Node 1 sends 3; node 4 must relay to 5. Coverage lets nodes 2 and 3
-        // skip 4 (node 1 sent to it), so typically 4 per message.
-        #expect(total <= messages * 6)
+        // skip everyone (node 1 sent to 3 and 4, and both list node 1), so
+        // exactly 4 per message, whatever the delays.
+        #expect(total == messages * 4)
     }
 
     /// Triangle 1–2–3: link 1–3 drops. Node 1's last periodic presence still
@@ -348,6 +345,32 @@ import Testing
 
         try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
         #expect(await Self.waitForReceived(sim, nodes: [2, 3]))
+    }
+
+    /// The point of virtual time: the same seeded run, twice, sends exactly
+    /// the same frames over exactly the same links in the same order.
+    @Test func seededRunsRepeatExactly() async throws {
+        func run() async throws -> [String] {
+            let sim = Self.tailRiderMesh(relayDelay: MeshSim.seededRelayDelays(seed: 3))
+            defer { sim.shutdown() }
+            await Self.exchangePresence(sim)
+            let start = sim.radio.transmissions.count
+            for n in 1...5 {
+                try await sim[1 + n % 3].messenger.broadcast(.preset, payload: Preset.left.payload)
+                #expect(await Self.waitForReceived(sim, nodes: [5], count: n))
+                #expect(await sim.idle())
+            }
+            // msgIds are random: compare paths and message order instead.
+            var index: [UInt64: Int] = [:]
+            return sim.radio.transmissions.dropFirst(start).map { tx in
+                let id = MeshSim.msgId(of: tx.frame) ?? 0
+                if index[id] == nil { index[id] = index.count }
+                return "\(index[id]!):\(tx.from)>\(tx.to)"
+            }
+        }
+        let first = try await run(), second = try await run()
+        #expect(!first.isEmpty)
+        #expect(first == second)
     }
 
     @Test func lineOfFiveIsUnchangedByCoverage() async throws {
@@ -405,7 +428,9 @@ import Testing
     /// ticks in a row outlast the 15 s grace — real behaviour, but a flaky
     /// test. The narrower range keeps that out while the long way still often
     /// wins the first-copy race (which is what made hops flap).
-    static let hopTestRelayDelay: @Sendable (Int) -> Duration = { _ in .milliseconds(Int.random(in: 20...80)) }
+    static func hopTestRelayDelay(seed: UInt64) -> @Sendable (Int) -> Duration {
+        MeshSim.seededRelayDelays(seed: seed, in: 20...80)
+    }
 
     /// Ring of 5 with one slow link (2–3) and random relay delays: a relayed
     /// copy the longer way round often beats the one over the slow link,
@@ -418,7 +443,7 @@ import Testing
     /// only the longer path.
     @Test func hopsStayAtTheShortestPathOnARing() async {
         let sim = MeshSim(
-            count: 5, relayDelay: Self.hopTestRelayDelay,
+            count: 5, relayDelay: Self.hopTestRelayDelay(seed: 11),
             linkDelay: { a, b in Set([a, b]) == [2, 3] ? .milliseconds(30) : .milliseconds(2) }
         )
         defer { sim.shutdown() }
@@ -429,7 +454,7 @@ import Testing
     /// Line 1–2–3–4–5 with a chord 1–3 and random relay delays.
     @Test func hopsStayAtTheShortestPathOnALineWithAChord() async {
         let sim = MeshSim(
-            count: 5, relayDelay: Self.hopTestRelayDelay, linkDelay: { _, _ in .milliseconds(2) }
+            count: 5, relayDelay: Self.hopTestRelayDelay(seed: 12), linkDelay: { _, _ in .milliseconds(2) }
         )
         defer { sim.shutdown() }
         sim.connectLine()
