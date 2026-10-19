@@ -1,0 +1,26 @@
+Entercom/Packages/EntercomKit/Tests/EntercomLoopTests/PairingGuestTests.swift
+  s_cc7d6cfac4ebeb::t_3fc16508c0a8ea 74-82
+  s_cc7d6cfac4ebeb::t_4927ddd528c19f 1-68,70-73,83-245
+  s_cc7d6cfac4ebeb::t_6018104a4c97dd 69
+Entercom/Packages/EntercomKit/Sources/EntercomCore/PairingRadio.swift
+  s_cc7d6cfac4ebeb::t_175cb1a568d9ee 25-26
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/PairingLink.swift
+  s_cc7d6cfac4ebeb::t_404552bbd92847 90
+  s_cc7d6cfac4ebeb::t_4db9d9aae51ab6 123,125-144,157-165,172-176,178,181-191,194-196,205-207,211-231,237-241,245-247,252-256,261-262,286-289,291-297,299-302,305-319,321-325,328-334,337-396,398,400-401,405-406,409,413,416,420,423-424,427-429,431-432,435,443-444
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cd89f6bab379b0c56ffe45b6272c3870018be6b2",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
