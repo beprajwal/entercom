@@ -17,6 +17,11 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
     private var _failDeletes = false
     private var _readError: Error?
     private var _locked: Set<String> = []
+    private var _lockedReadsFindNothing = false
+    var lockedReadsFindNothing: Bool {
+        get { lock.withLock { _lockedReadsFindNothing } }
+        set { lock.withLock { _lockedReadsFindNothing = newValue } }
+    }
     private var _accessibility: [String: KeyAccessibility] = [:]
     private var _log: [String] = []
 
@@ -48,7 +53,12 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
     func read(account: String) throws -> Data? {
         try lock.withLock {
             if let _readError { throw _readError }
-            if _locked.contains(account) { throw LoopStoreError.keychain(errSecInteractionNotAllowed) }
+            if _locked.contains(account) {
+                // A locked when-unlocked item can't be read; with nothing
+                // stored the keychain may just say "not found".
+                if _lockedReadsFindNothing, items[account] == nil { return nil }
+                throw LoopStoreError.keychain(errSecInteractionNotAllowed)
+            }
             return items[account]
         }
     }
@@ -56,7 +66,12 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
     func write(_ data: Data, account: String, accessibility: KeyAccessibility) throws {
         try lock.withLock {
             guard !_failWrites else { throw Failure() }
-            if _locked.contains(account) { throw LoopStoreError.keychain(errSecInteractionNotAllowed) }
+            if _locked.contains(account) {
+                // Add fails while locked; an existing item can't be updated.
+                throw items[account] == nil
+                    ? LoopStoreError.keychain(errSecInteractionNotAllowed)
+                    : LoopStoreError.existingItemNotWritable(errSecInteractionNotAllowed)
+            }
             _log.append("write \(account)")
             items[account] = data
             _accessibility[account] = accessibility
@@ -93,6 +108,7 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
         var library = LoopLibrary()
         try library.add(StarterFixtures.memberLoop, at: t0)
         _ = library.noteMembers(["ANA", "BO"], in: Fixtures.loopId)
+        _ = library.noteNodes([NodeID(11), NodeID(12)], in: Fixtures.loopId)
         try library.add(trek, at: t0.addingTimeInterval(60))
         try library.add(home, at: t0.addingTimeInterval(120))
         _ = library.activate(trek.loopId, at: t0.addingTimeInterval(180))
@@ -283,6 +299,31 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
         #expect(throws: (any Error).self) { try garbage.store.load() }
     }
 
+    @Test func peekNeverWrites() throws {
+        let env = Env()
+        defer { env.cleanUp() }
+        let library = try Self.threeLoops()
+        try env.store.save(library)
+        try env.secrets.delete(account: Self.trek.loopId.hex) // its loop will be dropped on load
+        let before = try Data(contentsOf: env.indexURL)
+        let peeked = try env.store.peek()
+        #expect(peeked.saved(Self.trek.loopId) == nil)
+        #expect(try Data(contentsOf: env.indexURL) == before) // load() would rewrite it
+        _ = try env.store.load()
+        #expect(try Data(contentsOf: env.indexURL) != before)
+    }
+
+    @Test func peekDoesNotMigrateAnM3File() throws {
+        let env = Env()
+        defer { env.cleanUp() }
+        try FileManager.default.createDirectory(at: env.dir, withIntermediateDirectories: true)
+        try Data(Self.legacyJSON.utf8).write(to: env.legacyURL)
+        env.secrets.put(Fixtures.keyBytes, Fixtures.loopId.hex)
+        #expect(try env.store.peek().saved.map(\.loop) == [Fixtures.loop])
+        #expect(FileManager.default.fileExists(atPath: env.legacyURL.path))
+        #expect(!FileManager.default.fileExists(atPath: env.indexURL.path))
+    }
+
     // MARK: - Ended loops
 
     @Test func endedLoopsSurviveRemoveFromHistoryAndRelaunch() throws {
@@ -375,6 +416,42 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
 
         env.secrets.locked = []
         #expect(try env.store.load() == library) // unlocked: endable again
+    }
+
+    @Test func aSaveWhileLockedLeavesAnUnreadableSigningItemAndTheLoopKeyAlone() throws {
+        // Loaded unlocked (endable), then the phone locks and a save runs
+        // (members seen, in a pocket): the signing key must not fall back
+        // into the after-first-unlock loop item.
+        let env = Env()
+        defer { env.cleanUp() }
+        var library = try Self.threeLoops()
+        try env.store.save(library)
+        let account = Self.trek.loopId.hex
+        let writes = env.secrets.log.count
+        env.secrets.locked = [account + ".starter", Self.home.loopId.hex + ".starter"]
+        _ = library.noteMembers(["EVE"], in: Self.trek.loopId)
+        try env.store.save(library)
+        #expect(env.secrets.item(account) == Self.trek.keyData)
+        #expect(env.secrets.accessibility(account) == .afterFirstUnlock)
+        #expect(env.secrets.item(account + ".starter") == Self.trek.signingKey!.rawRepresentation)
+        #expect(env.secrets.log.count == writes) // nothing rewritten
+        env.secrets.locked = []
+        #expect(try env.store.load() == library)
+    }
+
+    @Test func aSigningItemThatCantBeAddedWhileLockedFallsBackToTheCombinedItem() throws {
+        // A loop started on this phone whose signing item doesn't exist yet
+        // and can't be added now: kept with the loop key rather than lost.
+        let env = Env()
+        defer { env.cleanUp() }
+        var library = LoopLibrary()
+        try library.add(Self.trek, at: Self.t0)
+        let account = Self.trek.loopId.hex
+        env.secrets.locked = [account + ".starter"]
+        env.secrets.lockedReadsFindNothing = true
+        try env.store.save(library)
+        #expect(env.secrets.item(account) == Self.trek.keyData + Self.trek.signingKey!.rawRepresentation)
+        #expect(env.secrets.item(account + ".starter") == nil)
     }
 
     @Test func signingKeyItemIsThisDeviceOnlyWhenUnlocked() {

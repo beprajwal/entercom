@@ -159,7 +159,9 @@ extension AppModel {
               library.saved.contains(where: { !$0.loop.isStarter && $0.loop.starter?.nodeId == nodeId }) else { return }
         let store = self.store
         Task {
-            guard let fresh = try? await Task.detached(operation: { try store.load() }).value else { return }
+            // Read only: a load that repairs the index could write a stale
+            // one over a save running meanwhile.
+            guard let fresh = try? await Task.detached(operation: { try store.peek() }).value else { return }
             var next = library
             for entry in fresh.saved {
                 guard let signingKey = entry.loop.signingKey, let mine = next.saved(entry.loop.loopId)?.loop,
@@ -339,7 +341,9 @@ extension AppModel {
     func noteMembers(_ entries: [RosterEntry]) {
         guard let id = library.activeId else { return }
         var next = library
-        guard next.noteMembers(entries.compactMap(\.name).map { $0.uppercased() }, in: id) else { return }
+        let names = next.noteMembers(entries.compactMap(\.name).map { $0.uppercased() }, in: id)
+        let nodes = next.noteNodes(entries.map(\.nodeId), in: id)
+        guard names || nodes else { return }
         library = next
         try? persist(next)
     }

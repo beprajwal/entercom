@@ -8,12 +8,19 @@ import Security
 public protocol LoopStore: Sendable {
     /// Everything stored; an empty library when nothing is.
     func load() throws -> LoopLibrary
+    /// As `load`, but never writes anything (no index repair, no
+    /// migration): safe beside saves running at the same time.
+    func peek() throws -> LoopLibrary
     /// Replaces what is stored with `library`. Keys of loops that are no
     /// longer saved (left, ended) are deleted; no other loop's key is touched.
     func save(_ library: LoopLibrary) throws
 }
 
 /// A store that forgets on relaunch: for tests and previews.
+extension LoopStore {
+    public func peek() throws -> LoopLibrary { try load() }
+}
+
 public final class InMemoryLoopStore: LoopStore, @unchecked Sendable {
     private let lock = NSLock()
     private var library: LoopLibrary
@@ -44,7 +51,8 @@ public protocol LoopKeyStorage: Sendable {
     /// throws, so callers never mistake "can't read now" for "gone".
     func read(account: String) throws -> Data?
     /// Adds the item, or replaces it (data and accessibility) in place if
-    /// `account` already has one.
+    /// `account` already has one. If it has one that can't be replaced now,
+    /// throws `LoopStoreError.existingItemNotWritable`.
     func write(_ data: Data, account: String, accessibility: KeyAccessibility) throws
     /// Removes `account`'s item; no error if there is none.
     func delete(account: String) throws
@@ -61,6 +69,9 @@ extension LoopKeyStorage {
 
 public enum LoopStoreError: Error, Equatable, Sendable {
     case keychain(OSStatus)
+    /// The item exists (add said duplicate) but can't be updated now —
+    /// e.g. a when-unlocked item while the phone is locked.
+    case existingItemNotWritable(OSStatus)
 }
 
 /// Loop keys as generic-password items in the Keychain.
@@ -130,6 +141,7 @@ public struct KeychainKeyStorage: LoopKeyStorage {
             status = SecItemUpdate(
                 query as CFDictionary, Self.updateAttributes(data, accessibility: accessibility) as CFDictionary
             )
+            guard status == errSecSuccess else { throw LoopStoreError.existingItemNotWritable(status) }
         }
         guard status == errSecSuccess else { throw LoopStoreError.keychain(status) }
     }
@@ -211,7 +223,12 @@ public struct KeychainLoopStore: LoopStore {
     /// is definitely gone (a backup restored onto another device: the key is
     /// this-device-only) is dropped; any other failure (unreadable file,
     /// keychain not readable yet) throws and leaves everything in place.
-    public func load() throws -> LoopLibrary {
+    public func load() throws -> LoopLibrary { try load(writing: true) }
+
+    /// Reads only: a dropped loop isn't written out, an M3 file isn't migrated.
+    public func peek() throws -> LoopLibrary { try load(writing: false) }
+
+    private func load(writing: Bool) throws -> LoopLibrary {
         if let json = try Self.contents(of: indexURL) {
             let index = try JSONDecoder().decode(StoredIndex.self, from: json)
             var saved: [SavedLoop] = []
@@ -221,33 +238,35 @@ public struct KeychainLoopStore: LoopStore {
                 let signing = record.starter == nil ? nil : try? keys.read(account: Self.signingAccount(account))
                 guard let loop = try record.loop(secret: secret, signingSecret: signing) else { continue }
                 saved.append(SavedLoop(
-                    loop: loop, joinedAt: record.joinedAt, lastOnAir: record.lastOnAir, membersSeen: record.membersSeen
+                    loop: loop, joinedAt: record.joinedAt, lastOnAir: record.lastOnAir, membersSeen: record.membersSeen,
+                    nodesSeen: Set((record.nodesSeen ?? []).map(NodeID.init))
                 ))
             }
             let library = LoopLibrary(
                 saved: saved, activeId: index.activeLoopId, past: index.past,
                 endedLoopIds: Set(index.endedLoopIds ?? [])
             )
-            if saved.count != index.saved.count { try? writeIndex(library) }
+            if writing, saved.count != index.saved.count { try? writeIndex(library) }
             return library
         }
         if let json = try Self.contents(of: legacyURL) {
-            return try migrate(json)
+            return try migrate(json, writing: writing)
         }
         return LoopLibrary()
     }
 
-    private func migrate(_ json: Data) throws -> LoopLibrary {
+    private func migrate(_ json: Data, writing: Bool = true) throws -> LoopLibrary {
         let stored = try JSONDecoder().decode(LegacyLoop.self, from: json)
         guard let loopId = LoopID(stored.loopId),
               let keyData = try keys.read(account: loopId.hex), keyData.count == Loop.keySize else {
             // A config without its key was "no loop" in M3 too.
-            try? FileManager.default.removeItem(at: legacyURL)
+            if writing { try? FileManager.default.removeItem(at: legacyURL) }
             return LoopLibrary()
         }
         let created = (try? FileManager.default.attributesOfItem(atPath: legacyURL.path)[.creationDate]) as? Date
         let loop = Loop(loopId: loopId, key: SymmetricKey(data: keyData), config: try stored.config())
         let library = LoopLibrary(saved: [SavedLoop(loop: loop, joinedAt: created ?? Date())], activeId: loopId)
+        guard writing else { return library }
         try save(library)
         try? FileManager.default.removeItem(at: legacyURL)
         return library
@@ -261,14 +280,31 @@ public struct KeychainLoopStore: LoopStore {
         // Unchanged keys (config edits, members seen) are left alone.
         for entry in library.saved {
             let account = entry.loop.loopId.hex
-            var secret = entry.loop.keyData
-            if let signing = entry.loop.signingKey?.rawRepresentation, !writeSigningKey(signing, for: account) {
-                // Couldn't give it its own item (locked): it stays with the
-                // loop key, as the first M3.1 builds kept it.
-                secret += signing
+            let key = entry.loop.keyData
+            var secret = key
+            var signingOut = false
+            if let signing = entry.loop.signingKey?.rawRepresentation {
+                switch writeSigningKey(signing, for: account) {
+                case .stored: break
+                case .absent:
+                    // No signing item and none can be added now (locked):
+                    // it stays with the loop key, as the first M3.1 builds
+                    // kept it, rather than being lost.
+                    secret += signing
+                case .unavailable:
+                    // Its item exists but is out of reach (locked). Leave
+                    // both items as they are — never fold it back into the
+                    // after-first-unlock loop item.
+                    signingOut = true
+                }
             }
             let existing = try? keys.read(account: account)
-            if existing.map({ !($0.count == secret.count && safeCompare($0, secret)) }) ?? true {
+            if signingOut {
+                // Only a missing or wrong loop key is written, key alone.
+                if existing.map({ !($0.count >= key.count && safeCompare($0.prefix(key.count), key)) }) ?? true {
+                    try keys.write(key, account: account)
+                }
+            } else if existing.map({ !($0.count == secret.count && safeCompare($0, secret)) }) ?? true {
                 try keys.write(secret, account: account)
             }
         }
@@ -282,16 +318,32 @@ public struct KeychainLoopStore: LoopStore {
         }
     }
 
-    /// Writes the signing key's own item unless it already holds it; false
-    /// if it doesn't hold it afterwards.
-    private func writeSigningKey(_ signing: Data, for account: String) -> Bool {
+    private enum SigningItem {
+        /// Its own item holds it.
+        case stored
+        /// There is definitely no item and one couldn't be added.
+        case absent
+        /// An item exists (or may) but can't be read or updated right now.
+        case unavailable
+    }
+
+    /// Writes the signing key's own item unless it already holds it.
+    private func writeSigningKey(_ signing: Data, for account: String) -> SigningItem {
         let item = Self.signingAccount(account)
-        if let existing = try? keys.read(account: item), safeCompare(existing, signing) { return true }
+        let existing: Data?
+        do {
+            existing = try keys.read(account: item)
+        } catch {
+            return .unavailable // it may well be there, locked
+        }
+        if let existing, safeCompare(existing, signing) { return .stored }
         do {
             try keys.write(signing, account: item, accessibility: .whenUnlocked)
-            return true
+            return .stored
+        } catch LoopStoreError.existingItemNotWritable {
+            return .unavailable
         } catch {
-            return false
+            return existing == nil ? .absent : .unavailable
         }
     }
 
@@ -351,6 +403,8 @@ private struct StoredSaved: Codable {
     var joinedAt: Date
     var lastOnAir: Date?
     var membersSeen: [String]
+    /// Absent from indexes written before it existed.
+    var nodesSeen: [UInt64]?
 
     init(_ entry: SavedLoop) {
         let loop = entry.loop
@@ -366,6 +420,7 @@ private struct StoredSaved: Codable {
         joinedAt = entry.joinedAt
         lastOnAir = entry.lastOnAir
         membersSeen = entry.membersSeen
+        nodesSeen = entry.nodesSeen.map(\.raw).sorted()
     }
 
     /// Nil when `secret` isn't a loop's Keychain item (treated as missing).
