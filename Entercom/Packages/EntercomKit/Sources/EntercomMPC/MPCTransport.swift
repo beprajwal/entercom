@@ -119,16 +119,27 @@ extension MPCTransport: MCSessionDelegate {
         queue.async { [self] in
             guard !stopped else { return }
             let id = Self.linkID(peer)
+            // The link ID is derived from the display name (the node ID), but a
+            // peer that restarts its transport comes back as a *new* `MCPeerID`
+            // instance with the same name. `MCPeerID` identity is per instance,
+            // so compare with `===`: events for a superseded instance must not
+            // touch the link now owned by its replacement.
             switch state {
             case .connected:
-                guard peersByLink[id] == nil else { return }
+                if let old = peersByLink[id] {
+                    guard old !== peer else { return }
+                    continuation.yield(.linkDown(id)) // replaced by the new instance
+                }
                 peersByLink[id] = peer
                 continuation.yield(.linkUp(LinkInfo(id: id, capabilities: Self.capabilities)))
             case .notConnected:
-                guard peersByLink.removeValue(forKey: id) != nil else { return }
-                continuation.yield(.linkDown(id))
+                if peersByLink[id] === peer {
+                    peersByLink[id] = nil
+                    continuation.yield(.linkDown(id))
+                }
                 // The browser won't re-report a peer it already found; restart
-                // it so a peer that comes back gets invited again.
+                // it on every `.notConnected` (including a failed or declined
+                // invitation, which never had a link) so the peer is re-invited.
                 browser.stopBrowsingForPeers()
                 browser.startBrowsingForPeers()
             case .connecting:
@@ -142,7 +153,7 @@ extension MPCTransport: MCSessionDelegate {
     public func session(_ session: MCSession, didReceive data: Data, fromPeer peer: MCPeerID) {
         queue.async { [self] in
             let id = Self.linkID(peer)
-            guard !stopped, peersByLink[id] != nil else { return }
+            guard !stopped, peersByLink[id] === peer else { return } // only the current instance
             continuation.yield(.frame(id, data))
         }
     }
