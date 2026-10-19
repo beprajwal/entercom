@@ -3,41 +3,41 @@ import EntercomCore
 import Foundation
 import Security
 
-/// Persists the one active loop (M3 supports a single loop per device).
-/// `delete()` is "leave loop": it removes the key and the config.
+/// Persists every loop on this device (M3.1 spec §8): the saved loops with
+/// their keys, which one is on air, and PAST.
 public protocol LoopStore: Sendable {
-    func load() throws -> Loop?
-    /// Replaces whatever loop was stored.
-    func save(_ loop: Loop) throws
-    func delete() throws
+    /// Everything stored; an empty library when nothing is.
+    func load() throws -> LoopLibrary
+    /// Replaces what is stored with `library`. Keys of loops that are no
+    /// longer saved (left, ended) are deleted; no other loop's key is touched.
+    func save(_ library: LoopLibrary) throws
 }
 
 /// A store that forgets on relaunch: for tests and previews.
 public final class InMemoryLoopStore: LoopStore, @unchecked Sendable {
     private let lock = NSLock()
-    private var loop: Loop?
+    private var library: LoopLibrary
 
-    public init(_ loop: Loop? = nil) { self.loop = loop }
+    public init(_ library: LoopLibrary = LoopLibrary()) { self.library = library }
 
-    public func load() throws -> Loop? { lock.withLock { loop } }
-    public func save(_ loop: Loop) throws { lock.withLock { self.loop = loop } }
-    public func delete() throws { lock.withLock { loop = nil } }
+    public func load() throws -> LoopLibrary { lock.withLock { library } }
+    public func save(_ library: LoopLibrary) throws { lock.withLock { self.library = library } }
 }
 
-/// Where `KeychainLoopStore` keeps loop keys. A seam so the file half can be
-/// tested without writing to the developer's real keychain.
+/// Where `KeychainLoopStore` keeps loop secrets, one item per loop (account
+/// = loopId hex). A seam so the file half can be tested without writing to
+/// the developer's real keychain.
 public protocol LoopKeyStorage: Sendable {
-    /// The key for `account`, nil only if there definitely is none. Any
+    /// The item for `account`, nil only if there definitely is none. Any
     /// other failure (locked before first unlock, keychain unavailable)
     /// throws, so callers never mistake "can't read now" for "gone".
     func read(account: String) throws -> Data?
-    /// Adds the key, or replaces it in place if `account` already has one.
+    /// Adds the item, or replaces it in place if `account` already has one.
     func write(_ data: Data, account: String) throws
-    /// Removes every loop key ("leave loop").
-    func deleteAll() throws
-    /// Removes every loop key except `account`'s (one active loop: there is
-    /// never more than one worth keeping).
-    func deleteAll(except account: String) throws
+    /// Removes `account`'s item; no error if there is none.
+    func delete(account: String) throws
+    /// Every account that has an item.
+    func accounts() throws -> [String]
 }
 
 public enum LoopStoreError: Error, Equatable, Sendable {
@@ -111,39 +111,46 @@ public struct KeychainKeyStorage: LoopKeyStorage {
         guard status == errSecSuccess else { throw LoopStoreError.keychain(status) }
     }
 
-    public func deleteAll() throws {
-        let status = SecItemDelete(Self.baseQuery() as CFDictionary)
+    public func delete(account: String) throws {
+        var query = Self.baseQuery()
+        query[kSecAttrAccount as String] = account
+        let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw LoopStoreError.keychain(status) }
     }
 
-    public func deleteAll(except keep: String) throws {
+    public func accounts() throws -> [String] {
         var query = Self.baseQuery()
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitAll
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecItemNotFound { return }
+        if status == errSecItemNotFound { return [] }
         guard status == errSecSuccess else { throw LoopStoreError.keychain(status) }
-        let accounts = (result as? [[String: Any]] ?? []).compactMap { $0[kSecAttrAccount as String] as? String }
-        for account in accounts where account != keep {
-            var delete = Self.baseQuery()
-            delete[kSecAttrAccount as String] = account
-            let status = SecItemDelete(delete as CFDictionary)
-            guard status == errSecSuccess || status == errSecItemNotFound else { throw LoopStoreError.keychain(status) }
-        }
+        return (result as? [[String: Any]] ?? []).compactMap { $0[kSecAttrAccount as String] as? String }
     }
 }
 
-/// The production store: the key in the Keychain (see `KeychainKeyStorage`),
-/// everything else as JSON in Application Support. The JSON is not secret
-/// (name, labels, ids), and keeping it out of the Keychain keeps it readable
-/// for debugging and cheap to rewrite on every config edit.
+
+/// The production store: each saved loop's secrets in the Keychain (see
+/// `KeychainKeyStorage`; one item per loop: `key(32)`, plus the starter's
+/// Ed25519 signing key (32) on the phone that started it), everything else
+/// as one JSON index in Application Support — saved loops, which is on air
+/// (`activeLoopId`), and PAST (never a key). The JSON is not secret (names,
+/// labels, ids, public keys), and keeping it out of the Keychain keeps it
+/// readable for debugging and cheap to rewrite on every edit.
 ///
-/// Never loses the key: `save` adds the new key before touching the JSON and
-/// removes other keys only after the JSON points at the new one, and `load`
-/// discards the JSON only when the key is definitely missing.
+/// Never loses a key: `save` writes every new or changed key before the
+/// JSON, and deletes a key only after the JSON no longer names its loop, and
+/// only that loop's; `load` drops a saved loop only when its key is
+/// definitely missing. A failed delete leaves an orphan item that no JSON
+/// names and the next `save` removes.
+///
+/// Migration: an M3 install (`loop.json`, one loop) loads as one saved loop
+/// on air; the index is written and the old file removed.
 public struct KeychainLoopStore: LoopStore {
-    public static let fileName = "loop.json"
+    public static let fileName = "loops.json"
+    /// The M3 single-loop file.
+    public static let legacyFileName = "loop.json"
     /// Atomic, and readable after first unlock like the key (a locked phone
     /// in a pocket keeps working).
     static let writingOptions: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
@@ -158,77 +165,179 @@ public struct KeychainLoopStore: LoopStore {
         self.keys = keys
     }
 
-    private var fileURL: URL { directory.appendingPathComponent(Self.fileName) }
+    private var indexURL: URL { directory.appendingPathComponent(Self.fileName) }
+    private var legacyURL: URL { directory.appendingPathComponent(Self.legacyFileName) }
 
-    /// Nil only when there is no config file, or the config's key is
-    /// definitely gone. Any other failure (unreadable file, keychain not
-    /// readable yet) throws and leaves everything in place.
-    public func load() throws -> Loop? {
-        let json: Data
+    /// An empty library only when nothing is stored. A saved loop whose key
+    /// is definitely gone (a backup restored onto another device: the key is
+    /// this-device-only) is dropped; any other failure (unreadable file,
+    /// keychain not readable yet) throws and leaves everything in place.
+    public func load() throws -> LoopLibrary {
+        if let json = try Self.contents(of: indexURL) {
+            let index = try JSONDecoder().decode(StoredIndex.self, from: json)
+            var saved: [SavedLoop] = []
+            for record in index.saved {
+                guard let secret = try keys.read(account: record.loopId.hex),
+                      let loop = try record.loop(secret: secret) else { continue }
+                saved.append(SavedLoop(
+                    loop: loop, joinedAt: record.joinedAt, lastOnAir: record.lastOnAir, membersSeen: record.membersSeen
+                ))
+            }
+            let library = LoopLibrary(saved: saved, activeId: index.activeLoopId, past: index.past)
+            if saved.count != index.saved.count { try? writeIndex(library) }
+            return library
+        }
+        if let json = try Self.contents(of: legacyURL) {
+            return try migrate(json)
+        }
+        return LoopLibrary()
+    }
+
+    private func migrate(_ json: Data) throws -> LoopLibrary {
+        let stored = try JSONDecoder().decode(LegacyLoop.self, from: json)
+        guard let loopId = LoopID(stored.loopId),
+              let keyData = try keys.read(account: loopId.hex), keyData.count == Loop.keySize else {
+            // A config without its key was "no loop" in M3 too.
+            try? FileManager.default.removeItem(at: legacyURL)
+            return LoopLibrary()
+        }
+        let created = (try? FileManager.default.attributesOfItem(atPath: legacyURL.path)[.creationDate]) as? Date
+        let loop = Loop(loopId: loopId, key: SymmetricKey(data: keyData), config: try stored.config())
+        let library = LoopLibrary(saved: [SavedLoop(loop: loop, joinedAt: created ?? Date())], activeId: loopId)
+        try save(library)
+        try? FileManager.default.removeItem(at: legacyURL)
+        return library
+    }
+
+    public func save(_ library: LoopLibrary) throws {
+        // Keys first: the JSON must never name a loop whose key isn't there.
+        // Unchanged keys (config edits, members seen) are left alone.
+        for entry in library.saved {
+            let account = entry.loop.loopId.hex
+            let secret = entry.loop.secretData
+            let existing = try? keys.read(account: account)
+            if existing.map({ !safeCompare($0, secret) }) ?? true {
+                try keys.write(secret, account: account)
+            }
+        }
+        try writeIndex(library)
+        // Only now that the JSON no longer names them can old keys go. Best
+        // effort: an orphan is never read and goes with the next save.
+        let keep = Set(library.saved.map { $0.loop.loopId.hex })
+        for account in (try? keys.accounts()) ?? [] where !keep.contains(account) {
+            try? keys.delete(account: account)
+        }
+    }
+
+    private func writeIndex(_ library: LoopLibrary) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let json = try JSONEncoder().encode(StoredIndex(library))
+        try json.write(to: indexURL, options: Self.writingOptions)
+        var url = indexURL
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true // useless without the device-only keys
+        try? url.setResourceValues(values)
+    }
+
+    /// The file's bytes, nil only if it doesn't exist.
+    private static func contents(of url: URL) throws -> Data? {
         do {
-            json = try Data(contentsOf: fileURL)
+            return try Data(contentsOf: url)
         } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
             return nil
         }
-        let stored = try JSONDecoder().decode(StoredLoop.self, from: json)
-        guard let loopId = LoopID(stored.loopId),
-              let keyData = try keys.read(account: loopId.hex), keyData.count == Loop.keySize else {
-            // Config without its key: a backup restored onto another device
-            // (the key is this-device-only) or a half-finished leave. Either
-            // way there is no usable loop; drop the orphan so L1 shows.
-            try? FileManager.default.removeItem(at: fileURL)
-            return nil
-        }
-        return Loop(loopId: loopId, key: SymmetricKey(data: keyData), config: try stored.config())
-    }
-
-    public func save(_ loop: Loop) throws {
-        let account = loop.loopId.hex
-        // Key first: the JSON must never point at a key that isn't there.
-        // Same loop (a config edit): the key is already there, leave it be.
-        // New loop: add its key alongside the old one.
-        let existing = try? keys.read(account: account)
-        if existing.map({ !safeCompare($0, loop.keyData) }) ?? true {
-            try keys.write(loop.keyData, account: account)
-        }
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let json = try JSONEncoder().encode(StoredLoop(loop))
-        try json.write(to: fileURL, options: Self.writingOptions)
-        var url = fileURL
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true // useless without the device-only key
-        try? url.setResourceValues(values)
-        // Only now that the JSON names the new loop can the old key go.
-        try keys.deleteAll(except: account)
-    }
-
-    public func delete() throws {
-        // File first: if deleting the key then fails, the device already
-        // reads as "no loop". (`load` also copes with the reverse.)
-        if FileManager.default.fileExists(atPath: fileURL.path) {
-            try FileManager.default.removeItem(at: fileURL)
-        }
-        try keys.deleteAll()
     }
 }
 
-/// JSON shape of a loop minus its key.
-private struct StoredLoop: Codable {
+extension Loop {
+    /// The Keychain item: `key(32)`, plus the signing key (32) on the
+    /// starter's phone.
+    var secretData: Data { keyData + (signingKey?.rawRepresentation ?? Data()) }
+}
+
+/// JSON shape of the whole library (format 2).
+private struct StoredIndex: Codable {
+    var format = 2
+    var activeLoopId: LoopID?
+    var saved: [StoredSaved]
+    var past: [PastLoop]
+
+    init(_ library: LoopLibrary) {
+        activeLoopId = library.activeId
+        saved = library.saved.map(StoredSaved.init)
+        past = library.past
+    }
+}
+
+private struct StoredStarter: Codable {
+    var publicKey: Data
+    var nodeId: UInt64
+    var name: String
+    var startedAtMillis: UInt64
+}
+
+/// A saved loop minus its secrets.
+private struct StoredSaved: Codable {
+    var loopId: LoopID
+    var name: String
+    var templateId: TemplateID
+    var keys: [PresetKey]
+    var version: UInt32
+    var editor: UInt64
+    var starter: StoredStarter?
+    var joinedAt: Date
+    var lastOnAir: Date?
+    var membersSeen: [String]
+
+    init(_ entry: SavedLoop) {
+        let loop = entry.loop
+        loopId = loop.loopId
+        name = loop.config.name
+        templateId = loop.config.template.id
+        keys = loop.config.template.keys
+        version = loop.config.version
+        editor = loop.config.editor.raw
+        starter = loop.starter.map {
+            StoredStarter(publicKey: $0.publicKey, nodeId: $0.nodeId.raw, name: $0.name, startedAtMillis: $0.startedAtMillis)
+        }
+        joinedAt = entry.joinedAt
+        lastOnAir = entry.lastOnAir
+        membersSeen = entry.membersSeen
+    }
+
+    /// Nil when `secret` isn't a loop's Keychain item (treated as missing).
+    func loop(secret: Data) throws -> Loop? {
+        guard secret.count == Loop.keySize || secret.count == Loop.keySize * 2 else { return nil }
+        let config = try LoopConfig(
+            name: name, template: LoopTemplate(id: templateId, keys: keys), version: version, editor: NodeID(editor)
+        )
+        let starter = try starter.map {
+            try LoopStarter(
+                publicKey: $0.publicKey, nodeId: NodeID($0.nodeId), name: $0.name,
+                startedAt: Date(timeIntervalSince1970: TimeInterval($0.startedAtMillis) / 1000)
+            )
+        }
+        var signingKey: Curve25519.Signing.PrivateKey?
+        if secret.count == Loop.keySize * 2,
+           let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: secret.suffix(32)),
+           key.publicKey.rawRepresentation == starter?.publicKey {
+            signingKey = key
+        }
+        return Loop(
+            loopId: loopId, key: SymmetricKey(data: secret.prefix(Loop.keySize)), config: config,
+            starter: starter, signingKey: signingKey
+        )
+    }
+}
+
+/// JSON shape of the M3 single-loop file (`loop.json`), read for migration.
+private struct LegacyLoop: Codable {
     var loopId: Data
     var name: String
     var templateId: TemplateID
     var keys: [PresetKey]
     var version: UInt32
     var editor: UInt64
-
-    init(_ loop: Loop) {
-        loopId = loop.loopId.bytes
-        name = loop.config.name
-        templateId = loop.config.template.id
-        keys = loop.config.template.keys
-        version = loop.config.version
-        editor = loop.config.editor.raw
-    }
 
     func config() throws -> LoopConfig {
         try LoopConfig(

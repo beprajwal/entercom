@@ -1,0 +1,196 @@
+import EntercomCore
+import Foundation
+
+/// A loop this device keeps (M3.1 spec §8): the loop itself plus what the
+/// "My loops" screen shows about it.
+public struct SavedLoop: Sendable, Equatable {
+    public var loop: Loop
+    /// When this device started or joined it.
+    public var joinedAt: Date
+    /// When it last stopped being the loop on air; nil while it never has.
+    public var lastOnAir: Date?
+    /// Every rider's name heard while it was on air, first-heard order,
+    /// once each (case-insensitive). Becomes PAST's "WHO WAS IN".
+    public var membersSeen: [String]
+
+    public init(loop: Loop, joinedAt: Date, lastOnAir: Date? = nil, membersSeen: [String] = []) {
+        self.loop = loop
+        self.joinedAt = joinedAt
+        self.lastOnAir = lastOnAir
+        self.membersSeen = membersSeen
+    }
+}
+
+/// Why a loop is in PAST.
+public enum PastReason: Hashable, Sendable, Codable {
+    /// Its starter ended it for everyone (carries the starter's name).
+    case endedBy(String)
+    /// This device left it; the others may still be on it.
+    case left
+}
+
+/// A loop in PAST: what it was, never its key (that is deleted the moment
+/// a loop moves here, so a past loop can't be talked on).
+public struct PastLoop: Hashable, Sendable, Codable, Identifiable {
+    public let loopId: LoopID
+    public let name: String
+    public let templateId: TemplateID
+    /// The six keys it used, for "START A NEW LOOP LIKE THIS".
+    public let keys: [PresetKey]
+    /// Nil for a loop joined with a v1 invite.
+    public let starterName: String?
+    public let startedByYou: Bool
+    public let joinedAt: Date
+    public let endedAt: Date
+    public let reason: PastReason
+    public let members: [String]
+
+    public var id: LoopID { loopId }
+
+    /// Its keys as a template, nil only if the record was damaged.
+    public var template: LoopTemplate? { try? LoopTemplate(id: templateId, keys: keys) }
+}
+
+public enum LoopLibraryError: Error, Equatable, Sendable {
+    /// The starter ended this loop: an old invite can't bring it back.
+    case ended
+}
+
+/// Every loop on this device: the saved ones (each with its key), which one
+/// is on air, and PAST. One loop on air at a time; switching keeps the
+/// others saved. Pure value logic; `LoopStore` persists it.
+public struct LoopLibrary: Sendable, Equatable {
+    /// In the order they were added.
+    public private(set) var saved: [SavedLoop]
+    /// The loop on air, nil for none (L1 / My loops).
+    public private(set) var activeId: LoopID?
+    /// Newest first.
+    public private(set) var past: [PastLoop]
+
+    public init(saved: [SavedLoop] = [], activeId: LoopID? = nil, past: [PastLoop] = []) {
+        self.saved = saved
+        self.activeId = activeId.flatMap { id in saved.contains { $0.loop.loopId == id } ? id : nil }
+        self.past = past
+    }
+
+    public var active: SavedLoop? { activeId.flatMap(saved) }
+
+    public func saved(_ id: LoopID) -> SavedLoop? { saved.first { $0.loop.loopId == id } }
+
+    private func index(of id: LoopID) -> Int? { saved.firstIndex { $0.loop.loopId == id } }
+
+    /// Started or joined: saved and put on air. A loop already saved (an
+    /// old invite of it) keeps its history and the newer config. A loop this
+    /// device left can be joined again (it leaves PAST); one its starter
+    /// ended can't.
+    public mutating func add(_ loop: Loop, at now: Date) throws(LoopLibraryError) {
+        if let i = index(of: loop.loopId) {
+            saved[i].loop.config = LoopConfig.merge(saved[i].loop.config, loop.config)
+        } else {
+            if let gone = past.first(where: { $0.loopId == loop.loopId }), case .endedBy = gone.reason {
+                throw .ended
+            }
+            past.removeAll { $0.loopId == loop.loopId }
+            saved.append(SavedLoop(loop: loop, joinedAt: now))
+        }
+        activate(loop.loopId, at: now)
+    }
+
+    /// Puts a saved loop on air; the one it replaces remembers `now` as its
+    /// last time on air. False if `id` isn't saved.
+    @discardableResult
+    public mutating func activate(_ id: LoopID, at now: Date) -> Bool {
+        guard index(of: id) != nil else { return false }
+        if let current = activeId, current != id, let i = index(of: current) { saved[i].lastOnAir = now }
+        activeId = id
+        return true
+    }
+
+    /// A config edit (ours or a member's) of a saved loop. False if it
+    /// isn't saved.
+    @discardableResult
+    public mutating func update(_ loop: Loop) -> Bool {
+        guard let i = index(of: loop.loopId) else { return false }
+        saved[i].loop = loop
+        return true
+    }
+
+    /// Adds riders heard on `id` to its members seen. True if any was new
+    /// (the caller then saves).
+    public mutating func noteMembers(_ names: some Sequence<String>, in id: LoopID) -> Bool {
+        guard let i = index(of: id) else { return false }
+        var changed = false
+        for raw in names {
+            let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty,
+                  !saved[i].membersSeen.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else { continue }
+            saved[i].membersSeen.append(name)
+            changed = true
+        }
+        return changed
+    }
+
+    /// Leave or end: the loop moves to PAST (its key goes with the next
+    /// save) and, if it was on air, nothing is. Nil if it wasn't saved.
+    @discardableResult
+    public mutating func retire(_ id: LoopID, reason: PastReason, at now: Date) -> PastLoop? {
+        guard let i = index(of: id) else { return nil }
+        let entry = saved.remove(at: i)
+        if activeId == id { activeId = nil }
+        let loop = entry.loop
+        let record = PastLoop(
+            loopId: id, name: loop.name, templateId: loop.template.id, keys: loop.template.keys,
+            starterName: loop.starter?.name, startedByYou: loop.isStarter, joinedAt: entry.joinedAt,
+            endedAt: now, reason: reason, members: entry.membersSeen
+        )
+        past.removeAll { $0.loopId == id }
+        past.insert(record, at: 0)
+        return record
+    }
+
+    /// A received loop end for saved loop `id`: verified against the
+    /// starter's public key from its invite, then the loop moves to PAST,
+    /// ended by the starter at the time the starter signed. Throws (and
+    /// changes nothing) for anything not signed by the starter. Nil when
+    /// `id` isn't saved any more (already ended or left).
+    public mutating func applyEnd(_ payload: Data, to id: LoopID) throws(LoopEndRejection) -> PastLoop? {
+        guard let loop = saved(id)?.loop else { return nil }
+        let end = try loop.verifyEnd(payload)
+        return retire(id, reason: .endedBy(end.endedBy), at: end.endedAt)
+    }
+
+    /// REMOVE FROM HISTORY.
+    public mutating func removePast(_ id: LoopID) {
+        past.removeAll { $0.loopId == id }
+    }
+}
+
+extension LoopID: Codable {
+    /// Lower-case hex, like the Keychain account.
+    public init(from decoder: any Decoder) throws {
+        let text = try decoder.singleValueContainer().decode(String.self)
+        guard let id = LoopID(hex: text) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "bad loop id"))
+        }
+        self = id
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(hex)
+    }
+
+    /// Parses `hex` (32 hex digits).
+    public init?(hex: String) {
+        guard hex.count == Self.size * 2, hex.allSatisfy(\.isHexDigit) else { return nil }
+        var bytes = Data()
+        var i = hex.startIndex
+        while i < hex.endIndex {
+            let j = hex.index(i, offsetBy: 2)
+            guard let byte = UInt8(hex[i..<j], radix: 16) else { return nil }
+            bytes.append(byte)
+            i = j
+        }
+        self.init(bytes)
+    }
+}
