@@ -21,6 +21,9 @@ public final class VoiceRecorder {
 
     public func start() throws {
         guard collector == nil else { return }
+        // Playback deactivates the session when it goes idle (to un-duck the
+        // rider's music), so re-activate before touching the input node.
+        AudioSetup.activate()
         let input = engine.inputNode
         let inputFormat = input.outputFormat(forBus: 0)
         guard let converter = AVAudioConverter(from: inputFormat, to: OpusCodec.pcmFormat) else {
