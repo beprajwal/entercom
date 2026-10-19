@@ -1,0 +1,23 @@
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Envelope.swift
+  s_cc7d6cfac4ebeb::t_b379c15c663d18 1-114
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Bytes.swift
+  s_cc7d6cfac4ebeb::t_689d551a4ff69e 1-62
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/EnvelopeTests.swift
+  s_cc7d6cfac4ebeb::t_78b16167e87515 1-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "67b51be1f28b5ba3f788d0380c1ad127d85e0420",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
