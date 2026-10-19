@@ -113,8 +113,8 @@ public struct BroadcastResult: Sendable, Equatable {
 /// handles them like any frame: dedup drops what it has, and anything new
 /// is delivered, acked, stored and relayed on into its side of the mesh.
 /// Replayed frames carry `Envelope.replayedFlag` (kept by later relays), and
-/// neither they nor reliable frames more than `liveMaxOriginAge` old by
-/// origin timestamp refresh the roster: a carried message is no sign of life.
+/// neither they nor frames more than `liveMaxOriginAge` old by origin
+/// timestamp refresh the roster: a carried message is no sign of life.
 ///
 /// **Sealing (M3).** Given a `PayloadSealer` (the loop's `LoopCipher`), every
 /// payload we originate — hello, presence, ACK, preset, clip, loop config —
@@ -152,7 +152,13 @@ public struct BroadcastResult: Sendable, Equatable {
 /// `dedupRetention` (17 min) and a `dedupCapacity` (16 384) no real loop
 /// fills inside it: only frames that opened are inserted, so strangers can't
 /// flush it. Store-and-forward replays stay younger than the window
-/// (`reliableMaxOriginAge` + skew = 11 min).
+/// (`reliableMaxOriginAge` + skew = 11 min). Non-reliable frames don't need
+/// that window at all: sealed, they are dropped once older than
+/// `liveMaxOriginAge` (2 min), and a presence counts only if it is newer than
+/// the last one heard from its sender (a per-sender high-water mark for
+/// roster and coverage). Every frame dropped for its age, here or by the
+/// sealer, is counted in `staleFrames`: a steady climb means some rider's
+/// clock (or ours) is off — the UI's "check your clock" hint.
 public actor Messenger {
     /// TTL on our own broadcasts; also the radius of the mesh in hops.
     public static let defaultTTL: UInt8 = 8
@@ -185,10 +191,16 @@ public actor Messenger {
     /// (not by when a node got it) means carrying it node to node can't
     /// extend its life.
     public static let reliableMaxOriginAge: TimeInterval = reliableRetention + clockSkewAllowance
-    /// A reliable message older than this by origin timestamp is still
-    /// delivered but is no sign of life from its sender (it was carried, not
-    /// heard live), so it doesn't refresh the roster.
-    public static let liveMaxOriginAge: TimeInterval = 15
+    /// The live window, by origin timestamp (default; injectable via `init`).
+    /// A frame older than this is no sign of life from its sender, so it
+    /// doesn't refresh the roster — a reliable one is still delivered (it
+    /// was carried, not heard live). In a sealed loop a non-reliable frame
+    /// (hello, presence, ACK, voice) older than this is dropped outright,
+    /// before dedup: it is either a replay or from a clock far off, and the
+    /// cipher's own 14-min window would otherwise let a captured clip or
+    /// presence be played to a node that hasn't seen it. Two minutes covers
+    /// a relay chain's delays plus clock skew between riders.
+    public static let liveMaxOriginAge: TimeInterval = 2 * 60
     /// How long the shared dedup remembers a msgId: longer than a sealed
     /// frame stays openable (14 min + 2 min future skew, see the type doc).
     public static let dedupRetention: TimeInterval = 17 * 60
@@ -203,10 +215,13 @@ public actor Messenger {
     /// silent longer are not counted against delivery.
     static let expectedMinSegments = 2
 
-    /// The default `sleep`: real time. Via `Task.sleep(nanoseconds:)`: with
-    /// this toolchain (Xcode's Swift 6.2), `Task.sleep(for:)` reached through
-    /// a stored async closure corrupts the task allocator ("freed pointer
-    /// was not the last allocation", SIGBUS).
+    /// Real-time sleep, the default for `sleep`. Via `Task.sleep(nanoseconds:)`:
+    /// with this toolchain (Xcode's Swift 6.2), `Task.sleep(for:)` reached
+    /// through a stored async closure corrupts the task allocator ("freed
+    /// pointer was not the last allocation", SIGBUS). The default is also
+    /// called directly, never through a stored closure made from this
+    /// function: that conversion crashed the same way (misaligned
+    /// continuation, SIGBUS) once the actor's layout changed.
     public static func realSleep(_ duration: Duration) async {
         let (seconds, attoseconds) = duration.components
         let nanoseconds = max(0, seconds) * 1_000_000_000 + attoseconds / 1_000_000_000
@@ -250,8 +265,9 @@ public actor Messenger {
     private let ackWindow: Duration
     private let ackJitter: @Sendable () -> Duration
     /// Every wait but the presence timer's: relay, link-up presence, ACK
-    /// window, replay pacing. Tests drive it from a virtual clock.
-    private nonisolated let sleeper: @Sendable (Duration) async -> Void
+    /// window, replay pacing. Tests drive it from a virtual clock; nil =
+    /// `realSleep`, called directly (see there).
+    private nonisolated let sleeper: (@Sendable (Duration) async -> Void)?
 
     /// Verified links only (every link, without a sealer): everything —
     /// `peersChanged`, sends, relays, ACK routing, holders, hops, coverage,
@@ -314,6 +330,16 @@ public actor Messenger {
     /// Frames other than hello that arrived on a not-yet-verified link and
     /// were ignored (before dedup, so they can't burn a msgId).
     public private(set) var unverifiedFrames = 0
+    /// Authentic frames dropped for their origin timestamp: refused by the
+    /// sealer as `.stale`, non-reliable ones older than the live window
+    /// (sealed), and dead reliable ones. Grows steadily when a rider's clock
+    /// (or ours) is minutes off: what a "check your clock" hint watches.
+    public private(set) var staleFrames = 0
+    /// Origin timestamp of the newest presence heard from each node: an
+    /// older one (captured and replayed, or overtaken on another path)
+    /// touches neither roster nor coverage.
+    private var presenceMillis: [NodeID: UInt64] = [:]
+    private let liveWindow: TimeInterval
     /// Frames whose payload didn't open, by reason (sealed messengers only).
     /// Not part of `droppedFrames`: another loop's traffic nearby is normal.
     public private(set) var sealFailures: [PayloadSealError: Int] = [:]
@@ -342,9 +368,10 @@ public actor Messenger {
     ///   - ackWindow: how long ACKs to one destination are gathered into one envelope.
     ///   - ackJitter: extra random wait per ACK batch; `randomAckJitter()` by default.
     ///   - sleep: how every wait except the presence timer's is slept
-    ///     (`Task.sleep` by default); a simulator can run them on virtual time.
+    ///     (`realSleep` when nil); a simulator can run them on virtual time.
     ///   - sealer: seals every payload we send and opens every one we get
     ///     (the loop's `LoopCipher`); nil sends and accepts plaintext.
+    ///   - liveMaxOriginAge: the live window (see the static of that name).
     public init(
         nodeId: NodeID,
         displayName: String,
@@ -358,8 +385,9 @@ public actor Messenger {
         replayPacing: Duration = Messenger.defaultReplayPacing,
         ackWindow: Duration = Messenger.defaultAckWindow,
         ackJitter: @escaping @Sendable () -> Duration = { Messenger.randomAckJitter() },
-        sleep: @escaping @Sendable (Duration) async -> Void = Messenger.realSleep,
-        sealer: (any PayloadSealer)? = nil
+        sleep: (@Sendable (Duration) async -> Void)? = nil,
+        sealer: (any PayloadSealer)? = nil,
+        liveMaxOriginAge: TimeInterval = Messenger.liveMaxOriginAge
     ) {
         self.nodeId = nodeId
         self.displayName = displayName
@@ -375,6 +403,7 @@ public actor Messenger {
         self.ackJitter = ackJitter
         sleeper = sleep
         self.sealer = sealer
+        liveWindow = liveMaxOriginAge
         maxPayload = Envelope.maxPayload - (sealer?.overhead ?? 0)
         roster = Roster(localNode: nodeId)
         reachability = ReachabilityView(now: monotonicSeconds)
@@ -579,6 +608,7 @@ public actor Messenger {
                 payload = try sealer.open(raw.payload, header32: Data(data.prefix(Envelope.headerSize)), now: wallNow)
             } catch {
                 sealFailures[error, default: 0] += 1
+                if error == .stale { staleFrames += 1 }
                 return
             }
         } else {
@@ -589,10 +619,17 @@ public actor Messenger {
         let originAge = originAge(of: raw)
         // A dead reliable message is dropped outright: delivering, acking,
         // storing or relaying it would only spread stale news.
-        if reliable, originAge > Self.reliableMaxOriginAge { return }
+        // Sealed, a non-reliable frame past the live window is a replay (or
+        // from a clock far off): dropped before dedup, like a dead reliable
+        // one. Unsealed, timestamps prove nothing, so M2 behaviour stays.
+        if reliable ? originAge > Self.reliableMaxOriginAge : sealer != nil && originAge > liveWindow {
+            staleFrames += 1
+            return
+        }
         // Replayed or long-carried copies say nothing about where (or
-        // whether) their sender is now: the roster ignores them.
-        let live = !raw.isReplayed && !(reliable && originAge > Self.liveMaxOriginAge)
+        // whether) their sender is now: the roster ignores them. The live
+        // window is generous enough to absorb clock skew between riders.
+        let live = !raw.isReplayed && originAge <= liveWindow
         let hops = hops(of: raw)
         // Every copy, duplicates included, marks its link as already served.
         arrivals.record(raw.msgId, on: link, now: now)
@@ -668,15 +705,21 @@ public actor Messenger {
                 droppedFrames += 1
                 return
             }
-            if live { heard(envelope.senderId, name: presence.name, hops: hops, now: now) }
-            // Only a direct neighbour's list matters: copies arrive from
-            // neighbours. Presences can arrive out of order (other paths,
-            // relay waits): one older than the list we hold is ignored.
+            // Presences can arrive out of order (other paths, relay waits),
+            // or be authentic ones replayed later: only one at least as new
+            // as the newest heard from its sender says anything. It is still
+            // relayed — the next node applies the same rule.
             let sender = envelope.senderId
-            if peers.values.contains(where: { $0.nodeId == sender }),
-               envelope.timestampMillis >= coverage[sender]?.sentMillis ?? 0 {
-                coverage[sender] = presence.neighbours.map { (Set($0), now, envelope.timestampMillis) }
-                syncReachability()
+            if envelope.timestampMillis >= presenceMillis[sender] ?? 0 {
+                notePresence(from: sender, at: envelope.timestampMillis)
+                if live { heard(sender, name: presence.name, hops: hops, now: now) }
+                // Only a direct neighbour's list matters: copies arrive from
+                // neighbours.
+                if peers.values.contains(where: { $0.nodeId == sender }),
+                   envelope.timestampMillis >= coverage[sender]?.sentMillis ?? 0 {
+                    coverage[sender] = presence.neighbours.map { (Set($0), now, envelope.timestampMillis) }
+                    syncReachability()
+                }
             }
         case .voiceClip, .preset, .loopConfig:
             if live { heard(envelope.senderId, name: nil, hops: hops, now: now) }
@@ -702,6 +745,17 @@ public actor Messenger {
             }
         }
         relay(raw, arrivedOn: link)
+    }
+
+    /// Raises `node`'s presence high-water mark. Bounded: past a few times
+    /// the roster's size, marks of nodes no longer in the roster go (one
+    /// that comes back is past `Roster.maxAge` silent, so a 2-min-window
+    /// replay of its old presence is dropped for age anyway).
+    private func notePresence(from node: NodeID, at millis: UInt64) {
+        presenceMillis[node] = millis
+        guard presenceMillis.count > 4 * Roster.maxEntries else { return }
+        let current = Set(roster.entries(now: monotonicSeconds()).map(\.nodeId))
+        presenceMillis = presenceMillis.filter { current.contains($0.key) || $0.key == node }
     }
 
     private func heard(_ node: NodeID, name: String?, hops: Int, now: TimeInterval) {
@@ -789,7 +843,9 @@ public actor Messenger {
     private func taskFinished() { pendingTasks -= 1 }
 
     /// Waits `duration` by the injected sleeper, off the actor.
-    private nonisolated func pause(_ duration: Duration) async { await sleeper(duration) }
+    private nonisolated func pause(_ duration: Duration) async {
+        if let sleeper { await sleeper(duration) } else { await Self.realSleep(duration) }
+    }
 
     // MARK: - Reliable delivery
 
