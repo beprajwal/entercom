@@ -9,7 +9,7 @@ import Observation
 /// One line on the traffic LCD.
 struct TrafficLine: Identifiable, Equatable {
     let id = UUID()
-    let text: String
+    var text: String
     let urgent: Bool
 }
 
@@ -48,6 +48,20 @@ final class AppModel {
     /// plays after it — playback follows arrival order.
     private var decodeChain: Task<Void, Never>?
     private var launched = false
+    /// Sent presets: msgId → the LCD line to update as ACKs arrive.
+    private var sentLines: [UInt64: SentPreset] = [:]
+    /// Latest delivery count per msgId seen before its line exists (the
+    /// actor emits `.delivery` on send, possibly before `broadcast` returns).
+    private var pendingDeliveries: [UInt64: (acked: Int, expected: Int)] = [:]
+    /// A received preset older than this is a store-and-forward replay.
+    private static let catchUpAge: TimeInterval = 30
+
+    private struct SentPreset {
+        let lineId: TrafficLine.ID
+        let stamp: String
+        let label: String
+        let urgent: Bool
+    }
     /// Riders whose JOINED line has been logged.
     private var announced: Set<NodeID> = []
     /// Last name each rider in the roster was known by, for its LOST line.
@@ -111,6 +125,8 @@ final class AppModel {
         pendingJoins = [:]
         announced = []
         lastNames = [:]
+        sentLines = [:]
+        pendingDeliveries = [:]
 
         let transport: Transport = switch transportKind {
         case .ble: BLETransport(nodeId: nodeId)
@@ -156,7 +172,9 @@ final class AppModel {
                 inArrivalOrder { [weak self] in
                     guard let self, self.messenger === messenger else { return }
                     self.playback.enqueueSpeech(preset.spokenText, urgent: preset.isUrgent)
-                    self.log("\(who) · \(preset.label)", urgent: preset.isUrgent)
+                    let ageMs = Date().timeIntervalSince1970 * 1000 - Double(envelope.timestampMillis)
+                    let caughtUp = ageMs > Self.catchUpAge * 1000
+                    self.log("\(who)" + (caughtUp ? " · CAUGHT UP" : "") + " · \(preset.label)", urgent: preset.isUrgent)
                 }
             case .voiceClip:
                 guard let clip = try? VoiceClip.decode(envelope.payload),
@@ -177,8 +195,12 @@ final class AppModel {
             let previous = roster
             roster = entries
             announceRosterChanges(from: previous, to: entries, messenger: messenger)
-        case .delivery:
-            break // M2.2 LCD delivery line pending design approval
+        case .delivery(let msgId, let acked, let expected):
+            if let sent = sentLines[msgId] {
+                update(sent, acked: acked, expected: expected)
+            } else {
+                pendingDeliveries[msgId] = (acked, expected)
+            }
         }
     }
 
@@ -272,7 +294,23 @@ final class AppModel {
         guard canTalk, let messenger else { return }
         Task {
             let result = try? await messenger.broadcast(.preset, payload: preset.payload)
-            log("YOU · \(preset.label)" + Self.deliveryNote(result), urgent: preset.isUrgent)
+            // Transport switched meanwhile: this send's bookkeeping is stale.
+            guard self.messenger === messenger else { return }
+            guard let result, result.delivered > 0 else {
+                if let result { pendingDeliveries[result.msgId] = nil }
+                return log("YOU · \(preset.label) · NOT DELIVERED", urgent: preset.isUrgent)
+            }
+            let stamp = Self.stamp()
+            let partial = result.delivered < result.attempted ? " · \(result.delivered)/\(result.attempted)" : ""
+            let id = appendLine("\(stamp) YOU · \(preset.label)" + partial, urgent: preset.isUrgent)
+            let sent = SentPreset(lineId: id, stamp: stamp, label: preset.label, urgent: preset.isUrgent)
+            sentLines[result.msgId] = sent
+            // Drop mappings for lines that scrolled out of the buffer.
+            let live = Set(traffic.map(\.id))
+            sentLines = sentLines.filter { live.contains($0.value.lineId) }
+            if let pending = pendingDeliveries.removeValue(forKey: result.msgId) {
+                update(sent, acked: pending.acked, expected: pending.expected)
+            }
         }
     }
 
@@ -285,10 +323,27 @@ final class AppModel {
 
     // MARK: - LCD
 
+    private static func stamp() -> String {
+        Date().formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+    }
+
+    /// Rewrites a sent preset's line in place; a no-op once it has scrolled off.
+    private func update(_ sent: SentPreset, acked: Int, expected: Int) {
+        guard let i = traffic.firstIndex(where: { $0.id == sent.lineId }) else { return }
+        let tail = expected == 0 ? "NO RIDERS" : "✓\(acked)/\(expected)"
+        traffic[i].text = "\(sent.stamp) YOU · \(sent.label) · \(tail)"
+    }
+
     private func log(_ text: String, urgent: Bool = false) {
-        let stamp = Date().formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-        traffic.append(TrafficLine(text: "\(stamp) \(text)", urgent: urgent))
+        appendLine("\(Self.stamp()) \(text)", urgent: urgent)
+    }
+
+    @discardableResult
+    private func appendLine(_ text: String, urgent: Bool) -> TrafficLine.ID {
+        let line = TrafficLine(text: text, urgent: urgent)
+        traffic.append(line)
         // The LCD clips whatever doesn't fit; keep a few more than a tall screen shows.
         if traffic.count > 16 { traffic.removeFirst(traffic.count - 16) }
+        return line.id
     }
 }
