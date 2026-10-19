@@ -91,6 +91,8 @@ final class CompositePairingRadio: PairingRadio, @unchecked Sendable {
         case .frame(let link, let data):
             tap(data)
             continuation.yield(.frame(link, data))
+        case .connectFailed(let peer):
+            continuation.yield(.connectFailed(Self.prefixed(peer, index)))
         }
     }
 
