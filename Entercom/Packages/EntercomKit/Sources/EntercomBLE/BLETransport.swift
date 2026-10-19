@@ -140,6 +140,10 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     }
 
     private func linkUp(_ link: Link) {
+        // Re-raising an existing link ID (e.g. re-subscribe) must not overwrite
+        // it silently: that would strand its queued sends. Down it first so
+        // they resume with `.linkLost`.
+        if links[link.id] != nil { linkDown(link.id) }
         // A newer link to the same peer replaces any stale one.
         if let stale = links.values.first(where: { $0.peerNode == link.peerNode && $0.id != link.id }) {
             linkDown(stale.id)
@@ -165,6 +169,10 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     /// ready-to-send callbacks.
     private func pump(_ id: LinkID) {
         guard var link = links[id] else { return }
+        // Looked up once, outside the loop: an early `return` mid-loop would
+        // skip `links[id] = link` below after continuations were already
+        // resumed, and they'd be resumed again later (a crash).
+        let rx = rxCharacteristic, pm = peripheral
         while !link.outbox.isEmpty {
             let chunk = link.outbox[0].chunks[link.outbox[0].next]
             let accepted: Bool
@@ -173,8 +181,11 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
                 accepted = p.canSendWriteWithoutResponse
                 if accepted { p.writeValue(chunk, for: tx, type: .withoutResponse) }
             case .peripheral(let c):
-                guard let rx = rxCharacteristic, let pm = peripheral else { return }
-                accepted = pm.updateValue(chunk, for: rx, onSubscribedCentrals: [c])
+                if let rx, let pm {
+                    accepted = pm.updateValue(chunk, for: rx, onSubscribedCentrals: [c])
+                } else {
+                    accepted = false
+                }
             }
             guard accepted else { break }
             link.outbox[0].next += 1
@@ -198,8 +209,19 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
 // MARK: - Central role
 
 extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
+    /// CoreBluetooth drops every connection on Bluetooth power-off/reset
+    /// without per-connection `didDisconnect` callbacks, so central-role links
+    /// and pending connects are torn down here. Scanning resumes on power-on.
     public func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        if central.state == .poweredOn { restartScan() }
+        guard central.state == .poweredOn else {
+            connecting.removeAll()
+            let ids = links.values.compactMap { link -> LinkID? in
+                if case .central = link.role { link.id } else { nil }
+            }
+            for id in ids { linkDown(id) }
+            return
+        }
+        restartScan()
     }
 
     public func centralManager(
@@ -287,6 +309,13 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
         ))
     }
 
+    /// The peer's `stop()` removed our service (it switched transport), but a
+    /// peripheral manager can't drop the connection itself. Cancelling here
+    /// triggers didDisconnect → linkDown → rescan.
+    public func peripheral(_ p: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
+        if invalidatedServices.contains(where: { $0.uuid == EntercomGATT.service }) { abandon(p) }
+    }
+
     public func peripheralIsReady(toSendWriteWithoutResponse p: CBPeripheral) {
         pump(Self.centralLinkID(p))
     }
@@ -295,8 +324,20 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
 // MARK: - Peripheral role
 
 extension BLETransport: CBPeripheralManagerDelegate {
+    /// As on the central side, power-off/reset drops every subscriber and the
+    /// published service without per-connection callbacks. Clearing
+    /// `rxCharacteristic` lets the power-on path below re-publish the service.
     public func peripheralManagerDidUpdateState(_ pm: CBPeripheralManager) {
-        guard pm.state == .poweredOn, rxCharacteristic == nil, !stopped else { return }
+        guard pm.state == .poweredOn else {
+            rxCharacteristic = nil
+            centralNodes.removeAll()
+            let ids = links.values.compactMap { link -> LinkID? in
+                if case .peripheral = link.role { link.id } else { nil }
+            }
+            for id in ids { linkDown(id) }
+            return
+        }
+        guard rxCharacteristic == nil, !stopped else { return }
         let tx = CBMutableCharacteristic(
             type: EntercomGATT.tx, properties: [.writeWithoutResponse], value: nil, permissions: [.writeable]
         )
@@ -311,7 +352,7 @@ extension BLETransport: CBPeripheralManagerDelegate {
     }
 
     public func peripheralManager(_ pm: CBPeripheralManager, didAdd service: CBService, error: Error?) {
-        guard error == nil else { return }
+        guard error == nil, !stopped else { return }
         pm.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [EntercomGATT.service]])
     }
 
