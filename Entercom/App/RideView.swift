@@ -21,6 +21,8 @@ struct RideView: View {
             )
         }
         .padding(16)
+        // The screen never scrolls, so cap text growth where it still fits.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .background(Theme.olive.ignoresSafeArea())
         .sheet(isPresented: $showSettings) {
             SettingsSheet(name: model.displayName, kind: model.transportKind) { name, kind in
@@ -137,10 +139,12 @@ struct PTTPlate: View {
     let onDown: () -> Void
     let onUp: () -> Void
 
-    @State private var held = false
+    /// Resets itself when the gesture ends *or* is cancelled (system alert,
+    /// incoming call), which a DragGesture's `onEnded` alone would miss.
+    @GestureState private var pressing = false
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.1)) { context in
+        TimelineView(.animation(minimumInterval: 0.1, paused: !onAir)) { context in
             let remaining = remainingSeconds(at: context.date)
             VStack(spacing: 6) {
                 Text(onAir ? "ON AIR" : (enabled ? "HOLD TO TALK" : "NO PEERS"))
@@ -161,26 +165,25 @@ struct PTTPlate: View {
             .foregroundStyle(Theme.paper)
             .frame(maxWidth: .infinity, minHeight: 112)
             .background(Chamfer(cut: 16).fill(onAir ? Theme.signalOrange : Theme.tan))
-            .background(Chamfer(cut: 16).fill(Theme.oliveDark).offset(y: held ? 0 : 4))
-            .offset(y: held ? 4 : 0)
+            .background(Chamfer(cut: 16).fill(Theme.oliveDark).offset(y: pressed ? 0 : 4))
+            .offset(y: pressed ? 4 : 0)
             .padding(.bottom, 4)
             .opacity(enabled || onAir ? 1 : 0.45)
         }
         .contentShape(Rectangle())
         .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    guard !held, enabled else { return }
-                    held = true
-                    onDown()
-                }
-                .onEnded { _ in
-                    guard held else { return }
-                    held = false
-                    onUp()
-                }
+            DragGesture(minimumDistance: 0).updating($pressing) { _, s, _ in s = true }
         )
+        .onChange(of: pressing) { _, isDown in
+            if isDown {
+                if enabled { onDown() }
+            } else {
+                onUp()
+            }
+        }
     }
+
+    private var pressed: Bool { pressing && (enabled || onAir) }
 
     private var onAir: Bool {
         if case .recording = state { true } else { false }
