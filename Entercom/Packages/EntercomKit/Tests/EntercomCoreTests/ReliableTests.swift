@@ -292,7 +292,13 @@ import Testing
         let tx = sim.transmissions(of: result.msgId)
         let replayed = try #require(tx.first { $0.from == 2 && $0.to == 3 })
         #expect(try Envelope.decode(replayed.frame).ttl == Messenger.defaultTTL - 1)
-        #expect(tx.contains { $0.from == 3 && $0.to == 4 })
+        #expect(try Envelope.decode(replayed.frame).isReplayed)
+        // The relay of a replayed frame stays marked as replayed.
+        let onward = try #require(tx.first { $0.from == 3 && $0.to == 4 })
+        #expect(try Envelope.decode(onward.frame).isReplayed)
+        // So it never refreshed the originator in 3's or 4's roster.
+        let ownBroadcast = sim.transmissions(of: result.msgId).filter { $0.from == 1 }
+        #expect(ownBroadcast.allSatisfy { try! !Envelope.decode($0.frame).isReplayed })
     }
 
     // 6
@@ -383,6 +389,7 @@ import Testing
         #expect(replayed.map(\.msgId) == [result.msgId])
         #expect(replayed.map(\.ttl) == [Messenger.defaultTTL - 1])
         #expect(replayed.map(\.senderId) == [NodeID(1)])
+        #expect(replayed.allSatisfy { $0.flags & Envelope.replayedFlag != 0 })
     }
 
     // 7
@@ -519,5 +526,44 @@ import Testing
         #expect(await Self.received(sim[2]).map(\.msgId) == [result.msgId])
         #expect(await Self.received(sim[3]).isEmpty)
         #expect(sim.transmissions(of: result.msgId).allSatisfy { $0.to != 3 })
+    }
+
+    // MARK: - Replayed frames and the roster (review #2)
+
+    @Test func replayedOrOldPresetLeavesTheRosterAlone() async throws {
+        let clock = ManualClock()
+        let (t, m, rec) = Self.scripted(clock: clock)
+        let l1 = LinkID("L1")
+        #expect(await Self.up([l1], on: t, m))
+        // Rider 9 is three hops away, last heard at 0.
+        t.emit(.frame(l1, try Self.frame(.presence, msgId: 600, sender: 9, ttl: 6, timestampMillis: clock.wallMillis)))
+        #expect(await eventually { await Self.hops(of: 9, in: m) == 3 })
+        clock.advance(by: 61)
+        #expect(await m.currentRoster.first { $0.nodeId == NodeID(9) }?.segments(now: clock.now) == 1)
+
+        // A replayed preset (fresh timestamp, flagged) and an unflagged one
+        // sent 20 s ago, both arriving over one hop.
+        t.emit(.frame(l1, try Self.frame(
+            msgId: 601, sender: 9, ttl: 8, flags: Envelope.replayedFlag, timestampMillis: clock.wallMillis
+        )))
+        t.emit(.frame(l1, try Self.frame(msgId: 602, sender: 9, ttl: 8, timestampMillis: clock.wallMillis - 20_000)))
+        // A duplicate of the replayed one too.
+        t.emit(.frame(l1, try Self.frame(
+            msgId: 601, sender: 9, ttl: 7, flags: Envelope.replayedFlag, timestampMillis: clock.wallMillis
+        )))
+        #expect(await rec.wait { MessengerTests.received($0).count == 2 })
+        #expect(await idle(m) { t.emittedFrames })
+
+        let entry = try #require(await m.currentRoster.first { $0.nodeId == NodeID(9) })
+        #expect(entry.lastHeard == 0)
+        #expect(entry.hops == 3)
+        #expect(entry.segments(now: clock.now) == 1)
+        // Still silent for over a minute, so our own preset doesn't expect it.
+        let result = try await m.broadcast(.preset, payload: Preset.hazard.payload)
+        #expect(await rec.wait { Self.deliveries($0, of: result.msgId) == [Delivery(msgId: result.msgId, acked: 0, expected: 0)] })
+    }
+
+    static func hops(of node: UInt64, in m: Messenger) async -> Int? {
+        await m.currentRoster.first { $0.nodeId == NodeID(node) }?.hops
     }
 }
