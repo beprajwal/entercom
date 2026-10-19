@@ -1,0 +1,29 @@
+Entercom/Packages/EntercomKit/Sources/EntercomCore/LoopbackTransport.swift
+  s_cc7d6cfac4ebeb::t_c6a56849e060a6 82-85
+  s_cc7d6cfac4ebeb::t_a1556800e0dc6f 6-13,25-26,28,64-72,89,92-94
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Payloads.swift
+  s_cc7d6cfac4ebeb::t_ff7a1e5abd747f 108-110
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Messenger.swift
+  s_cc7d6cfac4ebeb::t_ff7a1e5abd747f 46-48,71-72,112-114,129-132,138,142
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Transport.swift
+  s_cc7d6cfac4ebeb::t_ff7a1e5abd747f 53-55
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/MessengerTests.swift
+  s_cc7d6cfac4ebeb::t_b796aebd15bcd8 212,231-240
+  s_cc7d6cfac4ebeb::t_4d9380fb56dd58 28-54,174-211,213-230,241
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0d546fb614375a505aa1cccf70c098e9afb86ecf",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
