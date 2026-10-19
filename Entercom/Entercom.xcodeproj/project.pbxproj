@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00CE2342B6966529C736A9AC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 71BC252D0471EA14EC4E8EBA /* Assets.xcassets */; };
 		15642E201AD101CF1CA505DC /* EntercomBLE in Frameworks */ = {isa = PBXBuildFile; productRef = 0FA196AE4E22B53118F8E8EA /* EntercomBLE */; };
 		181033A037D62E4F2B102598 /* FragmentMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D64E63E2328CDB7CF7F2AE56 /* FragmentMono-Regular.ttf */; };
 		20B780FD726A6F750AF35BCC /* OFL-FragmentMono.txt in Resources */ = {isa = PBXBuildFile; fileRef = CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */; };
@@ -17,6 +18,7 @@
 		4FB154FB760D091286612068 /* OFL-ChakraPetch.txt in Resources */ = {isa = PBXBuildFile; fileRef = 66E6D5206188E5AC3345122A /* OFL-ChakraPetch.txt */; };
 		55BE062EFF49D464CFC458C6 /* OFL-ChakraPetch.txt in Resources */ = {isa = PBXBuildFile; fileRef = 66E6D5206188E5AC3345122A /* OFL-ChakraPetch.txt */; };
 		56A9A791673E901CB53CD9A3 /* EntercomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 359F1A562FBC1EA393900D33 /* EntercomCore */; };
+		68B93BF7109DCA17A08ED4EC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 71BC252D0471EA14EC4E8EBA /* Assets.xcassets */; };
 		693C66AABDF2AA8E071AFA7B /* RideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A195949DB57E1DD2F923F331 /* RideView.swift */; };
 		6D09FA8ADB3C4A10195D8D13 /* SettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ADC5DFBCCA8A4C3269FEEBA /* SettingsSheet.swift */; };
 		8749118BA56B4180BC15A6FF /* ChakraPetch-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 806310B7F3E8862812A48EA8 /* ChakraPetch-Bold.ttf */; };
@@ -42,6 +44,7 @@
 /* Begin PBXFileReference section */
 		347F5D41E3896AEE917EB762 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		66E6D5206188E5AC3345122A /* OFL-ChakraPetch.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-ChakraPetch.txt"; sourceTree = "<group>"; };
+		71BC252D0471EA14EC4E8EBA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		799A1F9B0474BC625A46689D /* EntercomMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EntercomMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		806310B7F3E8862812A48EA8 /* ChakraPetch-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ChakraPetch-Bold.ttf"; sourceTree = "<group>"; };
 		8ADC5DFBCCA8A4C3269FEEBA /* SettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheet.swift; sourceTree = "<group>"; };
@@ -103,6 +106,7 @@
 			isa = PBXGroup;
 			children = (
 				D8C1E923FA36183F9CD4C7AC /* AppModel.swift */,
+				71BC252D0471EA14EC4E8EBA /* Assets.xcassets */,
 				9D6FFFE1A78F3059478B8F72 /* EntercomApp.swift */,
 				A195949DB57E1DD2F923F331 /* RideView.swift */,
 				965CCA565DEE980BC2318E43 /* Settings.swift */,
@@ -230,6 +234,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				68B93BF7109DCA17A08ED4EC /* Assets.xcassets in Resources */,
 				8749118BA56B4180BC15A6FF /* ChakraPetch-Bold.ttf in Resources */,
 				8DB3F33DE288FD71344D42D1 /* ChakraPetch-SemiBold.ttf in Resources */,
 				181033A037D62E4F2B102598 /* FragmentMono-Regular.ttf in Resources */,
@@ -242,6 +247,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				00CE2342B6966529C736A9AC /* Assets.xcassets in Resources */,
 				CAB88B10B92C697EC39A495B /* ChakraPetch-Bold.ttf in Resources */,
 				986588E3DC7FB0DC35A1BEA2 /* ChakraPetch-SemiBold.ttf in Resources */,
 				27D52348769998FBB47AB8A5 /* FragmentMono-Regular.ttf in Resources */,

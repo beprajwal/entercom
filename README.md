@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/brand/entercom-banner.png" alt="Entercom — offline group radio for riders, phone to phone" width="100%">
+</p>
+
 # Entercom
 
 Offline, internet-free group comms for cyclists. Riders talk to each other over a phone-to-phone radio link: hold-to-talk voice clips and one-tap presets ("HAZARD", "STOPPING", "LEFT"…) that the receiving phone speaks aloud. No accounts, no servers, no cell signal needed.
@@ -28,6 +32,7 @@ App (SwiftUI, iOS + macOS)        Ride screen: roster, traffic LCD, presets, PTT
 | `docs/superpowers/specs/` | Design specs — v1 vision and the current walkie-talkie slice |
 | `docs/superpowers/plans/` | Implementation plans, task by task |
 | `docs/design/` | "Field Radio" UI design language + interactive HTML prototype |
+| `docs/brand/` | Logo (diagonal relay mark, SVG), README banner, social card, app icon master, and `render.swift` that regenerates every raster |
 | `DESIGN.md` | Transport landscape and why BLE is the backbone |
 | `SPIKE-0*.md`, `spikes/` | Feasibility spikes and their probe apps |
 
