@@ -20,9 +20,10 @@ enum EntercomGATT {
 /// 1. Central connects, discovers the service, reads CTRL → peer node ID and
 ///    loop tag (`BLECtrl`: `nodeId(8) · loopTag(4)`, M3). A tag that isn't
 ///    one of ours (`LoopTags.accepts`) is another loop's phone: we disconnect
-///    and ignore that peripheral for `ForeignPeers.ttl` (10 min), or until
+///    and ignore that peripheral for `ForeignPeers.ttl` (30 s), or until
 ///    our advertised tag changes (UTC midnight), so strangers never take a
-///    link slot.
+///    link slot — or until that phone, as a central, writes a CTRL with our
+///    tag to us (it has just joined our loop): then it is forgotten at once.
 /// 2. If the peer's node ID is *lower* than ours, the peer should be the
 ///    central (`BLELinkRules`): we disconnect and ignore that peripheral —
 ///    unless it has left us without a link for `LinkSelector.lonelyAfter`
@@ -441,10 +442,21 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 
     /// Another loop's phone: not connected again for a while (`foreign`).
-    private func markForeign(_ p: CBPeripheral) {
-        foreign.insert(p.identifier, now: Self.now())
+    private func markForeign(_ p: CBPeripheral, ctrl: Data? = nil) {
+        foreign.insert(p.identifier, node: BLECtrl.decode(ctrl)?.node, now: Self.now())
         discovered[p.identifier] = nil
         selector.forget(p.identifier)
+    }
+
+    /// A central with our tag wrote CTRL: that phone is in our loop now (a
+    /// rider who just joined, refused a moment ago under its old loop's
+    /// tag). Forget every foreign or ignored mark on it — by its identifier
+    /// and by its node — so we may connect to it as central as well.
+    private func forgetForeign(_ id: UUID, node: NodeID) {
+        let cleared = foreign.clear(id, node: node)
+        ignored.remove(id)
+        for other in cleared { ignored.remove(other) }
+        for (other, n) in peripheralNodes where n == node { ignored.remove(other) }
     }
 
     private func abandon(_ p: CBPeripheral, ignore: Bool = false) {
@@ -486,7 +498,7 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
                 return abandon(p)
             case .foreignLoop:
                 // Another loop's phone: leave it alone for a while.
-                markForeign(p)
+                markForeign(p, ctrl: characteristic.value)
                 return abandon(p)
             case .backOff(let peerNode):
                 peripheralNodes[p.identifier] = peerNode
@@ -607,6 +619,7 @@ extension BLETransport: CBPeripheralManagerDelegate {
                 case .accept(let node):
                     centralNodes[request.central.identifier] = node
                     ctrlResult = ctrlResult ?? .success
+                    forgetForeign(request.central.identifier, node: node)
                 case .foreignLoop:
                     // Another loop's central: refused, so it gives up the link.
                     ctrlResult = .insufficientAuthorization
