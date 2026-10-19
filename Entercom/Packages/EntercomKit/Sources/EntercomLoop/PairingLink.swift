@@ -190,12 +190,13 @@ public actor PairingGuest {
         continuation.finish()
     }
 
-    /// Sends PAIR3 and returns the loop to save. Throws `.authFailed` when
-    /// there is no opened invite (none yet, or cancelled).
+    /// Sends PAIR3 (best effort: if the link has dropped, the inviter just
+    /// never counts the join) and returns the loop to save. Throws
+    /// `.authFailed` when there is no opened invite (none yet, or cancelled).
     public func confirm() async throws(PairingError) -> Loop {
-        guard let offered, !finished, let link else { throw .authFailed }
+        guard let offered, !finished else { throw .authFailed }
         finished = true
-        try? await radio.send(PairingFrame.pair3(offered.pair3).encoded, to: link)
+        if let link { try? await radio.send(PairingFrame.pair3(offered.pair3).encoded, to: link) }
         continuation.yield(.joined)
         return offered.loop
     }
