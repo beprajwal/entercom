@@ -246,6 +246,10 @@ final class AppModel {
         ble?.setSolePathCheck { [weak messenger] node in
             otherRadios(node) == 0 && (messenger?.isSolePath(node) ?? true)
         }
+        // A BLE link only counts toward "already linked to that node" once the
+        // node's sealed hello has proven who it is, so a stranger copying a
+        // member's node ID and the loop tag can't block the real member.
+        ble?.setVerifiedCheck { [weak messenger] node in messenger?.isVerified(node) ?? false }
         self.transport = transport
         self.messenger = messenger
 
