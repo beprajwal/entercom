@@ -230,6 +230,7 @@ extension MPCTransport: MCNearbyServiceBrowserDelegate {
             tearDown(id)
             let session = makeSession()
             links[id] = PeerLink(peer: peer, session: session)
+            EntercomLog.mpc.notice("invite \(id.raw, privacy: .public)")
             browser.invitePeer(peer, to: session, withContext: MPCDiscovery.context(tag: advertisedTag), timeout: 10)
         }
     }
@@ -265,7 +266,21 @@ extension MPCTransport: MCNearbyServiceAdvertiserDelegate {
             links[id] = PeerLink(peer: peer, session: session)
             return session
         }
+        EntercomLog.mpc.notice(
+            "invitation \(Self.linkID(peer).raw, privacy: .public): \(session != nil ? "accepted" : "refused", privacy: .public)"
+        )
         invitationHandler(session != nil, session)
+    }
+}
+
+extension MPCTransport {
+    static func describe(_ state: MCSessionState) -> String {
+        switch state {
+        case .notConnected: "notConnected"
+        case .connecting: "connecting"
+        case .connected: "connected"
+        @unknown default: "unknown(\(state.rawValue))"
+        }
     }
 }
 
@@ -279,6 +294,9 @@ extension MPCTransport: MCSessionDelegate {
             // longer the current one for this link (torn down or superseded)
             // must not touch the link.
             guard let current = links[id], current.session === session else { return }
+            EntercomLog.mpc.notice(
+                "state \(id.raw, privacy: .public): \(Self.describe(state), privacy: .public)"
+            )
             switch state {
             case .connected:
                 guard !current.up else { return }
