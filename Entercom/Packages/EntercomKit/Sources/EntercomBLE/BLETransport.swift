@@ -32,11 +32,13 @@ enum EntercomGATT {
 ///
 /// Connection manager: central-role links (including connects in progress)
 /// are capped by `LinkSelector` (default 3). A discovered peer is connected
-/// at once while below the cap; otherwise it's remembered with its scan
-/// RSSI. Every half `evaluationInterval` connected peers' RSSI is re-read and
-/// the scan restarted (so iOS reports peers again with fresh RSSI), and at
-/// most once per interval the selector may swap the weakest link for a peer
-/// at least `hysteresisDB` stronger. Links that are some node's only path
+/// at once while below the cap; otherwise it's remembered. The selector
+/// smooths each peer's RSSI (scan readings while unlinked, `readRSSI` once
+/// linked). Every half `evaluationInterval` connected peers' RSSI is re-read
+/// and the scan restarted (so iOS reports peers again with fresh RSSI), and
+/// at most once per interval the selector may swap the weakest link (at
+/// least `minLinkAge` old) for a peer that has been at least `hysteresisDB`
+/// stronger on two evaluations in a row. Links that are some node's only path
 /// (`setSolePathCheck`) are never the one dropped. Peripheral-role links
 /// (lower node IDs connecting to us) aren't capped here: the other side's
 /// own manager caps them.
@@ -63,9 +65,9 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     // Central-role state
     private var connecting: [UUID: CBPeripheral] = [:]
     private var ignored: Set<UUID> = []
-    /// Every peripheral seen recently, for connecting it later, with its
-    /// latest RSSI (scan or `readRSSI`) and when that was taken.
-    private var discovered: [UUID: (peripheral: CBPeripheral, rssi: Int, seen: TimeInterval)] = [:]
+    /// Every peripheral seen recently, for connecting it later, and when it
+    /// was last heard. Its RSSI lives in `selector`.
+    private var discovered: [UUID: (peripheral: CBPeripheral, seen: TimeInterval)] = [:]
     private var selector: LinkSelector<UUID>
     private var evaluationTimer: DispatchSourceTimer?
     /// Whether a node would be cut off if our link to it dropped (set by
@@ -264,10 +266,13 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
         for p in held.values where p.state == .connected { p.readRSSI() }
         // Peers not heard for three intervals have probably left.
         let staleAfter = 3 * selector.evaluationInterval
-        discovered = discovered.filter { held[$0.key] != nil || now - $0.value.seen <= staleAfter }
+        for (id, entry) in discovered where held[id] == nil && now - entry.seen > staleAfter {
+            discovered[id] = nil
+            selector.forget(id)
+        }
 
-        let connected = Dictionary(uniqueKeysWithValues: held.keys.map { ($0, discovered[$0]?.rssi ?? Self.unknownRSSI) })
-        let candidates = discovered.filter { held[$0.key] == nil && !ignored.contains($0.key) }.mapValues(\.rssi)
+        let connected = Set(held.keys)
+        let candidates = Set(discovered.keys.filter { held[$0] == nil && !ignored.contains($0) })
         var pinned: Set<UUID> = []
         if let isSolePath {
             for link in links.values {
@@ -295,9 +300,6 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
         central?.connect(p)
     }
 
-    /// CoreBluetooth reports 127 when RSSI isn't available.
-    private static let unknownRSSI = -127
-
     private static func centralLinkID(_ p: CBPeripheral) -> LinkID { LinkID("ble-c-\(p.identifier.uuidString)") }
     private static func peripheralLinkID(_ c: CBCentral) -> LinkID { LinkID("ble-p-\(c.identifier.uuidString)") }
 }
@@ -310,6 +312,7 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
     /// and pending connects are torn down here. Scanning resumes on power-on.
     public func centralManagerDidUpdateState(_ central: CBCentralManager) {
         guard central.state == .poweredOn else {
+            for id in centralPeers.keys { selector.linkDown(id) }
             connecting.removeAll()
             let ids = links.values.compactMap { link -> LinkID? in
                 if case .central = link.role { link.id } else { nil }
@@ -326,9 +329,9 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
     ) {
         let id = p.identifier
         guard !stopped, !ignored.contains(id) else { return }
-        let reading = RSSI.intValue
-        let rssi = reading == 127 ? (discovered[id]?.rssi ?? Self.unknownRSSI) : reading
-        discovered[id] = (p, rssi, Self.now())
+        // CoreBluetooth reports 127 when RSSI isn't available.
+        if RSSI.intValue != 127 { selector.observe(id, rssi: RSSI.intValue, from: .scan) }
+        discovered[id] = (p, Self.now())
         guard connecting[id] == nil, links[Self.centralLinkID(p)] == nil,
               selector.admits(connectedCount: centralPeers.count) else { return }
         connectDiscovered(id)
@@ -340,11 +343,13 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
 
     public func centralManager(_ central: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
         connecting[p.identifier] = nil
+        selector.linkDown(p.identifier)
         restartScan()
     }
 
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
         connecting[p.identifier] = nil
+        selector.linkDown(p.identifier)
         linkDown(Self.centralLinkID(p))
         restartScan()
     }
@@ -401,6 +406,7 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
               let ctrl = self.characteristic(EntercomGATT.ctrl, of: p),
               let peerNode = Self.node(from: ctrl.value) else { return abandon(p) }
         connecting[p.identifier] = nil
+        selector.linkUp(p.identifier, now: Self.now())
         linkUp(Link(
             id: Self.centralLinkID(p), role: .central(p, tx: tx), peerNode: peerNode,
             maxChunk: p.maximumWriteValueLength(for: .withoutResponse)
@@ -416,7 +422,8 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
 
     public func peripheral(_ p: CBPeripheral, didReadRSSI RSSI: NSNumber, error: Error?) {
         guard error == nil, RSSI.intValue != 127 else { return }
-        discovered[p.identifier] = (p, RSSI.intValue, Self.now())
+        selector.observe(p.identifier, rssi: RSSI.intValue, from: .read)
+        discovered[p.identifier] = (p, Self.now())
     }
 
     public func peripheralIsReady(toSendWriteWithoutResponse p: CBPeripheral) {
