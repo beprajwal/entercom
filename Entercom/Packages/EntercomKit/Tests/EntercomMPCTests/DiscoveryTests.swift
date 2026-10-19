@@ -53,6 +53,25 @@ import Testing
     }
 }
 
+@Suite struct PairingPeerNamesTests {
+    final class Instance: NSObject {}
+
+    @Test func twoPeersWithOneDisplayNameGetDistinctNames() {
+        // A decoy can pick the real inviter's display name; it must not
+        // take over the name the joiner connects to.
+        var names = PairingPeerNames<Instance>()
+        let real = Instance(), decoy = Instance()
+        let realName = names.name(for: real, displayName: "pair-1234abcd")
+        let decoyName = names.name(for: decoy, displayName: "pair-1234abcd")
+        #expect(realName != decoyName)
+        #expect(names.instance(named: realName) === real)
+        #expect(names.instance(named: decoyName) === decoy)
+        // The same instance found again keeps its name.
+        let again = names.name(for: real, displayName: "pair-1234abcd")
+        #expect(again == realName)
+    }
+}
+
 @Suite struct PairingDiscoveryTests {
     @Test func advertisementTravelsAsHex() {
         let ad = Data([0, 1, 0xAB, 0xFF, 9, 8, 7, 6, 5, 4, 3, 2])
