@@ -8,6 +8,9 @@ import EntercomMPC
 import EntercomVoice
 import Foundation
 import Observation
+#if os(iOS)
+import AVFoundation
+#endif
 
 /// One line on the traffic LCD.
 struct TrafficLine: Identifiable, Equatable {
@@ -187,7 +190,7 @@ final class AppModel {
     /// How long an unnamed newcomer waits for its name before "RIDER JOINED".
     private static let unnamedJoinDelay: Duration = .seconds(5)
     private let recorder = VoiceRecorder()
-    private let playback: PlaybackQueue
+    let playback: PlaybackQueue
     /// The short UI sounds (Earcons board), muted by the Earcons toggle.
     let earcons = EarconPlayer()
     /// Earbud button + wake word for the loop on air.
@@ -199,12 +202,40 @@ final class AppModel {
     /// Bumped per PTT press, so a press whose recorder starts late (after
     /// hands-free let go of the mic) is dropped if it was released meanwhile.
     @ObservationIgnored private var pttPress = 0
+    /// When this press's listen-open beep started (`systemUptime`); nil
+    /// with earcons off.
+    @ObservationIgnored private var pttBeepAt: TimeInterval?
+    /// Leading samples of this press's recording that carry the beep.
+    @ObservationIgnored private var pttTrim = 0
+    /// The last library save failed (a received end): retried with backoff
+    /// and on scene activation, so an ended loop can't come back on relaunch.
+    @ObservationIgnored var unsavedLibrary = false
+    @ObservationIgnored var saveRetry: Task<Void, Never>?
+    /// END LOOP's broadcast, for My loops (cleared when a loop goes on air).
+    var endReport: EndReport?
+    @ObservationIgnored private var mediaResetObserver: (any NSObjectProtocol)?
 
     init() {
         playback = PlaybackQueue(output: RogerAfterClips(inner: SystemAudioOutput(), earcons: earcons))
         earcons.isEnabled = earconsOn
         handsFree.onWindowOpened = { [weak self] in self?.earcons.play(.listenOpen) }
         handsFree.onResult = { [weak self] in self?.handleVoice($0) }
+        // Echo: a clip or preset playing, or a beep — but not our own
+        // listen-open cue, which is no word and sounds right as a window
+        // opens ("entercom hazard" in one breath must still match).
+        handsFree.isOwnAudioPlaying = { [weak self] in
+            guard let self else { return false }
+            if !self.playback.isIdle { return true }
+            guard let beep = self.earcons.playing else { return false }
+            return beep != .listenOpen
+        }
+        #if os(iOS)
+        mediaResetObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.mediaServicesWereReset() }
+        }
+        #endif
         handsFree.shouldOpenWindow = { [weak self] in
             guard let self else { return false }
             guard self.canTalk else {
@@ -254,11 +285,13 @@ final class AppModel {
         refreshPermissions()
     }
 
-    /// Earbud button opens a voice command window.
+    /// Earbud button opens a voice command window. Turning it on is the
+    /// user action that may show the mic / speech prompts.
     func setEarbudVoice(_ on: Bool) {
         guard on != earbudVoice else { return }
         earbudVoice = on
         Settings.earbudVoice = on
+        if on { handsFree.requestPermissions() }
         syncHandsFree()
     }
 
@@ -277,22 +310,44 @@ final class AppModel {
         guard on != wakeWord else { return }
         wakeWord = on
         Settings.wakeWord = on
+        if on { handsFree.requestPermissions() }
         Task { await reapplySession() }
     }
 
     /// Wake listening can actually run (toggle on, OS has the engine).
     private var wakeMode: Bool { wakeWord && HandsFree.isAvailable }
 
+    /// Every engine stopped first — PTT, playback (flushed: a clip cut by
+    /// the category change wouldn't resume anyway), speech, earcons, and
+    /// hands-free, which stays stopped until `resume()` so a wake start in
+    /// flight can't bring the mic back before the category is set.
     private func reapplySession() async {
         pttUp()
-        await handsFree.stopAll()
+        playback.flush()
         earcons.stop()
+        await handsFree.stopAll()
         do {
             try AudioSetup.configureSession(mixWithOthers: wakeMode)
         } catch {
             log("AUDIO SESSION ERROR")
         }
+        handsFree.resume()
         syncHandsFree()
+    }
+
+    /// iOS rebuilt its media services: the session and every hold are new.
+    private func mediaServicesWereReset() {
+        AudioSetup.resetHolds()
+        handsFree.sessionHoldsWereReset()
+        log("AUDIO RESET")
+        Task { await reapplySession() }
+    }
+
+    /// The scene came to the foreground (or the Mac app became active).
+    func sceneBecameActive() {
+        refreshPermissions()
+        retryUnsavedLibrary()
+        reloadSigningKeys()
     }
 
     /// One engine per loop on air (rebuilt when the loop changes), labels =
@@ -456,7 +511,9 @@ final class AppModel {
             announceRosterChanges(from: previous, to: entries, messenger: messenger)
             noteMembers(entries)
         case .delivery(let msgId, let acked, let expected):
-            if let sent = sentLines[msgId] {
+            if endReport?.msgId == msgId {
+                endReport?.heard = acked
+            } else if let sent = sentLines[msgId] {
                 update(sent, acked: acked, expected: expected)
             } else {
                 pendingDeliveries[msgId] = (acked, expected)
@@ -520,17 +577,28 @@ final class AppModel {
     /// PTT pressed: listen-open, then the mic — after hands-free has let go
     /// of it (wake listening or an open window would be a second engine on
     /// the same input). Released before the mic started: nothing is sent.
+    ///
+    /// The recorder starts as soon as it may (PTT feels instant) and the
+    /// beep, if it was still sounding then, is cut from the clip's start.
     func pttDown() {
-        guard canTalk, ptt == .idle else { return }
+        // No loop on air (an ended loop's grace): nothing to send to.
+        guard loop != nil, canTalk, ptt == .idle else { return }
         pttPress += 1
         let press = pttPress
         ptt = .recording(since: Date())
+        let beepAt = ProcessInfo.processInfo.systemUptime
         earcons.play(.listenOpen)
+        pttBeepAt = earcons.isPlaying ? beepAt : nil
+        pttTrim = 0
         Task {
             await handsFree.pauseForPTT()
             guard press == pttPress, case .recording = ptt else { return }
             do {
                 try recorder.start()
+                pttTrim = pttBeepAt.map {
+                    VoiceRecorder.earconSamples(.listenOpen, playedAt: $0,
+                                                recordingStartedAt: ProcessInfo.processInfo.systemUptime)
+                } ?? 0
             } catch {
                 ptt = .idle
                 handsFree.resumeAfterPTT()
@@ -550,7 +618,9 @@ final class AppModel {
         capTask?.cancel()
         ptt = .idle
         pttPress += 1
-        let samples = recorder.isRecording ? recorder.stop() : []
+        let recorded = recorder.isRecording ? recorder.stop() : []
+        let samples = Array(recorded.dropFirst(pttTrim))
+        pttTrim = 0
         handsFree.resumeAfterPTT()
         let seconds = Double(samples.count) / OpusCodec.sampleRate
         // No loop on air (it just ended): stop recording, send nothing.
@@ -605,6 +675,8 @@ final class AppModel {
 
     func send(_ key: PresetKey) {
         let preset = TextPreset(key)
+        // An ended loop's grace keeps the radios up, not the loop: no sends.
+        guard loop != nil else { return earcons.play(.error) }
         guard canTalk, let messenger else {
             earcons.play(.error)
             return log("NO RIDERS")
@@ -644,6 +716,12 @@ final class AppModel {
 
     private static func stamp() -> String {
         Date().formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+    }
+
+    /// The ACK count `.delivery` reported for `msgId` before its sender
+    /// knew the msgId.
+    func takePendingDelivery(_ msgId: UInt64) -> Int? {
+        pendingDeliveries.removeValue(forKey: msgId)?.acked
     }
 
     /// Rewrites a sent preset's line in place; a no-op once it has scrolled off.

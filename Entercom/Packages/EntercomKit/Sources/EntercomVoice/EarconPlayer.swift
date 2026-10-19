@@ -44,6 +44,8 @@ public final class EarconPlayer {
 
     /// Whether a beep is sounding (or about to).
     public var isPlaying: Bool { pending != nil }
+    /// The beep sounding (or about to), if any.
+    public var playing: Earcon? { pending }
 
     public func play(_ earcon: Earcon) {
         guard isEnabled, let buffer = buffer(for: earcon) else { return }

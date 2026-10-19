@@ -34,8 +34,9 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                // The user may have just granted Bluetooth in Settings.
-                model.refreshPermissions()
+                // The user may have just granted Bluetooth in Settings; a
+                // failed save is retried; the phone is unlocked now.
+                model.sceneBecameActive()
             } else {
                 // Leaving the foreground can swallow the touch-up; don't
                 // keep recording with nobody holding the plate.
@@ -46,7 +47,7 @@ struct RootView: View {
         #if os(macOS)
         // scenePhase barely changes on macOS; app activation is the cue.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            model.refreshPermissions()
+            model.sceneBecameActive()
         }
         #endif
     }
