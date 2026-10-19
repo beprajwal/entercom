@@ -1,0 +1,32 @@
+Entercom/App/RideView.swift
+  s_cc7d6cfac4ebeb::t_4d372a53ae7317 25,42,69,71,96-98,111,116,121,124,138,147,165-166,201,208,210-211
+  s_cc7d6cfac4ebeb::t_61ea94d10853c8 27-30
+Entercom/App/EntercomApp.swift
+  s_cc7d6cfac4ebeb::t_4d372a53ae7317 70,78,81
+  s_cc7d6cfac4ebeb::t_61ea94d10853c8 43
+Entercom/App/SettingsSheet.swift
+  s_cc7d6cfac4ebeb::t_1272861be24cc1 3-4,8,30-38,44,46,48-63
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_61ea94d10853c8 34,96-100
+  s_cc7d6cfac4ebeb::t_487d085dc65284 101-102
+Entercom/App/Settings.swift
+  s_cc7d6cfac4ebeb::t_61ea94d10853c8 35-39
+Entercom/App/Theme.swift
+  s_cc7d6cfac4ebeb::t_da9bd83b8b7fb8 3-10,13-38,40-50,63-79,88-125,127,150-151,161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "11bf1c14c4347fc7b3ef7890500e2089186160f6",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
