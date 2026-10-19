@@ -760,10 +760,10 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
     }
 
     /// A frame of a type this build doesn't know (from a newer build).
-    static func unknownFrame(type: UInt8 = 9, msgId: UInt64, sender: UInt64, ttl: UInt8 = 8) throws -> Data {
+    static func unknownFrame(type: UInt8 = 9, msgId: UInt64, sender: UInt64, ttl: UInt8 = 8, timestampMillis: UInt64 = 1234) throws -> Data {
         try RawEnvelope(
             rawType: type, ttl: ttl, flags: 0, msgId: msgId, senderId: NodeID(sender),
-            timestampMillis: 1234, payload: Data([0xCA, 0xFE])
+            timestampMillis: timestampMillis, payload: Data([0xCA, 0xFE])
         ).encoded()
     }
 
@@ -771,7 +771,8 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         let (t, m, rec) = Self.scripted()
         let l1 = LinkID("L1"), l2 = LinkID("L2")
         #expect(await Self.up([l1, l2], on: t, m))
-        let frame = try Self.unknownFrame(msgId: 700, sender: 9, ttl: 6)
+        let stamp = wallNowMillis()
+        let frame = try Self.unknownFrame(msgId: 700, sender: 9, ttl: 6, timestampMillis: stamp)
         t.emit(.frame(l1, frame))
         t.emit(.frame(l1, frame)) // duplicate: deduplicated like any message
 
@@ -782,7 +783,7 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         #expect(raw.rawType == 9)
         #expect(raw.ttl == 5)
         #expect(raw.senderId == NodeID(9))
-        #expect(raw.timestampMillis == 1234)
+        #expect(raw.timestampMillis == stamp)
         #expect(raw.payload == Data([0xCA, 0xFE]))
 
         #expect(Self.received(await rec.events).isEmpty)

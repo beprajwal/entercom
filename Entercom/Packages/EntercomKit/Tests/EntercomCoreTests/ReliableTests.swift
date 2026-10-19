@@ -580,12 +580,12 @@ import Testing
         clock.advance(by: 61)
         #expect(await m.currentRoster.first { $0.nodeId == NodeID(9) }?.segments(now: clock.now) == 1)
 
-        // A replayed preset (fresh timestamp, flagged) and an unflagged one
-        // sent 20 s ago, both arriving over one hop.
+        // A replayed preset (fresh timestamp, flagged) and an unflagged one carried for
+        // three minutes (past the 2-min live window), both arriving over one hop.
         t.emit(.frame(l1, try Self.frame(
             msgId: 601, sender: 9, ttl: 8, flags: Envelope.replayedFlag, timestampMillis: clock.wallMillis
         )))
-        t.emit(.frame(l1, try Self.frame(msgId: 602, sender: 9, ttl: 8, timestampMillis: clock.wallMillis - 20_000)))
+        t.emit(.frame(l1, try Self.frame(msgId: 602, sender: 9, ttl: 8, timestampMillis: clock.wallMillis - 180_000)))
         // A duplicate of the replayed one too.
         t.emit(.frame(l1, try Self.frame(
             msgId: 601, sender: 9, ttl: 7, flags: Envelope.replayedFlag, timestampMillis: clock.wallMillis
