@@ -3,8 +3,14 @@ import Foundation
 /// In-memory transport for tests: two ends wired back to back.
 ///
 /// `connect()` raises a link on both ends; `disconnect()` drops it. Frames
-/// sent on one end arrive as `.frame` events on the other. State is guarded
-/// by one lock shared by both ends, hence `@unchecked Sendable`.
+/// sent on one end arrive as `.frame` events on the other. All mutable state
+/// (`connected`, `stopped`, `_sentFrames`, on both ends) is read and written
+/// only under one lock shared by both ends; `peer` is set once in `pair()`
+/// before either end is shared. Hence `@unchecked Sendable`.
+///
+/// Link-state changes and the events announcing them are yielded under that
+/// lock, so the `Transport` ordering guarantee holds even when `connect`,
+/// `send` and `disconnect` race on different threads.
 public final class LoopbackTransport: Transport, @unchecked Sendable {
     public static let capabilities = LinkCapabilities(maxFrameBytes: 1 << 20, approxKbps: 1_000_000, reliable: true)
 
@@ -16,8 +22,10 @@ public final class LoopbackTransport: Transport, @unchecked Sendable {
     private var connected = false
     private var stopped = false
 
+    private var _sentFrames: [Data] = []
+
     /// Frames this end has sent, in order — handy for test assertions.
-    public private(set) var sentFrames: [Data] = []
+    public var sentFrames: [Data] { lock.withLock { _sentFrames } }
 
     private init(linkID: LinkID, lock: NSLock) {
         (events, continuation) = AsyncStream.makeStream(of: TransportEvent.self)
@@ -53,12 +61,15 @@ public final class LoopbackTransport: Transport, @unchecked Sendable {
     /// Raises the link on both ends.
     public func connect() {
         guard let peer else { return }
-        lock.lock()
-        connected = true
-        peer.connected = true
-        lock.unlock()
-        continuation.yield(.linkUp(LinkInfo(id: linkID, capabilities: Self.capabilities)))
-        peer.continuation.yield(.linkUp(LinkInfo(id: peer.linkID, capabilities: Self.capabilities)))
+        // `AsyncStream.Continuation.yield` never blocks (unbounded buffer), so
+        // yielding under the lock is safe and orders linkUp before any frame.
+        lock.withLock {
+            guard !stopped, !peer.stopped else { return }
+            connected = true
+            peer.connected = true
+            continuation.yield(.linkUp(LinkInfo(id: linkID, capabilities: Self.capabilities)))
+            peer.continuation.yield(.linkUp(LinkInfo(id: peer.linkID, capabilities: Self.capabilities)))
+        }
     }
 
     /// Drops the link on both ends.
@@ -68,21 +79,20 @@ public final class LoopbackTransport: Transport, @unchecked Sendable {
     }
 
     private func markDisconnected() {
-        lock.lock()
-        let was = connected
-        connected = false
-        lock.unlock()
-        if was { continuation.yield(.linkDown(linkID)) }
+        lock.withLock {
+            if connected { continuation.yield(.linkDown(linkID)) }
+            connected = false
+        }
     }
 
     public func send(_ frame: Data, to link: LinkID) async throws {
-        let target: LoopbackTransport = try lock.withLock {
+        try lock.withLock {
             guard !stopped else { throw TransportError.stopped }
             guard link == linkID, connected, let peer = self.peer else { throw TransportError.noSuchLink }
-            sentFrames.append(frame)
-            return peer
+            _sentFrames.append(frame)
+            // Under the lock so the frame can't overtake a racing linkDown.
+            peer.continuation.yield(.frame(peer.linkID, frame))
         }
-        target.continuation.yield(.frame(target.linkID, frame))
     }
 
     /// Test hook: injects raw bytes as if the peer had sent them.
