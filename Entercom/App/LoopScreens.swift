@@ -129,31 +129,37 @@ struct ShowCodeView: View {
     let model: AppModel
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                ScreenHeader(
-                    title: model.loop?.name ?? "LOOP", subtitle: "SCAN TO JOIN · OR TYPE THE CODE",
-                    back: { model.closeCode(to: model.codeOrigin) }
-                )
-                paperPlate
-                actions
+        // No scrolling: the paper plate takes all the height the controls
+        // don't need, and the QR grows to fill it (scans from further away,
+        // easier for a rider holding a phone at arm's length).
+        VStack(spacing: 12) {
+            ScreenHeader(
+                title: model.loop?.name ?? "LOOP", subtitle: "SCAN TO JOIN · OR TYPE THE CODE",
+                back: { model.closeCode(to: model.codeOrigin) }
+            )
+            paperPlate
+                .frame(maxHeight: .infinity)
+                .layoutPriority(1)
+            HStack(spacing: 10) {
                 LCDReadout(lines: [joinedLine])
-                Button("START TALKING") { model.closeCode(to: .talk) }
-                    .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
+                actions
             }
-            .padding(16)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
+            .fixedSize(horizontal: false, vertical: true)
+            Button("START TALKING") { model.closeCode(to: .talk) }
+                .buttonStyle(PlateButtonStyle(fill: Theme.primary, ink: Theme.primaryInk))
         }
+        .padding(16)
+        .frame(maxWidth: 640, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
         .foregroundStyle(Theme.ink)
         .background(Theme.surface.ignoresSafeArea())
     }
 
     private var paperPlate: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             if let modules = model.inviteModules {
                 QRCanvas(modules: modules)
-                    .frame(maxWidth: 230, maxHeight: 230)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if let session = model.codeSession {
                 Text(session.code.grouped)
@@ -171,20 +177,21 @@ struct ShowCodeView: View {
             }
         }
         .foregroundStyle(Theme.paperInk)
-        .padding(22)
-        .frame(maxWidth: .infinity)
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Chamfer(cut: 14).fill(Theme.paper))
     }
 
     @ViewBuilder private var actions: some View {
         if let session = model.codeSession {
-            HStack(spacing: 10) {
+            if session.isSpent {
+                Button("NEW CODE") { model.newCode() }
+                    .buttonStyle(PlateButtonStyle())
+                    .frame(width: 128)
+            } else {
                 Button("COPY") { Clipboard.copy(session.code.grouped) }
                     .buttonStyle(PlateButtonStyle())
-                if session.isSpent {
-                    Button("NEW CODE") { model.newCode() }
-                        .buttonStyle(PlateButtonStyle())
-                }
+                    .frame(width: 96)
             }
         }
     }
