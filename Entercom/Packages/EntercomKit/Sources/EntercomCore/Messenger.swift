@@ -211,6 +211,8 @@ public actor Messenger {
     /// Each direct neighbour's own neighbours, from its latest presence, and
     /// when that was heard: the nodes it is known to send every relay to.
     private var coverage: [NodeID: (nodes: Set<NodeID>, heardAt: TimeInterval)] = [:]
+    /// Lock-guarded copy of what `isSolePath` needs, readable off the actor.
+    private let reachability: ReachabilityView
     /// A link-up presence is scheduled; further link-ups share it.
     private var linkUpPresencePending = false
     private var roster: Roster
@@ -280,8 +282,20 @@ public actor Messenger {
         self.ackWindow = ackWindow
         self.ackJitter = ackJitter
         roster = Roster(localNode: nodeId)
+        reachability = ReachabilityView(now: monotonicSeconds)
         (events, continuation) = AsyncStream.makeStream(of: MessengerEvent.self)
     }
+
+    /// Whether `node` would be cut off from us if our direct link to it (or
+    /// the one we might open) were the one to go: true unless `node` is a
+    /// direct neighbour or in the roster, *and* another direct neighbour's
+    /// fresh presence lists it as its own neighbour.
+    ///
+    /// Nonisolated and lock-backed, so a radio's connection manager can ask
+    /// synchronously on its own queue (`BLETransport.setSolePathCheck`)
+    /// before dropping or skipping a link. It errs towards true: a node with
+    /// no neighbour information is treated as reachable only through us.
+    public nonisolated func isSolePath(_ node: NodeID) -> Bool { reachability.isSolePath(node) }
 
     /// Consumes transport events until the transport stops, then finishes
     /// `events`. Also drives the presence timer for exactly that long. Call
@@ -368,6 +382,7 @@ public actor Messenger {
             let generation = lastGeneration
             linkGenerations[info.id] = generation
             publishPeers()
+            syncReachability()
             // Fire-and-forget: awaiting it inline would stall every inbound
             // frame (on all links) behind this link's BLE backpressure. The
             // catch-up replay waits for the peer's hello (see `startReplay`).
@@ -388,6 +403,7 @@ public actor Messenger {
                 coverage[node] = nil
             }
             publishPeers()
+            syncReachability()
             // Our neighbours may be skipping that node on our behalf: tell them.
             scheduleTopologyPresence()
         case .frame(let link, let data):
@@ -450,6 +466,7 @@ public actor Messenger {
             peer.name = name
             peers[link] = peer
             publishPeers()
+            syncReachability()
             // Link-local by definition (sent with ttl 1), so always one hop.
             roster.heard(node: envelope.senderId, name: name, hops: 1, at: now)
             publishRosterIfChanged()
@@ -464,6 +481,7 @@ public actor Messenger {
             // Only a direct neighbour's list matters: copies arrive from neighbours.
             if peers.values.contains(where: { $0.nodeId == envelope.senderId }) {
                 coverage[envelope.senderId] = presence.neighbours.map { (Set($0), now) }
+                syncReachability()
             }
         case .voiceClip, .preset:
             if live { heard(envelope.senderId, name: nil, hops: hops, now: now) }
@@ -800,6 +818,46 @@ public actor Messenger {
         guard signature != publishedRoster else { return }
         publishedRoster = signature
         continuation.yield(.rosterChanged(entries))
+        syncReachability()
+    }
+
+    private func syncReachability() {
+        reachability.update(
+            known: Set(publishedRoster.map(\.nodeId)).union(peers.values.compactMap(\.nodeId)),
+            lists: coverage
+        )
+    }
+}
+
+/// The part of a messenger's state that `Messenger.isSolePath` reads,
+/// copied under a lock on every change so it can be read off the actor.
+/// Mutable state only under `lock`, hence `@unchecked Sendable`.
+final class ReachabilityView: @unchecked Sendable {
+    private let lock = NSLock()
+    private let now: @Sendable () -> TimeInterval
+    private var known: Set<NodeID> = []
+    private var lists: [NodeID: (nodes: Set<NodeID>, heardAt: TimeInterval)] = [:]
+
+    init(now: @escaping @Sendable () -> TimeInterval) { self.now = now }
+
+    /// - Parameters:
+    ///   - known: nodes in the roster or directly linked.
+    ///   - lists: each direct neighbour's own neighbours, and when heard.
+    func update(known: Set<NodeID>, lists: [NodeID: (nodes: Set<NodeID>, heardAt: TimeInterval)]) {
+        lock.withLock {
+            self.known = known
+            self.lists = lists
+        }
+    }
+
+    func isSolePath(_ node: NodeID) -> Bool {
+        let now = now()
+        return lock.withLock {
+            guard known.contains(node) else { return true }
+            return !lists.contains { neighbour, list in
+                neighbour != node && now - list.heardAt <= Roster.maxAge && list.nodes.contains(node)
+            }
+        }
     }
 }
 
