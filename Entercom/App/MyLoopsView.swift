@@ -26,7 +26,11 @@ struct MyLoopsView: View {
                     OnAirCard(saved: active, riders: model.roster.count) { model.route = .talk }
                 }
 
-                if let until = model.endingUntil {
+                if let report = model.endReport {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        LCDReadout(lines: report.lines(at: context.date))
+                    }
+                } else if let until = model.endingUntil {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let left = max(0, Int(until.timeIntervalSince(context.date).rounded(.up)))
                         LCDReadout(lines: ["LOOP ENDED · STAYING ON AIR \(left) S", "SO THE END REACHES EVERYONE"])
