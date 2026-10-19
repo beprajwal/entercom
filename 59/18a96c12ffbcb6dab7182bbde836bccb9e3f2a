@@ -1,0 +1,20 @@
+spikes/WakeProbe/App/Audio.swift
+  s_cc7d6cfac4ebeb::t_505b116b15cd09 87-88,91
+  s_cc7d6cfac4ebeb::t_35c318b5ae72ed 59-86,89-90,92-120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5918a96c12ffbcb6dab7182bbde836bccb9e3f2a",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
