@@ -50,6 +50,9 @@ public enum TransportError: Error, Equatable {
 /// Lifecycle is one-shot: `start()` once, `stop()` once, then discard and
 /// build a fresh instance (the BLE ⇄ MPC toggle does exactly that).
 /// `events` is a single-consumer stream that finishes after `stop()`.
+///
+/// Ordering guarantee: `linkUp(id)` is emitted before any `frame(id, _)` on
+/// that link, and no `frame(id, _)` follows `linkDown(id)`.
 public protocol Transport: AnyObject, Sendable {
     var events: AsyncStream<TransportEvent> { get }
     func start()

@@ -43,6 +43,9 @@ public actor Messenger {
     private var peers: [LinkID: Peer] = [:]
     private var order: [LinkID] = []
     private var dedup = DedupCache()
+    /// Set by the first `run()`: `transport.events` is single-consumer, so a
+    /// second concurrent iteration would split events between two loops.
+    private var running = false
 
     /// Frames dropped for failing envelope or payload decoding.
     public private(set) var droppedFrames = 0
@@ -65,6 +68,8 @@ public actor Messenger {
     /// Consumes transport events until the transport stops, then finishes
     /// `events`. Call once, from a long-lived Task.
     public func run() async {
+        guard !running else { return }
+        running = true
         for await event in transport.events {
             await handle(event)
         }
@@ -104,7 +109,9 @@ public actor Messenger {
             if peers[info.id] == nil { order.append(info.id) }
             peers[info.id] = Peer(link: info.id)
             publishPeers()
-            await sendHello(to: info.id)
+            // Fire-and-forget: awaiting it inline would stall every inbound
+            // frame (on all links) behind this link's BLE backpressure.
+            Task { await self.sendHello(to: info.id) }
         case .linkDown(let id):
             guard peers.removeValue(forKey: id) != nil else { return }
             order.removeAll { $0 == id }
@@ -119,15 +126,20 @@ public actor Messenger {
             droppedFrames += 1
             return
         }
+        // A frame on a link that isn't up (e.g. one racing a linkDown) is
+        // ignored before the dedup insert, so it can't suppress a later valid
+        // copy, and isn't counted as a decode failure.
+        guard peers[link] != nil else { return }
         guard envelope.senderId != nodeId else { return }
         guard dedup.insertIfNew(envelope.msgId, now: monotonicSeconds()) else { return }
 
         switch envelope.type {
         case .hello:
-            guard var peer = peers[link], let name = try? Hello.decode(envelope.payload) else {
+            guard let name = try? Hello.decode(envelope.payload) else {
                 droppedFrames += 1
                 return
             }
+            guard var peer = peers[link] else { return } // checked above; unreachable
             peer.nodeId = envelope.senderId
             peer.name = name
             peers[link] = peer
