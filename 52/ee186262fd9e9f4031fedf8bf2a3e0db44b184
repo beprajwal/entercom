@@ -1,0 +1,25 @@
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/PairingCode.swift
+  s_cc7d6cfac4ebeb::t_76523444375f45 1-118
+Entercom/Packages/EntercomKit/Tests/EntercomLoopTests/PairingTests.swift
+  s_cc7d6cfac4ebeb::t_f8a6ab5bf0ed1b 57
+  s_cc7d6cfac4ebeb::t_3870776ab56841 1-56,58-268
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/Pairing.swift
+  s_cc7d6cfac4ebeb::t_53f69b08a96827 1-177,180-202
+  s_cc7d6cfac4ebeb::t_cb2fa0ff8cf54a 178-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "52ee186262fd9e9f4031fedf8bf2a3e0db44b184",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
