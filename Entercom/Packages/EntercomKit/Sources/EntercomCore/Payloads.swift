@@ -69,6 +69,10 @@ public enum Hello {
     }
 }
 
+/// Presence payload: the same display-name encoding as hello. A separate
+/// name keeps call sites honest about which message they handle.
+public typealias Presence = Hello
+
 /// Voice clip payload:
 /// `codec`(1) · `frameMs`(1) · `packetCount`(2) · per packet `len`(2) + bytes.
 public struct VoiceClip: Equatable, Sendable {

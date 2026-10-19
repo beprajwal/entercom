@@ -144,6 +144,8 @@ public actor Messenger {
             peer.name = name
             peers[link] = peer
             publishPeers()
+        case .presence:
+            break // Not surfaced; feeds the roster once relay lands.
         case .voiceClip, .preset:
             let from = peers[link] ?? Peer(link: link, nodeId: envelope.senderId)
             continuation.yield(.received(envelope, from: from))
