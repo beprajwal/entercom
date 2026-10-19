@@ -58,6 +58,40 @@ import EntercomLoop
         #expect(await sim.idle())
     }
 
+    final class MsgIdBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _value: UInt64?
+        var value: UInt64? {
+            get { lock.withLock { _value } }
+            set { lock.withLock { _value = newValue } }
+        }
+    }
+
+    @Test func aLivePresetSentBeforeThePeerVerifiedUsStillReachesIt() async {
+        // 1's hello to 2 is lost. 1 has verified 2 (2's hello arrived) and
+        // sends a preset live at 0.5 s; 2, still unverified, drops it. Once
+        // 2's retry is answered (1 s), the preset must be replayed.
+        let sim = MeshSim(count: 2)
+        let dropper = HelloDropper(1)
+        sim.radio.dropFrames { from, to, frame in from == 1 && to == 2 && dropper.drop(frame) }
+        let sent = MsgIdBox()
+        sim.scheduler.hold()
+        sim.radio.connect(1, 2)
+        let one = sim[1].messenger
+        sim.scheduler.spawn(at: .milliseconds(500), tag: 99) {
+            sent.value = try? await one.broadcast(.preset, payload: Data("HAZARD".utf8)).msgId
+        }
+        sim.scheduler.release()
+        #expect(await sim.settle())
+        let got = await sim[2].events.wait { events in
+            guard let id = sent.value else { return false }
+            return MessengerTests.received(events).contains { $0.msgId == id }
+        }
+        #expect(got)
+        #expect(await sim[2].messenger.unverifiedFrames > 0) // the live copy was dropped
+        #expect(await sim.idle())
+    }
+
     @Test func severalLostHellosAreStillRecovered() async {
         let sim = MeshSim(count: 2)
         let dropper = HelloDropper(4)

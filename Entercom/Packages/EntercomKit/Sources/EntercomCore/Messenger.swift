@@ -308,9 +308,13 @@ public actor Messenger {
     private let helloRetry: Duration?
     /// When we last answered a hello on a verified link (rate limit).
     private var helloAnswers: [LinkID: TimeInterval] = [:]
-    /// msgIds a replay on each link claimed for its peer (holder added),
-    /// undone if the peer turns out not to have verified us yet.
+    /// msgIds sent on each link (replayed, broadcast or relayed) and
+    /// counted as held by its peer before the peer had shown it verified
+    /// us; undone if it turns out it hadn't (it dropped them).
     private var replayClaims: [LinkID: Set<UInt64>] = [:]
+    /// Links whose peer has sent us something other than a hello: it only
+    /// sends on links it has verified, so it holds what we send there.
+    private var peerConfirmed: Set<LinkID> = []
     /// `run()` ended (transport stopped): retries stop.
     private var stopped = false
     private var dedup = DedupCache(capacity: Messenger.dedupCapacity, maxAge: Messenger.dedupRetention)
@@ -532,7 +536,7 @@ public actor Messenger {
         let targets = order
         // A failed link is reported via the count, never retried.
         let delivered = await send(frame, to: targets)
-        if type.isReliable { addHolders(of: envelope.msgId, on: delivered) }
+        if type.isReliable { addHolders(of: envelope.msgId, on: delivered, sent: true) }
         return BroadcastResult(msgId: envelope.msgId, attempted: targets.count, delivered: delivered.count)
     }
 
@@ -569,6 +573,7 @@ public actor Messenger {
             lastGeneration += 1
             linkGenerations[info.id] = lastGeneration
             replayClaims[info.id] = nil
+            peerConfirmed.remove(info.id)
             if sealer != nil {
                 // Sealed: the radio's name for the peer is only a claim. The
                 // link joins `peers` when that node's hello opens on it.
@@ -609,6 +614,7 @@ public actor Messenger {
             EntercomLog.messenger.notice("linkDown \(id.raw, privacy: .public)")
             helloAnswers[id] = nil
             replayClaims[id] = nil
+            peerConfirmed.remove(id)
             if unverified.removeValue(forKey: id) != nil {
                 linkGenerations[id] = nil
                 hellos[id] = nil
@@ -667,6 +673,8 @@ public actor Messenger {
         } else {
             payload = raw.payload
         }
+        // Authentic and not a hello: the peer has verified this link.
+        if raw.rawType != MessageType.hello.rawValue { peerConfirmed.insert(link) }
         let now = monotonicSeconds()
         let reliable = MessageType(rawValue: raw.rawType)?.isReliable == true
         let originAge = originAge(of: raw)
@@ -909,7 +917,7 @@ public actor Messenger {
         }
         // Best-effort: a failed hop is neither retried nor reported.
         let delivered = await send(frame, to: targets)
-        addHolders(of: msgId, on: delivered)
+        addHolders(of: msgId, on: delivered, sent: true)
     }
 
     /// The nodes `neighbour` is known to relay to, if its list is fresh.
@@ -972,10 +980,18 @@ public actor Messenger {
 
     /// Records that the peers on `links` (those whose hello named them)
     /// hold stored message `msgId`; a no-op for anything not stored.
-    private func addHolders(of msgId: UInt64, on links: [LinkID]) {
+    /// `sent`: we sent it there (rather than a copy arriving from it). A
+    /// peer that hasn't shown it verified us may have dropped it, so the
+    /// claim is remembered in `replayClaims` for `answerHello` to undo.
+    private func addHolders(of msgId: UInt64, on links: [LinkID], sent: Bool = false) {
         let nodes = links.compactMap { peers[$0]?.nodeId }
         guard !nodes.isEmpty else { return }
         replayStore.modify(msgId, now: monotonicSeconds()) { $0.holders.formUnion(nodes) }
+        if sent {
+            for link in links where !peerConfirmed.contains(link) && peers[link] != nil {
+                replayClaims[link, default: []].insert(msgId)
+            }
+        }
     }
 
     /// `peer`'s hello arrived on `link`: replays to it every stored message
