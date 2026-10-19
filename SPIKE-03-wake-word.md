@@ -104,3 +104,17 @@ Notes / mis-hearings seen:
 ### Decision
 
 _Ship wake word on Apple on-device / switch to Porcupine (+ Apple for commands) / drop wake-word tier for v1 (button-gated only)._
+
+### Interim — indoor, REST, iPhone 14 Pro Max, iOS 26.5, SpeechAnalyzer (2026-10-19)
+
+| Metric | Result | Verdict so far |
+|---|---|---|
+| Wake hits (word said → wake) | 35 / 35 across three sessions | Pass (indoor) |
+| False wakes | 0 marked (short sessions; the 1–2 h false-wake run is still to do) | Untested |
+| Said → chirp latency | 82–119 ms (median ~100 ms) | **Pass** (≤ 700 ms) |
+| Wake transcription | Usually "intercom", once "enter calm" — both in the variant list | — |
+| Command (6 RIDE keys) accuracy | Run 1: 0/8 (probe bug: refined results discarded) → Run 2: 11/18 (61%) → Run 3: 4/8 (silent windows) | **Not yet at 90%** |
+
+Probe fixes made along the way: words chosen by audio time instead of wake-word text; window ends ~1.2 s after speech stops; phonetic sound-alike fallback for keys (maps "hajjad"/"ajarred" → hazard, "write" → right, "lift" → left); position fallback when volatile results carry no word timing; every result inside a command window is now logged as `partial` so the next run shows exactly what the recognizer delivered.
+
+**Open:** command accuracy (next indoor run with `partial` logging), outdoor WALK / CYCLE / WIND sessions, 1–2 h locked false-wake + battery run. Paused by the user to keep building; resume before the wake-word tier ships (M4).
