@@ -1,0 +1,19 @@
+docs/superpowers/specs/2026-10-19-m3-loops-design.md
+  s_cc7d6cfac4ebeb::t_c149fa4eaee6f8 1-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c0b2d524782281e4712c9b7c20d7d6ab7d10e6fa",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
