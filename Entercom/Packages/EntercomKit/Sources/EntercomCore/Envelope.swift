@@ -20,6 +20,16 @@ public enum MessageType: UInt8, Sendable {
     /// Periodic "I'm here", flooded mesh-wide so every node can build a
     /// roster beyond its direct links. M1 builds drop it as an unknown type.
     case presence = 4
+    /// "I delivered your message": payload is the acknowledged msgId (see
+    /// `Ack`). Floods back like any message; only the original sender acts
+    /// on it. M2.1 builds relay it as an unknown type.
+    case ack = 5
+
+    /// Reliable types are acknowledged by every recipient and kept for
+    /// store-and-forward replay. Only presets: they are small and still
+    /// matter minutes later. A voice clip goes stale, and hello, presence and
+    /// ack are control traffic that is either link-local or re-sent anyway.
+    public var isReliable: Bool { self == .preset }
 }
 
 /// Wire envelope: fixed 32-byte big-endian header + opaque payload.
