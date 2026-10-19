@@ -29,6 +29,8 @@
 		<string>_entercom-pair._tcp</string>
 		<string>_entercom-pair._udp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Entercom scans a loop's QR code to join it.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Entercom finds nearby riders over the local network.</string>
 	<key>NSMicrophoneUsageDescription</key>

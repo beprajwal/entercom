@@ -14,7 +14,9 @@
 		20B780FD726A6F750AF35BCC /* OFL-FragmentMono.txt in Resources */ = {isa = PBXBuildFile; fileRef = CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */; };
 		27D52348769998FBB47AB8A5 /* FragmentMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D64E63E2328CDB7CF7F2AE56 /* FragmentMono-Regular.ttf */; };
 		368801192C220FDD05CA004F /* LoopScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9126C662EBC588189B954A6C /* LoopScreens.swift */; };
+		3C75698B89DD7880647C2CD1 /* JoinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DFB545B3A712C8ED6D7A7E /* JoinView.swift */; };
 		437B9F036ABC40406E206C91 /* PairingRadios.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7DFC2FA2C3563C6695B6383 /* PairingRadios.swift */; };
+		43C66BA63047C5AE009106F1 /* JoinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DFB545B3A712C8ED6D7A7E /* JoinView.swift */; };
 		459ECE57A332E6EE41306C80 /* EntercomMPC in Frameworks */ = {isa = PBXBuildFile; productRef = BF806D38C6D52DC6522EB69F /* EntercomMPC */; };
 		48B4F9971E438BE1DA508450 /* EntercomLoop in Frameworks */ = {isa = PBXBuildFile; productRef = 302C1AF7805DA12213D7EB05 /* EntercomLoop */; };
 		4C281E6846D687EF8202D07E /* EntercomBLE in Frameworks */ = {isa = PBXBuildFile; productRef = 8C5074A431D1EAA40F15DA41 /* EntercomBLE */; };
@@ -55,6 +57,7 @@
 		347F5D41E3896AEE917EB762 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		66E6D5206188E5AC3345122A /* OFL-ChakraPetch.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-ChakraPetch.txt"; sourceTree = "<group>"; };
 		71BC252D0471EA14EC4E8EBA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		78DFB545B3A712C8ED6D7A7E /* JoinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoinView.swift; sourceTree = "<group>"; };
 		799A1F9B0474BC625A46689D /* EntercomMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EntercomMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		806310B7F3E8862812A48EA8 /* ChakraPetch-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ChakraPetch-Bold.ttf"; sourceTree = "<group>"; };
 		8ADC5DFBCCA8A4C3269FEEBA /* SettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheet.swift; sourceTree = "<group>"; };
@@ -125,6 +128,7 @@
 				D3C9A11A37E215B696595EE6 /* AppModel+Loop.swift */,
 				71BC252D0471EA14EC4E8EBA /* Assets.xcassets */,
 				9D6FFFE1A78F3059478B8F72 /* EntercomApp.swift */,
+				78DFB545B3A712C8ED6D7A7E /* JoinView.swift */,
 				9126C662EBC588189B954A6C /* LoopScreens.swift */,
 				B3217148A72FE5ECA973EB7F /* LoopUI.swift */,
 				D7DFC2FA2C3563C6695B6383 /* PairingRadios.swift */,
@@ -288,6 +292,7 @@
 				E0554787DD6C6D8E1D0DF706 /* AppModel+Loop.swift in Sources */,
 				CE509CF08A98F8C458852C73 /* AppModel.swift in Sources */,
 				F94538B1CF5B6BBBEC16EF20 /* EntercomApp.swift in Sources */,
+				3C75698B89DD7880647C2CD1 /* JoinView.swift in Sources */,
 				368801192C220FDD05CA004F /* LoopScreens.swift in Sources */,
 				047B0B9CB44C5232F2437408 /* LoopUI.swift in Sources */,
 				B7EE9A7E584D67FEC37AD07C /* PairingRadios.swift in Sources */,
@@ -305,6 +310,7 @@
 				DDFD2AAA403DC591541094F2 /* AppModel+Loop.swift in Sources */,
 				AD3E6B55BE6550F54B731B76 /* AppModel.swift in Sources */,
 				DD8E217CE01EB92E89F07602 /* EntercomApp.swift in Sources */,
+				43C66BA63047C5AE009106F1 /* JoinView.swift in Sources */,
 				AE778EE5C7E3C267B0E1B558 /* LoopScreens.swift in Sources */,
 				D4B085FCB72616C50FDD7E8E /* LoopUI.swift in Sources */,
 				437B9F036ABC40406E206C91 /* PairingRadios.swift in Sources */,
