@@ -1,5 +1,5 @@
 import CoreBluetooth
-import CryptoKit
+import CoreGraphics
 import EntercomBLE
 import EntercomCore
 import EntercomLoop
@@ -15,8 +15,44 @@ struct TrafficLine: Identifiable, Equatable {
     let urgent: Bool
 }
 
-/// App state and wiring: transport → Messenger → playback, and PTT/presets
-/// → Messenger. Everything UI-facing lives on the main actor.
+/// Where the app is. Without a loop only the L1/L2/L4 screens exist; with
+/// one, Talk and the screens hanging off it (L5, key editor, L3).
+enum Route: Equatable {
+    /// L1: no loop.
+    case noLoop
+    /// L2: name + template.
+    case startLoop
+    /// L4: scan the QR or type the code.
+    case join
+    /// L3: the loop's QR and a one-use code.
+    case showCode
+    /// The Talk screen.
+    case talk
+    /// L5: the loop, its riders, invite and leave.
+    case loop
+    /// EDIT KEYS.
+    case editKeys
+
+    var needsLoop: Bool {
+        switch self {
+        case .noLoop, .startLoop, .join: false
+        case .showCode, .talk, .loop, .editKeys: true
+        }
+    }
+}
+
+/// Whether the stored loop has been read.
+enum LoopLoad: Equatable {
+    case loading
+    /// Reading the store threw (keychain not readable yet, unreadable file):
+    /// *not* "no loop" — nothing was deleted, try again.
+    case failed(String)
+    case ready
+}
+
+/// App state and wiring: loop → cipher/tags → transport → Messenger →
+/// playback, and PTT/presets → Messenger. Everything UI-facing lives on the
+/// main actor. Loop screens and pairing are in `AppModel+Loop.swift`.
 @MainActor
 @Observable
 final class AppModel {
@@ -41,25 +77,49 @@ final class AppModel {
 
     let nodeId = Settings.nodeId
 
-    /// The loop this device talks in. Every payload is sealed with its key
-    /// and the radios only link to its members.
-    /// TODO(M3-B): replace with the loop from `LoopStore` (L1 when there is
-    /// none: transports don't start) once the loop screens land. Until then
-    /// every dev build shares this hard-coded loop so devices still hear
-    /// each other — its key is in the source, so it is NOT private.
-    private(set) var loop = AppModel.devLoop
-    /// TODO(M3-B): remove with `loop`'s dev default.
-    private static let devLoop = Loop(
-        loopId: LoopID(Data(repeating: 0xDE, count: LoopID.size))!,
-        key: SymmetricKey(data: Data("entercom-dev-loop-key-not-secret".utf8)),
-        config: try! LoopConfig(name: "DEV LOOP", template: .ride, version: 1, editor: NodeID(0))
-    )
+    // MARK: Loop state (driven from AppModel+Loop.swift)
+
+    /// The production store: key in the Keychain, config in Application Support.
+    let store: any LoopStore = KeychainLoopStore()
+    /// The loop this device talks in, nil until one is created or joined.
+    /// Every payload is sealed with its key and the radios only link to its
+    /// members; with no loop no transport runs.
+    var loop: Loop?
+    var loopLoad: LoopLoad = .loading
+    /// Requested screen; `screen` keeps it consistent with `loop`.
+    var route: Route = .noLoop
+    /// L3: the code on screen and how its pairing is going.
+    var codeSession: CodeSession?
+    /// L3: the loop's QR (the whole invite), rendered once per visit.
+    var inviteQR: CGImage?
+    /// L3: devices admitted since L3 opened, across NEW CODEs.
+    var joinedThisVisit = 0
+    var pairingHost: PairingHost?
+    var hostRadio: CompositePairingRadio?
+    /// L4: progress of a scan / code join.
+    var joinPhase: JoinPhase = .idle
+    var pairingGuest: PairingGuest?
+    var guestRadio: CompositePairingRadio?
+    /// The invite awaiting the L4 confirm, and whether it came by code
+    /// (then `confirm()` sends PAIR3) or by QR / pasted invite.
+    var pendingJoin: (loop: Loop, viaCode: Bool)?
+    var joinDeadline: Task<Void, Never>?
+    /// Why the last create / join / leave / save failed, for the screen
+    /// that asked (cleared when a screen opens).
+    var loopError: String?
+
+    /// The screen to show: the route, unless it needs a loop we don't have
+    /// (or we have one and the route is a no-loop screen).
+    var screen: Route {
+        if loop == nil { return route.needsLoop ? .noLoop : route }
+        return route.needsLoop ? route : .talk
+    }
 
     /// The Talk screen's keys: the active loop's template.
-    var presetKeys: [PresetKey] { loop.config.template.keys }
+    var presetKeys: [PresetKey] { loop?.config.template.keys ?? [] }
 
     private var transport: Transport?
-    private var messenger: Messenger?
+    private(set) var messenger: Messenger?
     private var eventTask: Task<Void, Never>?
     private var capTask: Task<Void, Never>?
     /// Tail of the receive pipeline. Each incoming clip/preset awaits the
@@ -106,7 +166,7 @@ final class AppModel {
         } catch {
             log("AUDIO SESSION ERROR")
         }
-        startTransport()
+        await loadLoop()
     }
 
     /// Re-reads permissions the user may have changed in Settings meanwhile.
@@ -124,7 +184,8 @@ final class AppModel {
         transportKind = kind
         Settings.displayName = newName
         Settings.transportKind = kind
-        startTransport()
+        if loop != nil { startTransport() }
+        refreshPermissions()
     }
 
     /// Takes effect immediately; the transport is left alone.
@@ -136,9 +197,12 @@ final class AppModel {
 
     // MARK: - Transport lifecycle
 
-    private func startTransport() {
+    /// Stops the radios and forgets everything learnt over them.
+    func stopTransport() {
         transport?.stop()
         eventTask?.cancel()
+        transport = nil
+        messenger = nil
         peers = []
         roster = []
         for task in pendingJoins.values { task.cancel() }
@@ -147,6 +211,13 @@ final class AppModel {
         lastNames = [:]
         sentLines = [:]
         pendingDeliveries = [:]
+    }
+
+    /// (Re)builds cipher, loop tags, transports and Messenger for the
+    /// current loop. No loop, no radios.
+    func startTransport() {
+        stopTransport()
+        guard let loop else { return }
 
         let cipher = LoopCipher(loop: loop)
         let tags = LoopTags(sealer: cipher)
@@ -221,11 +292,9 @@ final class AppModel {
                 }
             case .loopConfig:
                 // Last-writer-wins; the editor must be the authenticated sender.
-                guard let incoming = try? LoopConfigMessage.decode(envelope.payload),
-                      let next = try? loop.config.applying(incoming, sentBy: envelope.senderId) else { return }
-                loop.config = next
-                // TODO(M3-B): persist with LoopStore and show the edit on L5.
-                log("\(who) · KEYS UPDATED")
+                // A replay from store-and-forward keeps its senderId.
+                guard let incoming = try? LoopConfigMessage.decode(envelope.payload) else { return }
+                applyReceivedConfig(incoming, sentBy: envelope.senderId, who: who)
             case .voiceClip:
                 guard let clip = try? VoiceClip.decode(envelope.payload),
                       clip.codec == VoiceClip.codecOpus16kMono else { return }
@@ -385,12 +454,14 @@ final class AppModel {
         traffic[i].text = "\(sent.stamp) YOU · \(sent.label) · \(tail)"
     }
 
-    private func log(_ text: String, urgent: Bool = false) {
+    func log(_ text: String, urgent: Bool = false) {
         appendLine("\(Self.stamp()) \(text)", urgent: urgent)
     }
 
+    func clearTraffic() { traffic = [] }
+
     @discardableResult
-    private func appendLine(_ text: String, urgent: Bool) -> TrafficLine.ID {
+    func appendLine(_ text: String, urgent: Bool) -> TrafficLine.ID {
         let line = TrafficLine(text: text, urgent: urgent)
         traffic.append(line)
         // The LCD clips whatever doesn't fit; keep a few more than a tall screen shows.
