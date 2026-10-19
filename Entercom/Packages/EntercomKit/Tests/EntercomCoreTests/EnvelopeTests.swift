@@ -47,10 +47,10 @@ import Testing
         var e = Self.sample
         e.type = .presence
         e.ttl = 8
-        e.payload = Presence.payload(displayName: "Prajwal")
+        e.payload = Presence.payload(displayName: "Prajwal", neighbours: [NodeID(2)])
         let decoded = try Envelope.decode(try e.encoded())
         #expect(decoded == e)
-        #expect(try Presence.decode(decoded.payload) == "Prajwal")
+        #expect(try Presence.decode(decoded.payload) == Presence.Content(name: "Prajwal", neighbours: [NodeID(2)]))
     }
 
     @Test func rejectsTooShort() {

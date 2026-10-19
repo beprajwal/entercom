@@ -69,9 +69,57 @@ public enum Hello {
     }
 }
 
-/// Presence payload: the same display-name encoding as hello. A separate
-/// name keeps call sites honest about which message they handle.
-public typealias Presence = Hello
+/// Presence payload: `nameLen`(1) · name (UTF-8, ≤ 32 bytes) · `count`(1) ·
+/// `nodeId`(8, big-endian) × count — the sender's display name and its direct
+/// neighbours (at most `maxNeighbours`).
+///
+/// Why the neighbours: a node relaying a message that first came from
+/// neighbour U can skip U's own neighbours, since U already sent it to them
+/// (see `Messenger`'s relay rule).
+///
+/// Compatibility: M2.1/M2.2 builds send the bare hello encoding (just the
+/// name bytes). `decode` accepts it and reports the neighbours as unknown.
+/// The two forms are told apart by the new form's exact layout: an old name
+/// would have to start with a byte ≤ 32 (a control character or space) and
+/// happen to fit the layout exactly to be misread, and even then it only
+/// reads as a shorter name with a few neighbour IDs.
+public enum Presence {
+    public static let maxNeighbours = 16
+
+    public struct Content: Sendable, Equatable {
+        public var name: String
+        /// Nil for the old name-only form: neighbours unknown, not none.
+        public var neighbours: [NodeID]?
+    }
+
+    /// Names past the first `maxNeighbours` are left out: a shorter list
+    /// only means fewer skipped relays, never a missed rider.
+    public static func payload(displayName: String, neighbours: [NodeID]) -> Data {
+        let name = Hello.payload(displayName: displayName)
+        let ids = neighbours.prefix(maxNeighbours)
+        var w = ByteWriter()
+        w.u8(UInt8(name.count))
+        w.bytes(name)
+        w.u8(UInt8(ids.count))
+        for id in ids { w.u64(id.raw) }
+        return w.data
+    }
+
+    public static func decode(_ payload: Data) throws -> Content {
+        if let content = decodeWithNeighbours(payload) { return content }
+        return Content(name: try Hello.decode(payload), neighbours: nil)
+    }
+
+    private static func decodeWithNeighbours(_ payload: Data) -> Content? {
+        var r = ByteReader(payload)
+        guard let nameLen = r.u8(), Int(nameLen) <= Hello.maxNameBytes,
+              let nameBytes = r.bytes(Int(nameLen)),
+              let count = r.u8(), Int(count) <= maxNeighbours,
+              r.remaining == Int(count) * 8,
+              let name = String(data: nameBytes, encoding: .utf8) else { return nil }
+        return Content(name: name, neighbours: (0..<count).map { _ in NodeID(r.u64()!) })
+    }
+}
 
 /// Ack payload: `count`(1) · `msgId`(8, big-endian) × count, with count
 /// 1…`maxIds`. One envelope acknowledges every message its sender delivered

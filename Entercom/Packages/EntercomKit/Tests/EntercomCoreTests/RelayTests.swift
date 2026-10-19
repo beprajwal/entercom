@@ -241,11 +241,21 @@ import Testing
     /// of relays, and so the count, deterministic.
     static let staggered: @Sendable (Int) -> Duration = { .milliseconds(20 * $0) }
 
+    /// Every node floods a presence and the mesh goes quiet, so each node
+    /// knows its neighbours' neighbours before a test floods a message.
+    static func exchangePresence(_ sim: MeshSim) async {
+        #expect(await sim.settle())
+        #expect(await sim.idle())
+        for node in sim.nodes { await node.messenger.tickPresence() }
+        #expect(await sim.idle())
+    }
+
     @Test func fullMeshOfSixStaysBelowTheStorm() async throws {
         var worst = 0
         for _ in 1...20 {
             let sim = MeshSim(count: 6, relayDelay: Self.staggered)
             sim.connectFullMesh()
+            await Self.exchangePresence(sim)
             let tx = try await Self.floodOnce(sim)
             sim.shutdown()
             worst = max(worst, tx.count)
@@ -257,8 +267,10 @@ import Testing
         // node 5: 1; node 6: 0. 5 + 4 + 3 + 2 + 1 = 15 when the real-time stagger
         // holds. Under CPU contention relays can reorder (seen 1 in ~30 runs), so
         // assert "clearly below the storm" with headroom rather than the exact 15.
-        #expect(worst <= 18)
-        #expect(worst < 25)
+        // Neighbour coverage (M2.3): node 1 sent to every node, and each node's
+        // first copy comes from node 1, whose presence lists them all — so no
+        // one relays: 5. Spec bound ≤ 6 leaves one stray relay of headroom.
+        #expect(worst <= 6)
     }
 
     @Test func ringOfSixSendsEachLinkAtMostOnce() async throws {
@@ -266,6 +278,7 @@ import Testing
         defer { sim.shutdown() }
         sim.connectRing()
 
+        await Self.exchangePresence(sim)
         let tx = try await Self.floodOnce(sim)
         print("ring 6: \(tx.count) transmissions for one message")
         // Node 1 sends 2; nodes 2, 3, 6 and 5 each pass it one step on (1 each);
@@ -302,13 +315,49 @@ import Testing
         #expect(await sim.settle())
         #expect(await sim.idle())
 
+        await Self.exchangePresence(sim)
+
         let messages = 20
+        var msgIds: [UInt64] = []
         for n in 1...messages {
-            try await sim[1].messenger.broadcast(.preset, payload: Preset.regroup.payload)
+            let result = try await sim[1].messenger.broadcast(.preset, payload: Preset.regroup.payload)
+            msgIds.append(result.msgId)
             #expect(await Self.waitForReceived(sim, nodes: [5], count: n), "message \(n) never reached rider 5")
             #expect(await sim.idle())
         }
         #expect(await Self.received(sim[5]).count == messages)
+        let total = msgIds.reduce(0) { $0 + sim.transmissions(of: $1).count }
+        print("4+1 tail: \(total) transmissions for \(messages) messages")
+        // Node 1 sends 3; node 4 must relay to 5. Coverage lets nodes 2 and 3
+        // skip 4 (node 1 sent to it), so typically 4 per message.
+        #expect(total <= messages * 6)
+    }
+
+    /// Triangle 1–2–3: link 1–3 drops. Node 1's last periodic presence still
+    /// listed node 3; were node 2 to trust it, it would skip node 3 and node
+    /// 3 would miss node 1's messages. The presence node 1 sends on link-down
+    /// corrects that before the next message.
+    @Test func droppedLinkIsNotCoveredAnyMore() async throws {
+        let sim = MeshSim(count: 3, relayDelay: Self.staggered)
+        defer { sim.shutdown() }
+        sim.connectFullMesh()
+        await Self.exchangePresence(sim)
+        sim.disconnect(1, 3)
+        #expect(await sim.settle())
+        #expect(await sim.idle())
+
+        try await sim[1].messenger.broadcast(.preset, payload: Preset.hazard.payload)
+        #expect(await Self.waitForReceived(sim, nodes: [2, 3]))
+    }
+
+    @Test func lineOfFiveIsUnchangedByCoverage() async throws {
+        let sim = MeshSim(count: 5, relayDelay: Self.staggered)
+        defer { sim.shutdown() }
+        sim.connectLine()
+        await Self.exchangePresence(sim)
+        let tx = try await Self.floodOnce(sim)
+        // Each node passes it one step on: 4, as before.
+        #expect(tx.count == 4)
     }
 
     // MARK: - Hop stability
