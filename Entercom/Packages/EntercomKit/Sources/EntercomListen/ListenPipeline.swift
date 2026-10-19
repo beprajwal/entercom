@@ -32,8 +32,9 @@ public enum ListenError: Error, Sendable, Equatable {
 /// the rider's music — for as long as the mic is live (the whole ride in
 /// wake mode), reconfigure the hardware I/O under those running engines,
 /// and lower playback quality. Echo is handled by gating instead: while our
-/// own audio sounds the engine ignores what it hears (`HandsFreeEngine.isEcho`,
-/// `EchoGate`). Revisit with a device test if speaker bleed still matches.
+/// own audio sounded — stamped on this pipeline's audio clock — the engine
+/// drops the words heard and cuts that audio from clips (`HandsFreeEngine.isEcho`,
+/// `OwnAudioTimeline`). Revisit with a device test if speaker bleed still matches.
 @available(iOS 26.0, macOS 26.0, *)
 @MainActor
 final class ListenPipeline {
