@@ -18,6 +18,8 @@ public final class LoopbackTransport: Transport, @unchecked Sendable {
     private let continuation: AsyncStream<TransportEvent>.Continuation
     private let lock: NSLock
     private let linkID: LinkID
+    /// The node at the other end, reported in `linkUp` (nil if not given).
+    private let peerNode: NodeID?
     private weak var peer: LoopbackTransport?
     private var connected = false
     private var stopped = false
@@ -27,17 +29,20 @@ public final class LoopbackTransport: Transport, @unchecked Sendable {
     /// Frames this end has sent, in order — handy for test assertions.
     public var sentFrames: [Data] { lock.withLock { _sentFrames } }
 
-    private init(linkID: LinkID, lock: NSLock) {
+    private init(linkID: LinkID, peerNode: NodeID?, lock: NSLock) {
         (events, continuation) = AsyncStream.makeStream(of: TransportEvent.self)
         self.linkID = linkID
+        self.peerNode = peerNode
         self.lock = lock
     }
 
     /// Ends `a` and `b`. Each sees the other as link "loop-a" / "loop-b".
-    public static func pair() -> (LoopbackTransport, LoopbackTransport) {
+    /// Given node IDs, each end's `linkUp` names the other end's node, as a
+    /// real radio that learns its peer during link setup would.
+    public static func pair(_ nodeA: NodeID? = nil, _ nodeB: NodeID? = nil) -> (LoopbackTransport, LoopbackTransport) {
         let lock = NSLock()
-        let a = LoopbackTransport(linkID: LinkID("loop-b"), lock: lock)
-        let b = LoopbackTransport(linkID: LinkID("loop-a"), lock: lock)
+        let a = LoopbackTransport(linkID: LinkID("loop-b"), peerNode: nodeB, lock: lock)
+        let b = LoopbackTransport(linkID: LinkID("loop-a"), peerNode: nodeA, lock: lock)
         a.peer = b
         b.peer = a
         return (a, b)
@@ -67,8 +72,8 @@ public final class LoopbackTransport: Transport, @unchecked Sendable {
             guard !stopped, !peer.stopped else { return }
             connected = true
             peer.connected = true
-            continuation.yield(.linkUp(LinkInfo(id: linkID, capabilities: Self.capabilities)))
-            peer.continuation.yield(.linkUp(LinkInfo(id: peer.linkID, capabilities: Self.capabilities)))
+            continuation.yield(.linkUp(LinkInfo(id: linkID, capabilities: Self.capabilities, peer: peerNode)))
+            peer.continuation.yield(.linkUp(LinkInfo(id: peer.linkID, capabilities: Self.capabilities, peer: peer.peerNode)))
         }
     }
 
