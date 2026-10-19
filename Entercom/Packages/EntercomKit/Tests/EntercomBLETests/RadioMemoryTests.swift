@@ -42,6 +42,44 @@ import Testing
         #expect(foreign.clear("x", node: NodeID(7)).isEmpty)
     }
 
+    @Test func aPhoneFoundForeignAgainIsLeftAloneLonger() {
+        var foreign = ForeignPeers<String>(tag: 1)
+        foreign.insert("a", now: 0)
+        #expect(!foreign.contains("a", now: 31)) // 30 s
+        foreign.insert("a", now: 40)
+        #expect(foreign.contains("a", now: 40 + 119))
+        #expect(!foreign.contains("a", now: 40 + 121)) // then 2 min
+        foreign.insert("a", now: 200)
+        #expect(foreign.contains("a", now: 200 + 599))
+        #expect(!foreign.contains("a", now: 200 + 601)) // then 10 min
+        foreign.insert("a", now: 1000)
+        #expect(foreign.contains("a", now: 1000 + 599)) // and stays there
+        #expect(!foreign.contains("a", now: 1000 + 601))
+        // Other phones start at 30 s.
+        foreign.insert("b", now: 1000)
+        #expect(!foreign.contains("b", now: 1031))
+    }
+
+    @Test func clearingAPhoneResetsItsBackOff() {
+        var foreign = ForeignPeers<String>(tag: 1)
+        foreign.insert("a", now: 0)
+        foreign.insert("a", now: 40)
+        foreign.clear("a", node: nil)
+        foreign.insert("a", now: 100)
+        #expect(!foreign.contains("a", now: 131)) // back to 30 s
+    }
+
+    @Test func aCtrlWriteWithOurTagUnignoresOnlyWhatWasForeign() {
+        // Node 7's phone: one identifier marked foreign (old loop's tag),
+        // another ignored by the normal back-off (7 should be central).
+        var foreign = ForeignPeers<String>(tag: 1)
+        foreign.insert("p-foreign", node: NodeID(7), now: 0)
+        var ignored: Set<String> = ["p-foreign", "p-backoff", "other"]
+        ForeignPeers.forgetJoined("central-7", node: NodeID(7), foreign: &foreign, ignored: &ignored)
+        #expect(!foreign.contains("p-foreign", now: 1))
+        #expect(ignored == ["p-backoff", "other"]) // the back-off stays, no reconnect loop
+    }
+
     @Test func aNewLoopTagForgetsEveryForeignPhone() {
         var foreign = ForeignPeers<String>(tag: 1)
         foreign.insert("a", now: 0)
