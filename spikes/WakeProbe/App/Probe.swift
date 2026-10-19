@@ -72,6 +72,11 @@ final class Probe {
     private var windowWakeEnd: Double = 0
     private var windowDeadline: Task<Void, Never>?
     private var windowHeard = ""
+    /// Audio start of the result segment that carried the wake word, and how many
+    /// normalized words of it came up to and including the wake word — used when
+    /// a refined result of that same segment arrives without per-word timing.
+    private var wakeSegmentStart: Double = -1
+    private var wakeWordCount = 0
     /// When the command window last saw new words — the window ends ~1.2 s after
     /// the speaker stops, instead of always waiting out the 4 s cap.
     private var windowLastWordAt: CFTimeInterval = 0
@@ -261,12 +266,21 @@ final class Probe {
             // / other spellings), so matching on the wake word's text dropped results
             // and every command window timed out on device. Timing survives refinement.
             var words: [String] = []
+            var timed = false
             for run in text.runs {
-                guard let tr = run.audioTimeRange, tr.start.seconds >= windowWakeEnd - 0.15 else { continue }
-                words.append(String(text[run.range].characters))
+                guard let tr = run.audioTimeRange else { continue }
+                timed = true
+                if tr.start.seconds >= windowWakeEnd - 0.15 { words.append(String(text[run.range].characters)) }
             }
             var post = Vocab.normalize(words.joined(separator: " "))
+            let sameSegment = abs(range.start.seconds - wakeSegmentStart) < 0.05
+            if post.isEmpty, !timed, sameSegment {
+                // Volatile results may carry no per-word timing: drop the words up
+                // to the wake word by position instead.
+                post = norm.split(separator: " ").dropFirst(wakeWordCount).joined(separator: " ")
+            }
             if post.isEmpty, range.start.seconds >= windowWakeEnd - 0.15 { post = norm }
+            log("partial", "text=\"\(norm)\" start=\(String(format: "%.2f", range.start.seconds)) timed=\(timed) same=\(sameSegment) final=\(isFinal) post=\"\(post)\"")
             if post.isEmpty { return }
             if post != windowHeard { windowLastWordAt = CACurrentMediaTime() }
             windowHeard = post
@@ -283,6 +297,8 @@ final class Probe {
         if detectedAt - lastWakeWall < 2.0 { return }
         lastWakeWall = detectedAt
         lastWakeAudioEnd = wordEnd
+        wakeSegmentStart = range.start.seconds
+        wakeWordCount = norm.split(separator: " ").count - wake.after.split(separator: " ").count
         fireWake(variant: wake.variant, detectedAt: detectedAt, wordEnd: wordEnd, isFinal: isFinal, after: wake.after)
     }
 
