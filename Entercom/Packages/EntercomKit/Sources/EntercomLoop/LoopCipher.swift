@@ -29,9 +29,13 @@ public typealias LoopCipherError = PayloadSealError
 ///
 /// **Freshness.** The header timestamp (bytes 20–27, ms since 1970) is
 /// authenticated, so `open` rejects frames stamped more than `maxAge` ago or
-/// `maxFutureSkew` ahead (`.stale`). `maxAge` sits just under Core's 15-min
-/// dedup window: a captured frame replayed later is either still remembered
-/// by dedup or too old to open (spec §3).
+/// `maxFutureSkew` ahead (`.stale`). Core's dedup remembers a msgId for
+/// 17 min after first sight (`Messenger.dedupRetention`): longer than the
+/// most a frame stays openable from then (`maxAge` + `maxFutureSkew` = 16
+/// min, for one stamped 2 min ahead), so a captured frame replayed later is
+/// either still remembered by dedup or too old to open (spec §3). Core also
+/// drops non-reliable frames past its own 2-min live window, whatever this
+/// window allows.
 ///
 /// **Nonces** are random 96-bit values, and every loop member encrypts under
 /// the same key. NIST SP 800-38D caps random-nonce GCM at 2^32 messages per
@@ -43,7 +47,7 @@ public struct LoopCipher: PayloadSealer {
     public static let macSize = 16
     /// Bytes a sealed payload adds to the plaintext.
     public static let overhead = tagSize + nonceSize + macSize
-    /// Just under Core's 15-minute reliable dedup window.
+    /// With `maxFutureSkew`, inside Core's 17-minute dedup memory.
     public static let defaultMaxAge: TimeInterval = 14 * 60
     public static let maxFutureSkew: TimeInterval = 2 * 60
 
