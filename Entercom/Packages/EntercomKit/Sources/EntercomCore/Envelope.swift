@@ -39,14 +39,23 @@ public enum MessageType: UInt8, Sendable {
 /// | 0   | 1    | version (1) |
 /// | 1   | 1    | type        |
 /// | 2   | 1    | ttl         |
-/// | 3   | 1    | flags (0)   |
+/// | 3   | 1    | flags       |
 /// | 4   | 8    | msgId       |
 /// | 12  | 8    | senderId    |
 /// | 20  | 8    | timestamp, ms since Unix epoch (display only) |
 /// | 28  | 2    | payloadLen  |
 /// | 30  | 2    | CRC-16/CCITT-FALSE over bytes 0–29 |
+///
+/// **Flags** (bit 0 = least significant; unknown bits are carried as-is):
+/// - bit 0, `replayedFlag`: this copy was replayed from a store-and-forward
+///   store rather than flooded live. Set by the node that replays it and kept
+///   by every relay after it. Receivers still deliver it, but don't count it
+///   as a sign of life from its sender: it may be minutes old.
+/// - bits 1–7: reserved, 0.
 public struct Envelope: Equatable, Sendable {
     public static let version: UInt8 = 1
+    /// `flags` bit: a store-and-forward replay (see the table above).
+    public static let replayedFlag: UInt8 = 1 << 0
     public static let headerSize = 32
     public static let maxPayload = Int(UInt16.max)
 
@@ -69,6 +78,9 @@ public struct Envelope: Equatable, Sendable {
     public var senderId: NodeID
     public var timestampMillis: UInt64
     public var payload: Data
+
+    /// Whether `replayedFlag` is set.
+    public var isReplayed: Bool { flags & Self.replayedFlag != 0 }
 
     public init(
         type: MessageType, ttl: UInt8 = 1, flags: UInt8 = 0, msgId: UInt64,
@@ -146,6 +158,9 @@ public struct RawEnvelope: Equatable, Sendable {
     public var senderId: NodeID
     public var timestampMillis: UInt64
     public var payload: Data
+
+    /// Whether `Envelope.replayedFlag` is set.
+    public var isReplayed: Bool { flags & Envelope.replayedFlag != 0 }
 
     public init(
         rawType: UInt8, ttl: UInt8, flags: UInt8, msgId: UInt64,
