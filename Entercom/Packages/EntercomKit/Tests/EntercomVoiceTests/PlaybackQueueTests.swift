@@ -27,6 +27,13 @@ final class FakeOutput: AudioOutput {
         finish = onFinish
     }
 
+    func stopSpeaking() {
+        log.append("stopSpeaking")
+        let stale = finish
+        finish = nil
+        stale?() // didCancel fires the completion; the queue must ignore it
+    }
+
     func playbackDidBecomeIdle() {
         log.append("idle")
     }
@@ -117,6 +124,46 @@ final class FakeOutput: AudioOutput {
         #expect(out.log == ["clip10@0", "say:Regroup", "idle"])
         out.finishCurrent() // nothing playing: no second idle
         #expect(out.log.filter { $0 == "idle" }.count == 1)
+    }
+
+    @Test func flushStopsTheClipAndDropsEverythingQueued() {
+        let out = FakeOutput()
+        let q = PlaybackQueue(output: out)
+        q.enqueueClip([Float](repeating: 0, count: 10))
+        q.enqueueSpeech("Regroup", urgent: false)
+        q.enqueueSpeech("Hazard", urgent: true)
+        // The hazard paused the clip; flushing stops the hazard and drops
+        // the clip's resume and the queued speech.
+        let before = ["clip10@0", "pause", "say:Hazard"]
+        #expect(out.log == before)
+        q.flush()
+        #expect(q.isIdle)
+        #expect(out.log == before + ["stopSpeaking", "idle"])
+        out.finishCurrent() // nothing left to start
+        #expect(out.log == before + ["stopSpeaking", "idle"])
+        // The queue works normally afterwards; no hazard jumps the next clip.
+        q.enqueueClip([Float](repeating: 0, count: 5))
+        q.enqueueSpeech("Left", urgent: false)
+        #expect(out.log.last == "clip5@0")
+        out.finishCurrent()
+        #expect(out.log.last == "say:Left")
+    }
+
+    @Test func flushStopsSpeechAndIgnoresItsLateCompletion() {
+        let out = FakeOutput()
+        let q = PlaybackQueue(output: out)
+        q.enqueueSpeech("Hazard", urgent: true)
+        q.enqueueClip([Float](repeating: 0, count: 10))
+        q.flush()
+        #expect(out.log == ["say:Hazard", "stopSpeaking", "idle"])
+        #expect(q.isIdle)
+    }
+
+    @Test func flushWhenIdleDoesNothing() {
+        let out = FakeOutput()
+        let q = PlaybackQueue(output: out)
+        q.flush()
+        #expect(out.log.isEmpty)
     }
 
     @Test func urgentWhenIdlePlaysImmediately() {

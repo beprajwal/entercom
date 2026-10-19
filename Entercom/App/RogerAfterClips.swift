@@ -46,6 +46,11 @@ final class RogerAfterClips: AudioOutput {
         inner.speak(text, onFinish: onFinish)
     }
 
+    func stopSpeaking() {
+        rogerFor = nil
+        inner.stopSpeaking()
+    }
+
     func playbackDidBecomeIdle() {
         rogerFor = nil
         inner.playbackDidBecomeIdle()
