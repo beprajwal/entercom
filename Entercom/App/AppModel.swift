@@ -47,6 +47,14 @@ final class AppModel {
     /// plays after it — playback follows arrival order.
     private var decodeChain: Task<Void, Never>?
     private var launched = false
+    /// Riders whose JOINED line has been logged.
+    private var announced: Set<NodeID> = []
+    /// Last name each rider in the roster was known by, for its LOST line.
+    private var lastNames: [NodeID: String] = [:]
+    /// Unnamed newcomers waiting for a name before their JOINED line.
+    private var pendingJoins: [NodeID: Task<Void, Never>] = [:]
+    /// How long an unnamed newcomer waits for its name before "RIDER JOINED".
+    private static let unnamedJoinDelay: Duration = .seconds(5)
     private let recorder = VoiceRecorder()
     private let playback = PlaybackQueue(output: SystemAudioOutput())
 
@@ -89,6 +97,10 @@ final class AppModel {
         eventTask?.cancel()
         peers = []
         roster = []
+        for task in pendingJoins.values { task.cancel() }
+        pendingJoins = [:]
+        announced = []
+        lastNames = [:]
 
         let transport: Transport = switch transportKind {
         case .ble: BLETransport(nodeId: nodeId)
@@ -152,8 +164,9 @@ final class AppModel {
                 break
             }
         case .rosterChanged(let entries):
-            announceRosterChanges(from: roster, to: entries)
+            let previous = roster
             roster = entries
+            announceRosterChanges(from: previous, to: entries, messenger: messenger)
         }
     }
 
@@ -165,15 +178,44 @@ final class AppModel {
         return (name ?? "RIDER").uppercased()
     }
 
-    private func announceRosterChanges(from old: [RosterEntry], to new: [RosterEntry]) {
-        let oldIds = Set(old.map(\.nodeId))
+    /// JOINED waits for a name: a relayed clip can put a rider in the roster
+    /// before its presence names it, and an early "RIDER JOINED" would never
+    /// be corrected. A rider still unnamed 5 s after appearing is announced
+    /// as RIDER. LOST uses the last name known; a rider that leaves before
+    /// its JOINED line is dropped silently.
+    private func announceRosterChanges(from old: [RosterEntry], to new: [RosterEntry], messenger: Messenger) {
         let newIds = Set(new.map(\.nodeId))
-        for entry in new where !oldIds.contains(entry.nodeId) {
-            log("\((entry.name ?? "RIDER").uppercased()) JOINED")
+        for entry in new {
+            let id = entry.nodeId
+            if let name = entry.name { lastNames[id] = name }
+            guard !announced.contains(id) else { continue }
+            if let name = entry.name {
+                pendingJoins.removeValue(forKey: id)?.cancel()
+                announced.insert(id)
+                log("\(name.uppercased()) JOINED")
+            } else if pendingJoins[id] == nil {
+                pendingJoins[id] = Task { [weak self] in
+                    try? await Task.sleep(for: Self.unnamedJoinDelay)
+                    guard !Task.isCancelled, let self, self.messenger === messenger else { return }
+                    self.announceUnnamedJoin(id)
+                }
+            }
         }
         for entry in old where !newIds.contains(entry.nodeId) {
-            log("\((entry.name ?? "RIDER").uppercased()) LOST")
+            let id = entry.nodeId
+            pendingJoins.removeValue(forKey: id)?.cancel()
+            let name = lastNames.removeValue(forKey: id) ?? entry.name
+            if announced.remove(id) != nil {
+                log("\((name ?? "RIDER").uppercased()) LOST")
+            }
         }
+    }
+
+    private func announceUnnamedJoin(_ id: NodeID) {
+        pendingJoins[id] = nil
+        guard roster.contains(where: { $0.nodeId == id }), !announced.contains(id) else { return }
+        announced.insert(id)
+        log("\((lastNames[id] ?? "RIDER").uppercased()) JOINED")
     }
 
     // MARK: - Talk
