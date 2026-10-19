@@ -13,17 +13,31 @@ struct TalkView: View {
         VStack(spacing: 14) {
             header
             RosterStrip(roster: model.roster)
-            TrafficLCD(lines: model.traffic)
-            PresetGrid(keys: model.presetKeys, enabled: model.canTalk) { model.send($0) }
+            if listening {
+                ListeningLCD(handsFree: model.handsFree, keys: model.presetKeys)
+            } else {
+                TrafficLCD(lines: model.traffic)
+            }
+            PresetGrid(keys: model.presetKeys, enabled: model.canTalk && !listening) { model.send($0) }
             PTTPlate(
                 state: model.ptt, enabled: model.canTalk,
-                onDown: { model.pttDown() }, onUp: { model.pttUp() }
+                listening: listening ? { model.handsFree.windowRemaining } : nil,
+                onDown: { model.pttDown() }, onUp: { model.pttUp() },
+                onCancel: { model.handsFree.cancelWindow() }
             )
         }
         .padding(16)
         // The screen never scrolls, so cap text growth where it still fits.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .background(Theme.surface.ignoresSafeArea())
+    }
+
+    /// R2: a hands-free command window is open.
+    private var listening: Bool { model.handsFree.isListening }
+
+    private var radioLine: String {
+        let wake = model.handsFree.phase == .wake ? " · WAKE ON" : ""
+        return "\(model.loop?.template.id.displayName ?? "") · \(model.transportKind.label)" + wake
     }
 
     /// T1: LOOPS (with the saved count) → My loops; the loop's name and
@@ -54,7 +68,7 @@ struct TalkView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .foregroundStyle(Theme.ink)
-                    Text("\(model.loop?.template.id.displayName ?? "") · \(model.transportKind.label)")
+                    Text(radioLine)
                         .font(Theme.machineFont(12))
                         .foregroundStyle(Theme.inkMuted)
                 }
@@ -198,21 +212,28 @@ struct PresetGrid: View {
 struct PTTPlate: View {
     let state: AppModel.PTT
     let enabled: Bool
+    /// R2: a voice window is open; returns the seconds until it closes.
+    var listening: (() -> TimeInterval?)?
     let onDown: () -> Void
     let onUp: () -> Void
+    /// Pressing the plate while listening cancels the window.
+    var onCancel: () -> Void = {}
 
     /// Resets itself when the gesture ends *or* is cancelled (system alert,
     /// incoming call), which a DragGesture's `onEnded` alone would miss.
     @GestureState private var pressing = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.1, paused: !onAir)) { context in
+        TimelineView(.animation(minimumInterval: 0.1, paused: !onAir && listening == nil)) { context in
             let remaining = remainingSeconds(at: context.date)
             VStack(spacing: 6) {
-                Text(onAir ? "ON AIR" : (enabled ? "HOLD TO TALK" : "NO PEERS"))
+                Text(title)
                     .font(Theme.operatorFont(24, bold: true))
                     .tracking(5)
-                if onAir {
+                if let listening, !onAir {
+                    Text(String(format: "PRESS AGAIN TO CANCEL · %.1f S", listening() ?? 0))
+                        .font(Theme.machineFont(13))
+                } else if onAir {
                     Text(String(format: "%04.1f S", remaining))
                         .font(Theme.machineFont(16))
                     GeometryReader { geo in
@@ -230,7 +251,7 @@ struct PTTPlate: View {
             .background(Chamfer(cut: 16).fill(Theme.keyEdge).offset(y: pressed ? 0 : 4))
             .offset(y: pressed ? 4 : 0)
             .padding(.bottom, 4)
-            .opacity(enabled || onAir ? 1 : 0.45)
+            .opacity(enabled || onAir || listening != nil ? 1 : 0.45)
         }
         .contentShape(Rectangle())
         .gesture(
@@ -238,14 +259,24 @@ struct PTTPlate: View {
         )
         .onChange(of: pressing) { _, isDown in
             if isDown {
-                if enabled { onDown() }
+                if listening != nil, !onAir {
+                    onCancel()
+                } else if enabled {
+                    onDown()
+                }
             } else {
                 onUp()
             }
         }
     }
 
-    private var pressed: Bool { pressing && (enabled || onAir) }
+    private var pressed: Bool { pressing && (enabled || onAir || listening != nil) }
+
+    private var title: String {
+        if onAir { return "ON AIR" }
+        if listening != nil { return "LISTENING" }
+        return enabled ? "HOLD TO TALK" : "NO PEERS"
+    }
 
     private var onAir: Bool {
         if case .recording = state { true } else { false }
@@ -254,5 +285,58 @@ struct PTTPlate: View {
     private func remainingSeconds(at now: Date) -> Double {
         guard case .recording(let since) = state else { return 10 }
         return max(0, 10 - now.timeIntervalSince(since))
+    }
+}
+
+/// R2 Listening, in zone B while a voice window is open: what to say (the
+/// loop's six keys), the free-speech fallback, a live mic meter and the live
+/// transcript.
+struct ListeningLCD: View {
+    let handsFree: HandsFree
+    let keys: [PresetKey]
+
+    private static let segments = 24
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("♪ LISTEN-OPEN · SAY A PRESET")
+                .foregroundStyle(Theme.lcdText)
+            Text(keys.prefix(3).map(\.label).joined(separator: " · "))
+            Text(keys.dropFirst(3).prefix(3).map(\.label).joined(separator: " · "))
+            Text("…or just talk — it goes out as a clip.")
+                .foregroundStyle(Theme.lcdText.opacity(0.7))
+            TimelineView(.animation(minimumInterval: 0.05)) { _ in
+                meter(lit: Self.lit(handsFree.level))
+            }
+            .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            Text("> " + (handsFree.heard.isEmpty ? "…" : handsFree.heard.uppercased()))
+                .lineLimit(2)
+                .accessibilityLabel(handsFree.heard.isEmpty ? "Nothing heard yet" : "Heard \(handsFree.heard)")
+        }
+        .font(Theme.machineFont(14))
+        .foregroundStyle(Theme.lcdText)
+        .lineLimit(1)
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
+        .background(Theme.lcdGlass)
+        .overlay(Rectangle().stroke(Theme.lcdBorder, lineWidth: 3))
+    }
+
+    /// RMS → lit segments; speech RMS sits around 0.02…0.3, so a square-root
+    /// curve spreads it across the bar.
+    private static func lit(_ level: Float) -> Int {
+        Int((min(1, (level * 3).squareRoot()) * Float(segments)).rounded())
+    }
+
+    private func meter(lit: Int) -> some View {
+        HStack(spacing: 2) {
+            ForEach(0..<Self.segments, id: \.self) { i in
+                Rectangle()
+                    .fill(i < lit ? Theme.lcdText : Theme.lcdText.opacity(0.15))
+                    .frame(height: 10)
+            }
+        }
     }
 }

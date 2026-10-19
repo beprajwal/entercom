@@ -2,6 +2,7 @@ import CoreBluetooth
 import CoreGraphics
 import EntercomBLE
 import EntercomCore
+import EntercomListen
 import EntercomLoop
 import EntercomMPC
 import EntercomVoice
@@ -42,10 +43,12 @@ enum Route: Equatable {
     case loopEnded(LoopID)
     /// LP5: a loop in PAST, read-only.
     case pastLoop(LoopID)
+    /// S1: Settings (full screen), with or without a loop.
+    case settings
 
     var needsLoop: Bool {
         switch self {
-        case .noLoop, .startLoop, .join, .myLoops, .loopEnded, .pastLoop: false
+        case .noLoop, .startLoop, .join, .myLoops, .loopEnded, .pastLoop, .settings: false
         case .showCode, .talk, .loop, .editKeys, .endConfirm: true
         }
     }
@@ -80,6 +83,10 @@ final class AppModel {
     private(set) var transportKind = Settings.transportKind
     private(set) var displayName = Settings.displayName
     private(set) var appearance = Settings.appearance
+    /// VOICE & SOUND toggles (S1).
+    private(set) var earbudVoice = Settings.earbudVoice
+    private(set) var earconsOn = Settings.earcons
+    private(set) var wakeWord = Settings.wakeWord
     private(set) var microphoneDenied = false
     /// Stored, not computed: `CBManager.authorization` isn't observable, so
     /// the view would never notice a change. `refreshPermissions()` updates it.
@@ -92,7 +99,10 @@ final class AppModel {
     /// The production store: keys in the Keychain, the rest in Application Support.
     let store: any LoopStore = KeychainLoopStore()
     /// Every loop on this device: saved ones, the one on air, PAST.
-    var library = LoopLibrary()
+    /// Hands-free follows it: a new engine per loop on air, labels per edit.
+    var library = LoopLibrary() {
+        didSet { syncHandsFree() }
+    }
     /// The loop on air, nil when none is. Every payload is sealed with its
     /// key and the radios only link to its members; with no loop on air no
     /// transport runs (except an ended loop's grace, see `endGrace`).
@@ -101,6 +111,8 @@ final class AppModel {
     var startDraft: (name: String, template: LoopTemplate)?
     /// Where L2's and L4's BACK return.
     var subOrigin: Route = .noLoop
+    /// Where S1's BACK / RIDE returns.
+    var settingsOrigin: Route = .noLoop
     /// Until when an ended loop stays on air so its end spreads (spec §8).
     var endingUntil: Date?
     /// Loop end messages dropped because the starter didn't sign them.
@@ -175,7 +187,34 @@ final class AppModel {
     /// How long an unnamed newcomer waits for its name before "RIDER JOINED".
     private static let unnamedJoinDelay: Duration = .seconds(5)
     private let recorder = VoiceRecorder()
-    private let playback = PlaybackQueue(output: SystemAudioOutput())
+    private let playback: PlaybackQueue
+    /// The short UI sounds (Earcons board), muted by the Earcons toggle.
+    let earcons = EarconPlayer()
+    /// Earbud button + wake word for the loop on air.
+    let handsFree = HandsFree()
+    /// The loop the hands-free engine was built for; `nil` before launch.
+    @ObservationIgnored private var handsFreeLoop: LoopID??
+    /// The audio session category is set (launch done).
+    @ObservationIgnored private var sessionReady = false
+    /// Bumped per PTT press, so a press whose recorder starts late (after
+    /// hands-free let go of the mic) is dropped if it was released meanwhile.
+    @ObservationIgnored private var pttPress = 0
+
+    init() {
+        playback = PlaybackQueue(output: RogerAfterClips(inner: SystemAudioOutput(), earcons: earcons))
+        earcons.isEnabled = earconsOn
+        handsFree.onWindowOpened = { [weak self] in self?.earcons.play(.listenOpen) }
+        handsFree.onResult = { [weak self] in self?.handleVoice($0) }
+        handsFree.shouldOpenWindow = { [weak self] in
+            guard let self else { return false }
+            guard self.canTalk else {
+                self.earcons.play(.error)
+                self.log("NO RIDERS")
+                return false
+            }
+            return true
+        }
+    }
 
     /// No direct link means nothing can be sent, even while the roster still
     /// lists riders (they age out over up to 5 minutes).
@@ -187,10 +226,12 @@ final class AppModel {
         launched = true
         microphoneDenied = !(await AudioSetup.requestMicrophone())
         do {
-            try AudioSetup.configureSession()
+            try AudioSetup.configureSession(mixWithOthers: wakeMode)
         } catch {
             log("AUDIO SESSION ERROR")
         }
+        sessionReady = true
+        syncHandsFree()
         await loadLoop()
     }
 
@@ -211,6 +252,72 @@ final class AppModel {
         Settings.transportKind = kind
         if loop != nil { startTransport() }
         refreshPermissions()
+    }
+
+    /// Earbud button opens a voice command window.
+    func setEarbudVoice(_ on: Bool) {
+        guard on != earbudVoice else { return }
+        earbudVoice = on
+        Settings.earbudVoice = on
+        syncHandsFree()
+    }
+
+    func setEarcons(_ on: Bool) {
+        guard on != earconsOn else { return }
+        earconsOn = on
+        Settings.earcons = on
+        earcons.isEnabled = on
+    }
+
+    /// The wake word decides the session category (rule: set it only with
+    /// every engine stopped): ON mixes without ducking — the mic is live the
+    /// whole ride, so ducking would dip the music all ride — OFF ducks while
+    /// something sounds. So: stop all audio, re-apply, restart.
+    func setWakeWord(_ on: Bool) {
+        guard on != wakeWord else { return }
+        wakeWord = on
+        Settings.wakeWord = on
+        Task { await reapplySession() }
+    }
+
+    /// Wake listening can actually run (toggle on, OS has the engine).
+    private var wakeMode: Bool { wakeWord && HandsFree.isAvailable }
+
+    private func reapplySession() async {
+        pttUp()
+        await handsFree.stopAll()
+        earcons.stop()
+        do {
+            try AudioSetup.configureSession(mixWithOthers: wakeMode)
+        } catch {
+            log("AUDIO SESSION ERROR")
+        }
+        syncHandsFree()
+    }
+
+    /// One engine per loop on air (rebuilt when the loop changes), labels =
+    /// its six keys (live on edits), armed per the toggles.
+    func syncHandsFree() {
+        guard sessionReady else { return }
+        let id = loop?.loopId
+        let labels = presetKeys.map(\.label)
+        if handsFreeLoop != .some(id) {
+            handsFreeLoop = .some(id)
+            handsFree.rebuild(labels: labels)
+        } else {
+            handsFree.setLabels(labels)
+        }
+        handsFree.configure(active: id != nil, earbud: earbudVoice, wake: wakeWord)
+    }
+
+    /// S1 from Talk or L1; BACK returns there.
+    func openSettings() {
+        settingsOrigin = screen == .settings ? .noLoop : screen
+        route = .settings
+    }
+
+    func closeSettings() {
+        route = settingsOrigin
     }
 
     /// Takes effect immediately; the transport is left alone.
@@ -380,6 +487,7 @@ final class AppModel {
                 pendingJoins.removeValue(forKey: id)?.cancel()
                 announced.insert(id)
                 log("\(name.uppercased()) JOINED")
+                if loop != nil { earcons.play(.riderJoin) }
             } else if pendingJoins[id] == nil {
                 pendingJoins[id] = Task { [weak self] in
                     try? await Task.sleep(for: Self.unnamedJoinDelay)
@@ -394,6 +502,7 @@ final class AppModel {
             let name = lastNames.removeValue(forKey: id) ?? entry.name
             if announced.remove(id) != nil {
                 log("\((name ?? "RIDER").uppercased()) LOST")
+                if loop != nil { earcons.play(.riderLost) }
             }
         }
     }
@@ -403,22 +512,36 @@ final class AppModel {
         guard roster.contains(where: { $0.nodeId == id }), !announced.contains(id) else { return }
         announced.insert(id)
         log("\((lastNames[id] ?? "RIDER").uppercased()) JOINED")
+        if loop != nil { earcons.play(.riderJoin) }
     }
 
     // MARK: - Talk
 
+    /// PTT pressed: listen-open, then the mic — after hands-free has let go
+    /// of it (wake listening or an open window would be a second engine on
+    /// the same input). Released before the mic started: nothing is sent.
     func pttDown() {
         guard canTalk, ptt == .idle else { return }
-        do {
-            try recorder.start()
-        } catch {
-            return log("MIC ERROR")
-        }
+        pttPress += 1
+        let press = pttPress
         ptt = .recording(since: Date())
-        capTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(VoiceRecorder.maxSeconds))
-            guard !Task.isCancelled else { return }
-            self?.pttUp()
+        earcons.play(.listenOpen)
+        Task {
+            await handsFree.pauseForPTT()
+            guard press == pttPress, case .recording = ptt else { return }
+            do {
+                try recorder.start()
+            } catch {
+                ptt = .idle
+                handsFree.resumeAfterPTT()
+                earcons.play(.error)
+                return log("MIC ERROR")
+            }
+            capTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(VoiceRecorder.maxSeconds))
+                guard !Task.isCancelled else { return }
+                self?.pttUp()
+            }
         }
     }
 
@@ -426,11 +549,21 @@ final class AppModel {
         guard case .recording = ptt else { return }
         capTask?.cancel()
         ptt = .idle
-        let samples = recorder.stop()
+        pttPress += 1
+        let samples = recorder.isRecording ? recorder.stop() : []
+        handsFree.resumeAfterPTT()
         let seconds = Double(samples.count) / OpusCodec.sampleRate
         // No loop on air (it just ended): stop recording, send nothing.
-        guard seconds >= VoiceRecorder.minSeconds, loop != nil, let messenger else { return }
+        guard seconds >= VoiceRecorder.minSeconds, loop != nil else { return }
+        earcons.play(.roger)
+        sendClip(samples)
+    }
 
+    /// The clip path shared by PTT and a hands-free `.clip`: Opus, broadcast,
+    /// one LCD line with the delivery note.
+    private func sendClip(_ samples: [Float]) {
+        let seconds = Double(samples.count) / OpusCodec.sampleRate
+        guard let messenger else { return }
         Task {
             do {
                 let packets = try await Task.detached { try OpusCodec.encode(samples) }.value
@@ -438,23 +571,54 @@ final class AppModel {
                 let result = try await messenger.broadcast(.voiceClip, payload: payload)
                 let label = String(format: "YOU · %.1f S CLIP", seconds)
                 log(label + Self.deliveryNote(result))
+                if result.delivered == 0 { earcons.play(.error) }
             } catch {
                 log("YOU · CLIP NOT DELIVERED")
+                earcons.play(.error)
             }
+        }
+    }
+
+    /// A hands-free command window closed (earbud button or wake word).
+    private func handleVoice(_ result: CommandResult) {
+        switch result {
+        case .preset(let label):
+            guard let key = presetKeys.first(where: { $0.label == label }) else { return earcons.play(.error) }
+            send(key)
+        case .clip(let samples):
+            guard loop != nil, canTalk else {
+                earcons.play(.error)
+                return log("NO RIDERS")
+            }
+            guard Double(samples.count) / OpusCodec.sampleRate >= VoiceRecorder.minSeconds else {
+                return earcons.play(.error)
+            }
+            earcons.play(.roger)
+            sendClip(samples)
+        case .silence:
+            earcons.play(.error)
+            log("VOICE · NOTHING HEARD")
+        case .cancelled:
+            break
         }
     }
 
     func send(_ key: PresetKey) {
         let preset = TextPreset(key)
-        guard canTalk, let messenger else { return }
+        guard canTalk, let messenger else {
+            earcons.play(.error)
+            return log("NO RIDERS")
+        }
         Task {
             let result = try? await messenger.broadcast(.preset, payload: preset.payload)
             // Transport switched meanwhile: this send's bookkeeping is stale.
             guard self.messenger === messenger else { return }
             guard let result, result.delivered > 0 else {
                 if let result { pendingDeliveries[result.msgId] = nil }
+                earcons.play(.error)
                 return log("YOU · \(preset.label) · NOT DELIVERED", urgent: preset.urgent)
             }
+            earcons.play(.sent)
             let stamp = Self.stamp()
             let partial = result.delivered < result.attempted ? " · \(result.delivered)/\(result.attempted)" : ""
             let id = appendLine("\(stamp) YOU · \(preset.label)" + partial, urgent: preset.urgent)
