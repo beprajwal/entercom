@@ -147,6 +147,8 @@ final class AppModel {
             case .hello, .presence:
                 break
             }
+        case .rosterChanged:
+            break
         }
     }
 
