@@ -157,7 +157,7 @@ import Testing
         #expect(initial.last?.first?.segments(now: sim.clock.now) == 4)
         var seen = initial.count
 
-        for (advance, segments) in [(10.0, 2), (51.0, 1)] {
+        for (advance, segments) in [(15.0, 2), (46.0, 1)] {
             sim.advance(by: advance)
             await sim[1].messenger.tickPresence()
             let expected = seen + 1
@@ -295,5 +295,82 @@ import Testing
         // Without suppression node 4 would have sent node 5 a copy.
         let unsuppressed = try await run(threshold: .max)
         #expect(unsuppressed.filter { $0.from == 4 }.map(\.to) == [5])
+    }
+
+    // MARK: - Hop stability
+
+    /// Ticks every node's presence `ticks` times (10 s apart, all at once)
+    /// and checks after each that every roster shows the fewest hops, and
+    /// that no roster published in between showed anything else.
+    static func expectStableShortestHops(_ sim: MeshSim, ticks: Int = 4) async {
+        #expect(await sim.settle())
+        #expect(await sim.idle())
+        let expected = Dictionary(uniqueKeysWithValues: sim.nodes.map { node in
+            (node.number, sim.shortestHops(from: node.number).filter { $0.key != node.number })
+        })
+        func hops(_ entries: [RosterEntry]) -> [Int: Int] {
+            Dictionary(uniqueKeysWithValues: entries.map { (Int($0.nodeId.raw), $0.hops) })
+        }
+        var published: [Int: Int] = [:]
+        for tick in 1...ticks {
+            sim.advance(by: 10)
+            await withTaskGroup(of: Void.self) { group in
+                for node in sim.nodes { group.addTask { await node.messenger.tickPresence() } }
+            }
+            #expect(await sim.idle())
+            for node in sim.nodes {
+                let roster = hops(await node.messenger.currentRoster)
+                #expect(roster == expected[node.number], "tick \(tick), node \(node.number)")
+                let snapshots = rosterSnapshots(await node.events.events)
+                if tick == 1 {
+                    published[node.number] = snapshots.count
+                } else {
+                    // Every roster change since tick 1 still showed the fewest hops.
+                    for snapshot in snapshots.dropFirst(published[node.number] ?? 0) {
+                        #expect(hops(snapshot) == expected[node.number], "tick \(tick), node \(node.number)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Random relay delays for the hop tests: 20–80 ms rather than the full
+    /// 20–150 ms. With the full range, a copy the long way round can reach a
+    /// node and be relayed back to the middle node before the middle node's
+    /// own relay fires; the middle node then rightly skips that link, and
+    /// the far node genuinely hears only the long path that tick. Two such
+    /// ticks in a row outlast the 15 s grace — real behaviour, but a flaky
+    /// test. The narrower range keeps that out while the long way still often
+    /// wins the first-copy race (which is what made hops flap).
+    static let hopTestRelayDelay: @Sendable (Int) -> Duration = { _ in .milliseconds(Int.random(in: 20...80)) }
+
+    /// Ring of 5 with one slow link (2–3) and random relay delays: a relayed
+    /// copy the longer way round often beats the one over the slow link,
+    /// and must not displace the shorter path's hop count.
+    ///
+    /// The slow link (30 ms) stays well under the quickest 3-hop detour
+    /// (3 × 2 ms + 3 × 20 ms = 66 ms), so a node's *own* frame always crosses
+    /// it first; otherwise its neighbour could hear it the long way first,
+    /// never relay the direct copy, and the far node would genuinely see
+    /// only the longer path.
+    @Test func hopsStayAtTheShortestPathOnARing() async {
+        let sim = MeshSim(
+            count: 5, relayDelay: Self.hopTestRelayDelay,
+            linkDelay: { a, b in Set([a, b]) == [2, 3] ? .milliseconds(30) : .milliseconds(2) }
+        )
+        defer { sim.shutdown() }
+        sim.connectRing()
+        await Self.expectStableShortestHops(sim)
+    }
+
+    /// Line 1–2–3–4–5 with a chord 1–3 and random relay delays.
+    @Test func hopsStayAtTheShortestPathOnALineWithAChord() async {
+        let sim = MeshSim(
+            count: 5, relayDelay: Self.hopTestRelayDelay, linkDelay: { _, _ in .milliseconds(2) }
+        )
+        defer { sim.shutdown() }
+        sim.connectLine()
+        sim.connect(1, 3)
+        await Self.expectStableShortestHops(sim)
     }
 }

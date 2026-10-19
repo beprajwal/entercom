@@ -73,23 +73,34 @@ public struct Envelope: Equatable, Sendable {
         self.payload = payload
     }
 
-    public func encoded() throws -> Data {
-        guard payload.count <= Self.maxPayload else { throw EncodeError.payloadTooLarge(payload.count) }
-        var w = ByteWriter()
-        w.u8(Self.version)
-        w.u8(type.rawValue)
-        w.u8(ttl)
-        w.u8(flags)
-        w.u64(msgId)
-        w.u64(senderId.raw)
-        w.u64(timestampMillis)
-        w.u16(UInt16(payload.count))
-        w.u16(CRC16.ccittFalse(w.data))
-        w.bytes(payload)
-        return w.data
+    /// Builds the typed envelope from a decoded header of a known type.
+    /// Returns nil when `raw.rawType` isn't a `MessageType`.
+    public init?(_ raw: RawEnvelope) {
+        guard let type = MessageType(rawValue: raw.rawType) else { return nil }
+        self.init(
+            type: type, ttl: raw.ttl, flags: raw.flags, msgId: raw.msgId, senderId: raw.senderId,
+            timestampMillis: raw.timestampMillis, payload: raw.payload
+        )
     }
 
+    public func encoded() throws -> Data {
+        try RawEnvelope(
+            rawType: type.rawValue, ttl: ttl, flags: flags, msgId: msgId, senderId: senderId,
+            timestampMillis: timestampMillis, payload: payload
+        ).encoded()
+    }
+
+    /// Full decode: header checks plus a known `MessageType`.
     public static func decode(_ data: Data) throws -> Envelope {
+        let raw = try decodeHeader(data)
+        guard let envelope = Envelope(raw) else { throw DecodeError.unknownType(raw.rawType) }
+        return envelope
+    }
+
+    /// Permissive decode: checks length, CRC and version but accepts any
+    /// type byte. Lets a node dedup and relay message types added by newer
+    /// builds without understanding them.
+    public static func decodeHeader(_ data: Data) throws -> RawEnvelope {
         guard data.count >= headerSize else { throw DecodeError.tooShort }
         let header = [UInt8](data.prefix(headerSize))
         let storedCRC = UInt16(header[30]) << 8 | UInt16(header[31])
@@ -99,7 +110,6 @@ public struct Envelope: Equatable, Sendable {
         let version = r.u8()!
         guard version == Self.version else { throw DecodeError.unsupportedVersion(version) }
         let rawType = r.u8()!
-        guard let type = MessageType(rawValue: rawType) else { throw DecodeError.unknownType(rawType) }
         let ttl = r.u8()!
         let flags = r.u8()!
         let msgId = r.u64()!
@@ -109,9 +119,50 @@ public struct Envelope: Equatable, Sendable {
         _ = r.u16() // CRC, already checked
         guard r.remaining == length, let payload = r.bytes(length) else { throw DecodeError.lengthMismatch }
 
-        return Envelope(
-            type: type, ttl: ttl, flags: flags, msgId: msgId, senderId: NodeID(sender),
+        return RawEnvelope(
+            rawType: rawType, ttl: ttl, flags: flags, msgId: msgId, senderId: NodeID(sender),
             timestampMillis: timestamp, payload: payload
         )
+    }
+}
+
+/// An envelope whose type byte may be one this build doesn't know: the
+/// result of `Envelope.decodeHeader`. Same wire format as `Envelope`.
+public struct RawEnvelope: Equatable, Sendable {
+    public var rawType: UInt8
+    public var ttl: UInt8
+    public var flags: UInt8
+    public var msgId: UInt64
+    public var senderId: NodeID
+    public var timestampMillis: UInt64
+    public var payload: Data
+
+    public init(
+        rawType: UInt8, ttl: UInt8, flags: UInt8, msgId: UInt64,
+        senderId: NodeID, timestampMillis: UInt64, payload: Data
+    ) {
+        self.rawType = rawType
+        self.ttl = ttl
+        self.flags = flags
+        self.msgId = msgId
+        self.senderId = senderId
+        self.timestampMillis = timestampMillis
+        self.payload = payload
+    }
+
+    public func encoded() throws -> Data {
+        guard payload.count <= Envelope.maxPayload else { throw Envelope.EncodeError.payloadTooLarge(payload.count) }
+        var w = ByteWriter()
+        w.u8(Envelope.version)
+        w.u8(rawType)
+        w.u8(ttl)
+        w.u8(flags)
+        w.u64(msgId)
+        w.u64(senderId.raw)
+        w.u64(timestampMillis)
+        w.u16(UInt16(payload.count))
+        w.u16(CRC16.ccittFalse(w.data))
+        w.bytes(payload)
+        return w.data
     }
 }
