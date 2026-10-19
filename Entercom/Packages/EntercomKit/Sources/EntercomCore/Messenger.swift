@@ -84,6 +84,15 @@ public struct BroadcastResult: Sendable, Equatable {
 /// `.delivery` events. There are no retries: re-sending the same msgId
 /// can't get past nodes that already have it (dedup), so it would never
 /// reach a rider who missed it. Voice and control traffic stay best-effort.
+///
+/// **Store-and-forward.** Instead, every node keeps each reliable envelope
+/// it originates or delivers for `reliableRetention` (at most
+/// `reliableCapacity`), and when a link comes up it replays them, newest
+/// first and `replayPacing` apart, to that link only. A newly formed link is
+/// exactly when a rider cut off by a partition becomes reachable. Replayed
+/// frames are relays (`ttl − 1` from the stored ttl), so the receiver
+/// handles them like any frame: dedup drops what it has, and anything new
+/// is delivered, acked, stored and relayed on into its side of the mesh.
 public actor Messenger {
     /// TTL on our own broadcasts; also the radius of the mesh in hops.
     public static let defaultTTL: UInt8 = 8
@@ -93,6 +102,8 @@ public actor Messenger {
     public static let relayDelayRange: ClosedRange<Duration> = .milliseconds(20) ... .milliseconds(150)
     /// Wait between a link coming up and the (single, coalesced) presence it triggers.
     public static let defaultLinkUpPresenceDelay: Duration = .milliseconds(1500)
+    /// Gap between frames replayed to a newly linked neighbour.
+    public static let defaultReplayPacing: Duration = .milliseconds(10)
     /// How long reliable messages are tracked for ACKs: long enough for a
     /// rider who rode out of range to come back, short enough that a stale
     /// "hazard" isn't news.
@@ -132,6 +143,7 @@ public actor Messenger {
     private let presencePeriod: Duration
     private let linkUpPresenceDelay: Duration
     private let runsPresenceTimer: Bool
+    private let replayPacing: Duration
 
     private var peers: [LinkID: Peer] = [:]
     private var order: [LinkID] = []
@@ -143,6 +155,11 @@ public actor Messenger {
     private var roster: Roster
     /// What the last `rosterChanged` showed, to suppress no-op events.
     private var publishedRoster: [RosterSignature] = []
+    /// Reliable envelopes to replay on link-up, by msgId, with the ttl they
+    /// arrived with (`defaultTTL` for our own).
+    private var replayStore = ExpiringStore<RawEnvelope>(
+        capacity: Messenger.reliableCapacity, maxAge: Messenger.reliableRetention
+    )
     /// Our own reliable messages awaiting ACKs, by msgId.
     private var sentReliable = ExpiringStore<DeliveryTracking>(
         capacity: Messenger.reliableCapacity, maxAge: Messenger.reliableRetention
@@ -177,7 +194,8 @@ public actor Messenger {
         relayDelay: @escaping @Sendable () -> Duration = { Messenger.randomRelayDelay() },
         presenceInterval: Duration = Messenger.presenceInterval,
         linkUpPresenceDelay: Duration = Messenger.defaultLinkUpPresenceDelay,
-        runsPresenceTimer: Bool = true
+        runsPresenceTimer: Bool = true,
+        replayPacing: Duration = Messenger.defaultReplayPacing
     ) {
         self.nodeId = nodeId
         self.displayName = displayName
@@ -188,6 +206,7 @@ public actor Messenger {
         self.presencePeriod = presenceInterval
         self.linkUpPresenceDelay = linkUpPresenceDelay
         self.runsPresenceTimer = runsPresenceTimer
+        self.replayPacing = replayPacing
         roster = Roster(localNode: nodeId)
         (events, continuation) = AsyncStream.makeStream(of: MessengerEvent.self)
     }
@@ -237,7 +256,10 @@ public actor Messenger {
         let frame = try envelope.encoded()
         let now = monotonicSeconds()
         _ = dedup.insertIfNew(envelope.msgId, now: now)
-        if type.isReliable { track(envelope.msgId, now: now) }
+        if type.isReliable {
+            track(envelope.msgId, now: now)
+            store(RawEnvelope(envelope), now: now)
+        }
 
         let targets = order
         // A failed link is reported via the count, never retried.
@@ -267,11 +289,14 @@ public actor Messenger {
             if peers[info.id] == nil { order.append(info.id) }
             peers[info.id] = Peer(link: info.id)
             publishPeers()
+            // Snapshot now, so the catch-up is what we held when the link formed.
+            let replay = replayFrames(now: monotonicSeconds())
             // Fire-and-forget: awaiting it inline would stall every inbound
             // frame (on all links) behind this link's BLE backpressure.
             pendingTasks += 1
             Task {
                 await self.sendHello(to: info.id)
+                await self.replay(replay, to: info.id)
                 self.taskFinished()
             }
             scheduleLinkUpPresence()
@@ -344,7 +369,10 @@ public actor Messenger {
             publishRosterIfChanged()
             let from = peers[link] ?? Peer(link: link, nodeId: envelope.senderId)
             continuation.yield(.received(envelope, from: from))
-            if envelope.type.isReliable { sendAck(for: envelope.msgId) }
+            if envelope.type.isReliable {
+                store(raw, now: now)
+                sendAck(for: envelope.msgId)
+            }
         case .ack:
             guard let acked = try? Ack.decode(envelope.payload) else {
                 droppedFrames += 1
@@ -429,6 +457,34 @@ public actor Messenger {
         }
         guard let counts = counts ?? nil else { return }
         continuation.yield(.delivery(msgId: msgId, acked: counts.acked, expected: counts.expected))
+    }
+
+    /// Keeps a reliable envelope for replay, as it arrived (first copy wins).
+    private func store(_ envelope: RawEnvelope, now: TimeInterval) {
+        replayStore.insert(envelope.msgId, envelope, now: now)
+    }
+
+    /// Stored envelopes still within `reliableRetention`, newest first,
+    /// encoded as relays: `ttl − 1` from the stored ttl (capped like any
+    /// relay), skipping those whose ttl would reach 0.
+    private func replayFrames(now: TimeInterval) -> [Data] {
+        replayStore.newestFirst(now: now).compactMap { envelope in
+            guard envelope.ttl > 1 else { return nil }
+            var copy = envelope
+            copy.ttl = min(envelope.ttl, Self.defaultTTL) - 1
+            return try? copy.encoded()
+        }
+    }
+
+    /// Sends `frames` to `link` alone, `replayPacing` apart so a fresh BLE
+    /// link isn't hit with a burst. Stops if the link goes down meanwhile.
+    private func replay(_ frames: [Data], to link: LinkID) async {
+        for (index, frame) in frames.enumerated() {
+            if index > 0, replayPacing > .zero { try? await Task.sleep(for: replayPacing) }
+            guard peers[link] != nil else { return }
+            // Best-effort like a relay: the next link-up replays again.
+            try? await transport.send(frame, to: link)
+        }
     }
 
     /// Floods our ACK of `msgId` (implicitly to its original sender).
