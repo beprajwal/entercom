@@ -478,4 +478,66 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         try await Task.sleep(for: interval * 5)
         #expect(presenceCount() == afterStop)
     }
+
+    // MARK: - Hops and unknown types (scripted)
+
+    static func hops(of node: UInt64, in m: Messenger) async -> Int? {
+        await m.currentRoster.first { $0.nodeId == NodeID(node) }?.hops
+    }
+
+    @Test func directPeerIsOneHopWhateverTheRelayedTTL() async throws {
+        let (t, m, _) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1, l2], on: t, m))
+        t.emit(.frame(l1, try Self.frame(.hello, msgId: 1, sender: 9, ttl: 1)))
+        #expect(await eventually { await m.currentPeers.first { $0.link == l1 }?.nodeId == NodeID(9) })
+        // Node 9's message reaching us the long way round (4 hops).
+        t.emit(.frame(l2, try Self.frame(msgId: 600, sender: 9, ttl: 5)))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(await Self.hops(of: 9, in: m) == 1)
+    }
+
+    @Test func duplicateOverAShorterPathLowersHops() async throws {
+        let (t, m, _) = Self.scripted(relayDelay: .milliseconds(100))
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1, l2], on: t, m))
+        t.emit(.frame(l1, try Self.frame(msgId: 601, sender: 7, ttl: 5))) // 4 hops, first
+        t.emit(.frame(l2, try Self.frame(msgId: 601, sender: 7, ttl: 7))) // 2 hops, duplicate
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(await Self.hops(of: 7, in: m) == 2)
+    }
+
+    /// A frame of a type this build doesn't know (from a newer build).
+    static func unknownFrame(type: UInt8 = 9, msgId: UInt64, sender: UInt64, ttl: UInt8 = 8) throws -> Data {
+        try RawEnvelope(
+            rawType: type, ttl: ttl, flags: 0, msgId: msgId, senderId: NodeID(sender),
+            timestampMillis: 1234, payload: Data([0xCA, 0xFE])
+        ).encoded()
+    }
+
+    @Test func unknownTypesAreRelayedButNotDelivered() async throws {
+        let (t, m, rec) = Self.scripted()
+        let l1 = LinkID("L1"), l2 = LinkID("L2")
+        #expect(await Self.up([l1, l2], on: t, m))
+        let frame = try Self.unknownFrame(msgId: 700, sender: 9, ttl: 6)
+        t.emit(.frame(l1, frame))
+        t.emit(.frame(l1, frame)) // duplicate: deduplicated like any message
+
+        #expect(await idle(m) { t.emittedFrames })
+        let relayed = t.sent.filter { MeshSim.msgId(of: $0.frame) == 700 }
+        #expect(relayed.map(\.link) == [l2])
+        let raw = try #require(relayed.first.map { try Envelope.decodeHeader($0.frame) })
+        #expect(raw.rawType == 9)
+        #expect(raw.ttl == 5)
+        #expect(raw.senderId == NodeID(9))
+        #expect(raw.timestampMillis == 1234)
+        #expect(raw.payload == Data([0xCA, 0xFE]))
+
+        #expect(Self.received(await rec.events).isEmpty)
+        #expect(await m.droppedFrames == 0)
+        // Heard is heard: the sender shows in the roster (nameless until its presence).
+        let entry = try #require(await m.currentRoster.first { $0.nodeId == NodeID(9) })
+        #expect(entry.name == nil)
+        #expect(entry.hops == 3)
+    }
 }
