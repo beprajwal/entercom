@@ -21,6 +21,36 @@ import Testing
         #expect(MPCDiscovery.tag(fromContext: Data([1, 2, 3, 4])) == 0x0102_0304)
         #expect(MPCDiscovery.tag(fromContext: nil) == nil)
     }
+
+    static let ours = LoopTags { _ in [0xAAAA_0001, 0xAAAA_0000, 0xAAAA_0002] }
+
+    @Test func onlyTheLowerNodeInvitesAndOnlyWithinTheLoop() {
+        let us = NodeID(0x50)
+        let higher = MPCDiscovery.info(node: NodeID(0x70), tag: 0xAAAA_0001)
+        #expect(MPCDiscovery.invitee(us: us, info: higher, tags: Self.ours) == NodeID(0x70))
+        // Yesterday's tag still counts.
+        #expect(MPCDiscovery.invitee(us: us, info: MPCDiscovery.info(node: NodeID(0x70), tag: 0xAAAA_0000), tags: Self.ours)
+            == NodeID(0x70))
+        // The lower node invites; we wait for it.
+        #expect(MPCDiscovery.invitee(us: us, info: MPCDiscovery.info(node: NodeID(0x10), tag: 0xAAAA_0001), tags: Self.ours) == nil)
+        // Another loop, an untagged phone, or no node at all.
+        #expect(MPCDiscovery.invitee(us: us, info: MPCDiscovery.info(node: NodeID(0x70), tag: 0xBBBB), tags: Self.ours) == nil)
+        #expect(MPCDiscovery.invitee(us: us, info: MPCDiscovery.info(node: NodeID(0x70), tag: nil), tags: Self.ours) == nil)
+        #expect(MPCDiscovery.invitee(us: us, info: ["loop": "aaaa0001"], tags: Self.ours) == nil)
+        #expect(MPCDiscovery.invitee(us: us, info: nil, tags: nil) == nil)
+        // Untagged radios link to untagged peers only.
+        #expect(MPCDiscovery.invitee(us: us, info: MPCDiscovery.info(node: NodeID(0x70), tag: nil), tags: nil) == NodeID(0x70))
+        #expect(MPCDiscovery.invitee(us: us, info: higher, tags: nil) == nil)
+    }
+
+    @Test func invitationsAreAcceptedOnlyWithOneOfOurTags() {
+        #expect(MPCDiscovery.acceptsInvitation(context: MPCDiscovery.context(tag: 0xAAAA_0002), tags: Self.ours))
+        #expect(!MPCDiscovery.acceptsInvitation(context: MPCDiscovery.context(tag: 0xBBBB_0001), tags: Self.ours))
+        #expect(!MPCDiscovery.acceptsInvitation(context: nil, tags: Self.ours))
+        #expect(!MPCDiscovery.acceptsInvitation(context: Data([1, 2, 3]), tags: Self.ours))
+        #expect(MPCDiscovery.acceptsInvitation(context: nil, tags: nil))
+        #expect(!MPCDiscovery.acceptsInvitation(context: MPCDiscovery.context(tag: 1), tags: nil))
+    }
 }
 
 @Suite struct PairingDiscoveryTests {
