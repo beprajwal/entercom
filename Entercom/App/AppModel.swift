@@ -58,7 +58,9 @@ final class AppModel {
     private let recorder = VoiceRecorder()
     private let playback = PlaybackQueue(output: SystemAudioOutput())
 
-    var canTalk: Bool { !roster.isEmpty }
+    /// No direct link means nothing can be sent, even while the roster still
+    /// lists riders (they age out over up to 5 minutes).
+    var canTalk: Bool { !peers.isEmpty }
 
     /// Runs once; `.task` can fire again when the window reappears.
     func launch() async {
