@@ -33,9 +33,12 @@ import Observation
 /// measured in the field). With wake mode off, the mic runs only during a
 /// command window.
 ///
-/// **Audio session.** The app sets the category once at launch
-/// (`AudioSetup.configureSession()`); this engine only activates the
-/// session and never changes the category — doing so stops running engines.
+/// **Audio session.** The app sets the category (`AudioSetup.configureSession()`)
+/// at launch and only with every engine stopped; this engine only activates
+/// the session and never changes the category — doing so stops running
+/// engines. It doesn't know EntercomVoice's session holds: the app takes one
+/// while `state` is anything but idle / failed, so playback going idle never
+/// deactivates the session under the live mic.
 @available(iOS 26.0, macOS 26.0, *)
 @MainActor
 @Observable
@@ -82,6 +85,11 @@ public final class HandsFreeEngine {
 
     /// Input level of the latest mic buffer (0…1); poll for a meter.
     public var level: Float { pipeline?.level ?? 0 }
+
+    /// When the open command window closes by itself if nothing more is
+    /// heard (`ProcessInfo.systemUptime` seconds); nil with no window open.
+    /// Moves as words arrive. Not observable — poll it for a countdown.
+    public var windowDeadline: TimeInterval? { listener?.window.nextDeadline }
 
     @ObservationIgnored private var matcher: KeyMatcher
     @ObservationIgnored private let detector: WakeWordDetector
