@@ -20,6 +20,9 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
     /// Bumped on every schedule; a completion from an older schedule (one we
     /// stopped to resume elsewhere) is ignored.
     private var scheduleID = 0
+    /// Whether this output holds the audio session (from the first sound of
+    /// a run until the queue goes idle).
+    private var holdingSession = false
 
     public override init() {
         super.init()
@@ -95,7 +98,7 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
 
     public func playClip(_ samples: [Float], from frame: Int, onFinish: @escaping @MainActor () -> Void) {
         guard let buffer = Self.buffer(samples, from: frame) else { return onFinish() }
-        AudioSetup.beginDucking()
+        holdSession()
         if !engine.isRunning {
             do { try engine.start() } catch { return onFinish() }
         }
@@ -168,15 +171,26 @@ public final class SystemAudioOutput: NSObject, AudioOutput {
 
     public func speak(_ text: String, onFinish: @escaping @MainActor () -> Void) {
         speechDone = onFinish
-        AudioSetup.beginDucking()
+        holdSession()
         synthesizer.speak(AVSpeechUtterance(string: text))
     }
 
     public func playbackDidBecomeIdle() {
-        // A running engine counts as session I/O: deactivating would stop it
-        // with a busy error anyway. `playClip` restarts it.
+        // A running engine counts as session I/O: stop it before giving the
+        // session back. `playClip` restarts it.
         engine.stop()
-        AudioSetup.endDucking()
+        guard holdingSession else { return }
+        holdingSession = false
+        AudioSetup.release()
+    }
+
+    private func holdSession() {
+        if holdingSession {
+            AudioSetup.activate() // a call or Siri may have deactivated it
+        } else {
+            holdingSession = true
+            AudioSetup.acquire()
+        }
     }
 }
 
@@ -197,64 +211,77 @@ extension SystemAudioOutput: AVSpeechSynthesizerDelegate {
 }
 
 /// Platform audio setup and permissions.
+///
+/// **Session holds.** Every part that sounds or listens — clip playback,
+/// earcons, the PTT recorder, the app's hands-free listener — takes a hold
+/// on the session while it is busy (`acquire()`) and gives it back when done
+/// (`release()`). The session is active while any hold is outstanding, and
+/// is deactivated (bringing the rider's ducked music back up) only when the
+/// last hold goes: deactivating stops all running I/O even as it reports
+/// busy, so no part may deactivate under another's live engine or mic.
 public enum AudioSetup {
     /// iOS: record + play together (`.default` mode), Bluetooth
-    /// headphones allowed, speaker by default, mixing with the rider's
-    /// music (ducked only while something plays — see `beginDucking`). Mode is `.default`, not
+    /// headphones allowed, speaker by default. Mode is `.default`, not
     /// `.voiceChat`: voice-chat mode routes like a phone call (mono call
     /// speaker at call volume — found on device), and its echo cancellation
     /// isn't used by AVAudioEngine without `setVoiceProcessingEnabled` anyway.
+    ///
+    /// `mixWithOthers: false` (default) ducks the rider's music while the
+    /// session is active — i.e. only while something plays or the mic is live.
+    /// `true` (wake word on: the mic is live the whole ride) mixes without
+    /// ducking, or the music would stay dipped for the whole ride.
+    ///
+    /// Set it at launch, and again only with every engine stopped: changing
+    /// the category while an engine runs posts AVAudioEngineConfigurationChange,
+    /// which stops the engine and silently cuts the clip that just started.
+    /// Ducking itself comes from *activation* alone (see the holds above).
     /// macOS needs no session.
-    public static func configureSession() throws {
+    public static func configureSession(mixWithOthers: Bool = false) throws {
         #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
         // A mixable session may reactivate from the background while the
-        // rider's music plays (a non-mixable one is refused). The category is
-        // set once and never changed again: changing it while an engine runs
-        // posts AVAudioEngineConfigurationChange, which stops the engine and
-        // silently cuts the clip that just started. Ducking therefore comes
-        // from *activation* alone — the session is active only while a sound
-        // plays or the mic is live, and is left inactive here at launch.
+        // rider's music plays (a non-mixable one is refused); both option
+        // sets below are mixable.
+        let session = AVAudioSession.sharedInstance()
+        var options: AVAudioSession.CategoryOptions = [.allowBluetoothA2DP, .defaultToSpeaker]
+        options.insert(mixWithOthers ? .mixWithOthers : .duckOthers)
         try session.setCategory(.playAndRecord, mode: .default, options: options)
         #endif
     }
 
     /// Re-activates the session after an interruption ends (the system
-    /// leaves it inactive). macOS has no session.
-    public static func activate() {
+    /// leaves it inactive) — only if something still holds it, so an idle
+    /// app doesn't keep the music ducked. macOS has no session.
+    @MainActor public static func activate() {
+        #if os(iOS)
+        guard holds > 0 else { return }
+        try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
+    }
+
+    /// Outstanding session holds (see the type's doc).
+    @MainActor public private(set) static var holds = 0
+
+    /// Whether anything holds the session (a sound playing, a mic live).
+    @MainActor public static var isHeld: Bool { holds > 0 }
+
+    /// Takes a hold and (re-)activates the session — a call, Siri or the
+    /// last `release` may have left it inactive. Under `.duckOthers` this
+    /// dips the rider's music. Pair every call with one `release()`.
+    @MainActor public static func acquire() {
+        holds += 1
         #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
     }
 
-    /// Set by `VoiceRecorder` while the mic is live, so `endDucking` never
-    /// deactivates under it: deactivating stops running I/O even as it
-    /// reports busy, which would cut the PTT recording.
-    @MainActor static var recorderRunning = false
-
-    #if os(iOS)
-    /// `.duckOthers` implies mixing; it only dims other audio while our
-    /// session is active.
-    private static let options: AVAudioSession.CategoryOptions =
-        [.allowBluetoothA2DP, .defaultToSpeaker, .duckOthers]
-    #endif
-
-    /// Before each sound: dip the rider's music and (re-)activate — a call,
-    /// Siri or `endDucking` may have left the session inactive. macOS no-op.
-    @MainActor static func beginDucking() {
+    /// Gives a hold back. The last one deactivates the session (with
+    /// `.notifyOthersOnDeactivation`, so the rider's music comes back up).
+    @MainActor public static func release() {
+        guard holds > 0 else { return }
+        holds -= 1
+        guard holds == 0 else { return }
         #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(true)
-        #endif
-    }
-
-    /// When the queue runs dry: deactivating (with
-    /// `.notifyOthersOnDeactivation`) brings the rider's music back up. Skipped or failed while recording — the music just
-    /// stays ducked until the next idle. macOS no-op.
-    @MainActor static func endDucking() {
-        #if os(iOS)
-        guard !recorderRunning else { return }
-        let session = AVAudioSession.sharedInstance()
-        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         #endif
     }
 
