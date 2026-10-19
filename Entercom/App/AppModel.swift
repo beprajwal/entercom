@@ -23,7 +23,10 @@ final class AppModel {
         case recording(since: Date)
     }
 
+    /// Direct links only; transport status, not the rider list.
     private(set) var peers: [Peer] = []
+    /// Every rider reachable across the mesh, with hop count and signal age.
+    private(set) var roster: [RosterEntry] = []
     private(set) var traffic: [TrafficLine] = []
     private(set) var ptt: PTT = .idle
     private(set) var transportKind = Settings.transportKind
@@ -47,7 +50,7 @@ final class AppModel {
     private let recorder = VoiceRecorder()
     private let playback = PlaybackQueue(output: SystemAudioOutput())
 
-    var canTalk: Bool { !peers.isEmpty }
+    var canTalk: Bool { !roster.isEmpty }
 
     /// Runs once; `.task` can fire again when the window reappears.
     func launch() async {
@@ -85,6 +88,7 @@ final class AppModel {
         transport?.stop()
         eventTask?.cancel()
         peers = []
+        roster = []
 
         let transport: Transport = switch transportKind {
         case .ble: BLETransport(nodeId: nodeId)
@@ -123,7 +127,7 @@ final class AppModel {
         case .peersChanged(let peers):
             self.peers = peers
         case .received(let envelope, let from):
-            let who = (from.name ?? "RIDER").uppercased()
+            let who = Self.callSign(for: envelope.senderId, relayedBy: from, roster: roster)
             switch envelope.type {
             case .preset:
                 guard let preset = try? Preset.decode(envelope.payload) else { return }
@@ -147,8 +151,28 @@ final class AppModel {
             case .hello, .presence:
                 break
             }
-        case .rosterChanged:
-            break
+        case .rosterChanged(let entries):
+            announceRosterChanges(from: roster, to: entries)
+            roster = entries
+        }
+    }
+
+    /// `from` is the relaying neighbour, not the originator: name the sender
+    /// from the roster, and trust `from.name` only when it is the sender.
+    private static func callSign(for sender: NodeID, relayedBy from: Peer, roster: [RosterEntry]) -> String {
+        let name = roster.first { $0.nodeId == sender }?.name
+            ?? (from.nodeId == sender ? from.name : nil)
+        return (name ?? "RIDER").uppercased()
+    }
+
+    private func announceRosterChanges(from old: [RosterEntry], to new: [RosterEntry]) {
+        let oldIds = Set(old.map(\.nodeId))
+        let newIds = Set(new.map(\.nodeId))
+        for entry in new where !oldIds.contains(entry.nodeId) {
+            log("\((entry.name ?? "RIDER").uppercased()) JOINED")
+        }
+        for entry in old where !newIds.contains(entry.nodeId) {
+            log("\((entry.name ?? "RIDER").uppercased()) LOST")
         }
     }
 
