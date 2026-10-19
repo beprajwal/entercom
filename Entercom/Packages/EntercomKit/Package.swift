@@ -13,14 +13,19 @@ let package = Package(
         .library(name: "EntercomBLE", targets: ["EntercomBLE"]),
         .library(name: "EntercomMPC", targets: ["EntercomMPC"]),
         .library(name: "EntercomVoice", targets: ["EntercomVoice"]),
+        .library(name: "EntercomLoop", targets: ["EntercomLoop"]),
     ],
     targets: [
         .target(name: "EntercomCore"),
         .target(name: "EntercomBLE", dependencies: ["EntercomCore"]),
         .target(name: "EntercomMPC", dependencies: ["EntercomCore"]),
         .target(name: "EntercomVoice", dependencies: ["EntercomCore"]),
+        // Loops & security (M3): CryptoKit, CommonCrypto, Security, CoreImage.
+        // Its own target so Core stays Foundation-only.
+        .target(name: "EntercomLoop", dependencies: ["EntercomCore"]),
         .testTarget(name: "EntercomCoreTests", dependencies: ["EntercomCore"]),
         .testTarget(name: "EntercomBLETests", dependencies: ["EntercomBLE"]),
         .testTarget(name: "EntercomVoiceTests", dependencies: ["EntercomVoice"]),
+        .testTarget(name: "EntercomLoopTests", dependencies: ["EntercomLoop"]),
     ]
 )
