@@ -167,8 +167,18 @@ public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
     // MARK: - Queue-confined helpers (call only on `queue`)
 
     /// A fresh session for one connection attempt; the transport is its delegate.
+    ///
+    /// No MPC encryption (`.none`): this transport only runs with a loop on
+    /// air, and every frame on it is a Messenger envelope whose payload
+    /// `LoopCipher` seals (hellos included) and whose header it
+    /// authenticates. DTLS on top adds nothing for the payload and costs a
+    /// handshake on every connect — seconds on a fresh link, the slow peer
+    /// link seen after a QR join. What stays visible either way to someone
+    /// on the same radio is what BLE shows too: envelope headers (node IDs,
+    /// message types, sizes, timing). Both ends must agree: a peer still on
+    /// a `.required` build won't connect over MPC (BLE still links it).
     private func makeSession() -> MCSession {
-        let session = MCSession(peer: me, securityIdentity: nil, encryptionPreference: .required)
+        let session = MCSession(peer: me, securityIdentity: nil, encryptionPreference: .none)
         session.delegate = self
         return session
     }
