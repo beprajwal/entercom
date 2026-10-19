@@ -31,6 +31,7 @@ final class AppModel {
     private(set) var ptt: PTT = .idle
     private(set) var transportKind = Settings.transportKind
     private(set) var displayName = Settings.displayName
+    private(set) var appearance = Settings.appearance
     private(set) var microphoneDenied = false
     /// Stored, not computed: `CBManager.authorization` isn't observable, so
     /// the view would never notice a change. `refreshPermissions()` updates it.
@@ -90,6 +91,13 @@ final class AppModel {
         Settings.displayName = newName
         Settings.transportKind = kind
         startTransport()
+    }
+
+    /// Takes effect immediately; the transport is left alone.
+    func setAppearance(_ mode: AppearanceMode) {
+        guard mode != appearance else { return }
+        appearance = mode
+        Settings.appearance = mode
     }
 
     // MARK: - Transport lifecycle
