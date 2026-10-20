@@ -1,0 +1,55 @@
+Android/app/src/main/AndroidManifest.xml
+  s_71473cd8bef31b::t_0b21235cc2e9e0 27-28,31
+Android/app/src/main/java/com/beprajwal/entercom/MainActivity.kt
+  s_71473cd8bef31b::t_279ad38117f0d4 32
+Android/app/src/main/java/com/beprajwal/entercom/OnAirService.kt
+  s_71473cd8bef31b::t_19e0204814447b 313
+Android/app/src/main/res/drawable/ic_entercom_foreground.xml
+  s_71473cd8bef31b::t_dc6256dbbaeeec 1-14
+Android/app/src/main/res/drawable/ic_entercom_monochrome.xml
+  s_71473cd8bef31b::t_3d83d07ffe2329 1-14
+Android/app/src/main/res/drawable/ic_entercom_splash.xml
+  s_71473cd8bef31b::t_3ad4a6ed0a1b93 1-14
+Android/app/src/main/res/drawable/ic_entercom_status.xml
+  s_71473cd8bef31b::t_0a127b8db4d986 1-12
+Android/app/src/main/res/mipmap-anydpi/ic_launcher.xml
+  s_71473cd8bef31b::t_f961ed7f7ba091 1-6
+Android/app/src/main/res/values-night/colors.xml
+  s_71473cd8bef31b::t_80a5629ca2d274 1-2
+Android/app/src/main/res/values-night/themes.xml
+  s_71473cd8bef31b::t_ca4d3ca9874ad0 1-12
+Android/app/src/main/res/values/colors.xml
+  s_71473cd8bef31b::t_de78a76cb0e8d9 3-4
+Android/app/src/main/res/values/themes.xml
+  s_71473cd8bef31b::t_cac22c092168aa 4-10
+Android/app/src/test/java/com/beprajwal/entercom/BrandResourcesTest.kt
+  s_71473cd8bef31b::t_2626108381ca6e 1-72
+Android/app/src/main/java/com/beprajwal/entercom/app/screens/NoLoopScreen.kt
+  s_36ec2685cb0eef::t_ee1ca8742a7117 34
+Android/app/src/main/res/drawable/ic_entercom_mark.xml
+  s_36ec2685cb0eef::t_de644406d6eee4 2-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "39a28649df41d960746611115c82e7fd90c58647",
+  "prompts": {},
+  "sessions": {
+    "s_36ec2685cb0eef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a15990-328d-7563-b573-389798d22bcd",
+        "model": "unknown"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    },
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
