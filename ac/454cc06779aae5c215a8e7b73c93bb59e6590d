@@ -1,0 +1,39 @@
+Android/app/build.gradle.kts
+  s_71473cd8bef31b::t_c84b5ebed4a882 24-31,49,53-54
+Android/app/src/main/AndroidManifest.xml
+  s_71473cd8bef31b::t_b26abfbe635456 12-17
+Android/app/src/main/java/com/beprajwal/entercom/OnAir.kt
+  s_71473cd8bef31b::t_26c90964247b39 1-60
+Android/app/src/test/java/com/beprajwal/entercom/FakeBleRadio.kt
+  s_71473cd8bef31b::t_f063319b28426e 1-149
+Android/app/src/test/java/com/beprajwal/entercom/OnAirServiceTest.kt
+  s_71473cd8bef31b::t_72ec1e696fc72d 1-259
+Android/app/src/test/java/com/beprajwal/entercom/OnAirStackTest.kt
+  s_71473cd8bef31b::t_413d3a7ab30afe 1-103
+Android/app/src/main/java/com/beprajwal/entercom/OnAirService.kt
+  s_e465a46da3dfcd::t_7154fa548007fe 3-6,9-10,12-55,58-195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ac454cc06779aae5c215a8e7b73c93bb59e6590d",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    },
+    "s_e465a46da3dfcd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a159bc-8319-7311-b517-24e5aa8c071b",
+        "model": "unknown"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

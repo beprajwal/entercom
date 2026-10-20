@@ -1,0 +1,21 @@
+Android/ble/src/main/java/com/beprajwal/entercom/ble/BleTransport.kt
+  s_71473cd8bef31b::t_9b6d83fa883f18 36-48,84-85,88-151,156,158,167-170,172,180,222,228,249,267,297-298,312-313,338,357-360,362,364,369,390,406,414,418,431-432,437
+Android/ble/src/test/java/com/beprajwal/entercom/ble/BleTransportTest.kt
+  s_71473cd8bef31b::t_97b3cd2f5dde0c 711-850
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4f58f5bbc53e97cfe52f8df483e7688bf7c929aa",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

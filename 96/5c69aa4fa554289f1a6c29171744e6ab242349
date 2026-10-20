@@ -1,0 +1,19 @@
+Android/ble/src/main/java/com/beprajwal/entercom/ble/android/AndroidBleRadio.kt
+  s_71473cd8bef31b::t_f186f61899526d 503
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "965c69aa4fa554289f1a6c29171744e6ab242349",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

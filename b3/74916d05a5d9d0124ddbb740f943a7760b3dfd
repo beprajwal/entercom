@@ -1,0 +1,21 @@
+Android/app/src/main/java/com/beprajwal/entercom/TalkReducer.kt
+  s_71473cd8bef31b::t_e9ad68650de515 1-114
+Android/app/src/test/java/com/beprajwal/entercom/TalkReducerTest.kt
+  s_71473cd8bef31b::t_4fb21121a8cb14 1-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b374916d05a5d9d0124ddbb740f943a7760b3dfd",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

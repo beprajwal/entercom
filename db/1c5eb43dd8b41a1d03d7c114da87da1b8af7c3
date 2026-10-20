@@ -1,0 +1,27 @@
+Android/README.md
+  s_71473cd8bef31b::t_3cb22663dbc01e 49-50
+Makefile
+  s_71473cd8bef31b::t_c9ffc93b0331ab 109-111
+README.md
+  s_71473cd8bef31b::t_e00c401658f415 58
+docs/superpowers/plans/2026-10-20-android-a3.md
+  s_71473cd8bef31b::t_e2cbd94e217f61 49-50,58,63-64,72-75,83-85,93-94,114,122-124,132-134,142-144,152,194-198,206-208,216-218,226-228,238-242,250-255,261-266,318,367,375-377
+docs/superpowers/specs/2026-10-20-android-design.md
+  s_71473cd8bef31b::t_aca8822661888e 148,273
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "db1c5eb43dd8b41a1d03d7c114da87da1b8af7c3",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

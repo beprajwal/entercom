@@ -1,0 +1,21 @@
+Android/app/src/main/java/com/beprajwal/entercom/MainActivity.kt
+  s_71473cd8bef31b::t_4afcfaa01d0bcc 40-41,44-47,54,70-74,120-123,147,154-170,172,176,186
+Android/app/src/test/java/com/beprajwal/entercom/MainActivityTest.kt
+  s_71473cd8bef31b::t_4f3ac12c46dc12 3-7,11-15,21,24-28,46-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8b56cffd04a200ea6f876f81b92d9c7accc992b6",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

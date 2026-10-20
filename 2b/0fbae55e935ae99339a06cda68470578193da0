@@ -1,0 +1,25 @@
+Android/ble/src/main/java/com/beprajwal/entercom/ble/BleRadio.kt
+  s_71473cd8bef31b::t_9eb03f755c6bc1 73-79
+Android/ble/src/main/java/com/beprajwal/entercom/ble/BleTransport.kt
+  s_71473cd8bef31b::t_3f2b437852fdc7 113-122
+Android/ble/src/test/java/com/beprajwal/entercom/ble/BleTransportTest.kt
+  s_71473cd8bef31b::t_b76e70b2dd1912 825-832
+Android/ble/src/test/java/com/beprajwal/entercom/ble/FakeBleRadio.kt
+  s_71473cd8bef31b::t_11af9294f9de8d 71-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2b0fbae55e935ae99339a06cda68470578193da0",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

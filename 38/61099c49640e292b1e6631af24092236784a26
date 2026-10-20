@@ -1,0 +1,21 @@
+Android/ble/src/test/java/com/beprajwal/entercom/ble/BlePolicySim.kt
+  s_cc7d6cfac4ebeb::t_c1c86c5b25a9c5 1-144
+Android/ble/src/test/java/com/beprajwal/entercom/ble/BlePolicySimTest.kt
+  s_cc7d6cfac4ebeb::t_017c9f83c19179 1-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3861099c49640e292b1e6631af24092236784a26",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

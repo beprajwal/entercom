@@ -1,0 +1,39 @@
+Android/settings.gradle.kts
+  s_71473cd8bef31b::t_bceffd2eb80007 21-23
+Android/voice/build.gradle.kts
+  s_71473cd8bef31b::t_3161dc06644e22 1-54
+Android/voice/src/androidTest/java/com/beprajwal/entercom/voice/OpusCodecDeviceTest.kt
+  s_71473cd8bef31b::t_3b1b6e9f638a15 1-117
+Android/voice/src/main/java/com/beprajwal/entercom/voice/Decimate3.kt
+  s_71473cd8bef31b::t_20863621a11f38 1-25
+Android/voice/src/main/java/com/beprajwal/entercom/voice/OpusToc.kt
+  s_71473cd8bef31b::t_bd9fa9dc4f74fd 1-22
+Android/voice/src/main/java/com/beprajwal/entercom/voice/Signals.kt
+  s_71473cd8bef31b::t_427f1ad349859a 1-60
+Android/voice/src/main/java/com/beprajwal/entercom/voice/android/OpusCodec.kt
+  s_71473cd8bef31b::t_23bd3df947bc4a 1-165
+Android/voice/src/test/java/com/beprajwal/entercom/voice/Decimate3Test.kt
+  s_71473cd8bef31b::t_42d32c8707ba46 1-21
+Android/voice/src/test/java/com/beprajwal/entercom/voice/OpusTocTest.kt
+  s_71473cd8bef31b::t_672156d249751b 1-18
+Android/voice/src/test/java/com/beprajwal/entercom/voice/SignalsTest.kt
+  s_71473cd8bef31b::t_0600a6ac6f892f 1-29
+Entercom/Packages/EntercomKit/Tests/EntercomVoiceTests/OpusCodecTests.swift
+  s_71473cd8bef31b::t_de3fc2531297f8 1,36-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "66c50c96096184ccac2e39d40dcceaa80f8f4648",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

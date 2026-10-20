@@ -1,0 +1,49 @@
+Android/app/build.gradle.kts
+  s_71473cd8bef31b::t_dd44c8afab3f99 1-46
+Android/app/src/main/AndroidManifest.xml
+  s_71473cd8bef31b::t_91484f122e2062 1-41
+Android/app/src/main/java/com/beprajwal/entercom/AndroidLogSink.kt
+  s_71473cd8bef31b::t_6c5920c7e4952b 1-10
+Android/app/src/main/java/com/beprajwal/entercom/App.kt
+  s_71473cd8bef31b::t_9be8a2a167dd1f 1-11
+Android/app/src/main/java/com/beprajwal/entercom/MainActivity.kt
+  s_71473cd8bef31b::t_76d759651400ec 1-6
+Android/app/src/main/java/com/beprajwal/entercom/NodeIdStore.kt
+  s_71473cd8bef31b::t_cd24ea2e7063ff 1-25
+Android/app/src/main/java/com/beprajwal/entercom/OnAirService.kt
+  s_71473cd8bef31b::t_b6d6ba34e371da 1-10
+Android/app/src/main/java/com/beprajwal/entercom/Permissions.kt
+  s_71473cd8bef31b::t_898bab6f6520dc 1-18
+Android/app/src/main/res/drawable/ic_launcher.xml
+  s_71473cd8bef31b::t_a7290b27b6aca6 1-15
+Android/app/src/main/res/values/colors.xml
+  s_71473cd8bef31b::t_b4465c15ecff0e 1-4
+Android/app/src/main/res/values/strings.xml
+  s_71473cd8bef31b::t_72b9c5313d24c1 1-4
+Android/app/src/main/res/values/themes.xml
+  s_71473cd8bef31b::t_c072489b71d3bf 1-6
+Android/app/src/main/res/xml/data_extraction_rules.xml
+  s_71473cd8bef31b::t_81edc63e5c187a 1-26
+Android/app/src/test/java/com/beprajwal/entercom/NodeIdStoreTest.kt
+  s_71473cd8bef31b::t_31053eac4ee068 1-72
+Android/app/src/test/resources/robolectric.properties
+  s_71473cd8bef31b::t_aa5c6a1848d4f5 1
+Android/settings.gradle.kts
+  s_71473cd8bef31b::t_1e293e5e9a6823 24-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8ae0309f1f95c6a8755325ee51827c2259efe147",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
