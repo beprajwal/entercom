@@ -24,6 +24,14 @@ import Foundation
 /// - The logical `linkUp` carries the capabilities of the underlying link
 ///   that raised it.
 ///
+/// - A member can be **suspended** (`suspend(member:)`, M4 locked phone): its
+///   links stop counting at once — a node it alone reached goes down, one
+///   another radio still reaches stays up without a flap — and its frames
+///   are dropped, without waiting for the radio itself to notice it is in
+///   the background (MPC can take a long time to report `.notConnected`).
+///   A `SuspendableTransport` member is also paused. `resume(member:)`
+///   resumes it and re-raises whatever links it still reports up.
+///
 /// Concurrency: one pump task per member consumes its events; all state is
 /// read and written only under `lock`, and logical events are yielded under
 /// it (yield never blocks), so the `Transport` ordering contract holds across
@@ -51,6 +59,11 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
     /// The node behind each live logical link, for routing sends.
     private var logicalNodes: [LinkID: NodeID] = [:]
     private var upCount: UInt64 = 0
+    /// Every underlying link a member reports up, suspended or not, so
+    /// `resume(member:)` can re-raise the ones that lived through it.
+    private var memberLinks: [Key: LinkInfo] = [:]
+    /// Members whose links don't count (see the type's doc).
+    private var suspended: Set<Int> = []
     private var started = false
     private var stopped = false
     private var pumps: [Task<Void, Never>] = []
@@ -106,6 +119,7 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
             routes.removeAll()
             nodeOf.removeAll()
             logicalNodes.removeAll()
+            memberLinks.removeAll()
             continuation.finish()
             defer { self.pumps.removeAll() }
             return self.pumps
@@ -113,6 +127,47 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
         guard let pumps else { return }
         for member in members { member.transport.stop() }
         for pump in pumps { pump.cancel() }
+    }
+
+    /// Takes the member at `index` (in `init` order) out of use now: its
+    /// links stop counting (logical `linkDown` only for nodes no other radio
+    /// reaches), its frames are dropped, and a `SuspendableTransport` is
+    /// paused. Idempotent; a no-op after `stop()`.
+    public func suspend(member index: Int) {
+        let suspendedRadio: (any Transport)? = lock.withLock {
+            guard members.indices.contains(index), !stopped, suspended.insert(index).inserted else { return nil }
+            for key in nodeOf.keys.filter({ $0.member == index }) {
+                if let node = removeRouteLocked(key) { downIfEmptyLocked(node) }
+            }
+            return members[index].transport
+        }
+        guard let suspendedRadio else { return }
+        EntercomLog.lifecycle.notice("composite: member \(index) suspended")
+        (suspendedRadio as? SuspendableTransport)?.pause()
+    }
+
+    /// Puts a suspended member back: a `SuspendableTransport` is resumed, and
+    /// any of its links still up are raised again (a node that went down
+    /// with the suspension comes back up). Idempotent.
+    public func resume(member index: Int) {
+        let resumed: (any Transport)? = lock.withLock {
+            guard !stopped, suspended.remove(index) != nil else { return nil }
+            for (key, info) in memberLinks where key.member == index { upLocked(key, info) }
+            return members[index].transport
+        }
+        guard let resumed else { return }
+        EntercomLog.lifecycle.notice("composite: member \(index) resumed")
+        (resumed as? SuspendableTransport)?.resume()
+    }
+
+    /// The links the member at `index` reports up, suspended or not (tests).
+    func reportedLinks(member index: Int) -> Set<LinkID> {
+        lock.withLock { Set(memberLinks.keys.filter { $0.member == index }.map(\.link)) }
+    }
+
+    /// Whether the member at `index` is suspended.
+    public func isSuspended(member index: Int) -> Bool {
+        lock.withLock { suspended.contains(index) }
     }
 
     public func send(_ frame: Data, to link: LinkID) async throws {
@@ -146,28 +201,38 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
             switch event {
             case .linkUp(let info):
                 let key = Key(member: member, link: info.id)
-                // A member re-raising a link it already had: replace the route,
-                // without a logical flap if it still reaches the same node.
-                let previous = removeRouteLocked(key)
-                guard let node = info.peer else {
-                    if let previous { downIfEmptyLocked(previous) }
-                    return
-                }
-                let wasReachable = !(routes[node]?.isEmpty ?? true)
-                upCount += 1
-                routes[node, default: []].append(Route(key: key, priority: members[member].priority, since: upCount))
-                nodeOf[key] = node
-                if let previous, previous != node { downIfEmptyLocked(previous) }
-                if !wasReachable {
-                    logicalNodes[Self.link(to: node)] = node
-                    continuation.yield(.linkUp(LinkInfo(id: Self.link(to: node), capabilities: info.capabilities, peer: node)))
-                }
+                memberLinks[key] = info
+                guard !suspended.contains(member) else { return }
+                upLocked(key, info)
             case .linkDown(let id):
-                if let node = removeRouteLocked(Key(member: member, link: id)) { downIfEmptyLocked(node) }
+                let key = Key(member: member, link: id)
+                memberLinks[key] = nil
+                if let node = removeRouteLocked(key) { downIfEmptyLocked(node) }
             case .frame(let id, let data):
                 guard let node = nodeOf[Key(member: member, link: id)] else { return }
                 continuation.yield(.frame(Self.link(to: node), data))
             }
+        }
+    }
+
+    /// Routes the underlying link `key` (just up, or resumed) to its node,
+    /// raising the logical link if no other radio reached the node yet.
+    private func upLocked(_ key: Key, _ info: LinkInfo) {
+        // A member re-raising a link it already had: replace the route,
+        // without a logical flap if it still reaches the same node.
+        let previous = removeRouteLocked(key)
+        guard let node = info.peer else {
+            if let previous { downIfEmptyLocked(previous) }
+            return
+        }
+        let wasReachable = !(routes[node]?.isEmpty ?? true)
+        upCount += 1
+        routes[node, default: []].append(Route(key: key, priority: members[key.member].priority, since: upCount))
+        nodeOf[key] = node
+        if let previous, previous != node { downIfEmptyLocked(previous) }
+        if !wasReachable {
+            logicalNodes[Self.link(to: node)] = node
+            continuation.yield(.linkUp(LinkInfo(id: Self.link(to: node), capabilities: info.capabilities, peer: node)))
         }
     }
 
