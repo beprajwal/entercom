@@ -40,7 +40,7 @@ class SettingsController(scope:CoroutineScope,private val store:SettingsStore,pr
     fun setAppearance(value:Appearance)=change{it.copy(appearance=value)}
     fun setEarcons(value:Boolean)=change{it.copy(earcons=value)}
     fun setMicStandby(value:Boolean,afterCommit:((OperatorPreferences)->Unit)?=null)=change(afterCommit=afterCommit){it.copy(micStandby=value)}
-    fun setWakeWord(value:Boolean)=change{it.copy(wakeWord=value)}
+    fun setWakeWord(value:Boolean,afterCommit:((OperatorPreferences)->Unit)?=null)=change(afterCommit=afterCommit){it.copy(wakeWord=value)}
     fun setEarbudVoice(value:Boolean)=change{it.copy(earbudVoice=value)}
     private fun change(nameRevision:Long?=null,afterCommit:((OperatorPreferences)->Unit)?=null,transform:(OperatorPreferences)->OperatorPreferences){
         if(closed)return

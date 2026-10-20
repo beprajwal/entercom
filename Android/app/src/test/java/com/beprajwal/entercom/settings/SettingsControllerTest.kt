@@ -141,4 +141,18 @@ class SettingsControllerTest {
         controller.close()
     }
 
+    @Test fun wakeAdmissionWaitsForPersistenceAndExplicitNoopCanRetry()=runTest {
+        val store=Store();val wait=CompletableDeferred<Unit>();store.before={wait.await()}
+        val controller=SettingsController(backgroundScope,store,Runtime());val admitted=mutableListOf<Boolean>()
+        controller.setWakeWord(true){admitted+=it.wakeWord};runCurrent();assertTrue(admitted.isEmpty())
+        wait.complete(Unit);runCurrent();assertEquals(listOf(true),admitted)
+        controller.setWakeWord(true){admitted+=it.wakeWord};runCurrent();assertEquals(listOf(true,true),admitted)
+        assertEquals(1,store.writes);controller.close()
+    }
+    @Test fun failedWakePersistenceNeverAdmitsCapture()=runTest {
+        val store=Store().also{it.fail=true};val controller=SettingsController(backgroundScope,store,Runtime())
+        var admitted=false;controller.setWakeWord(true){admitted=true};runCurrent()
+        assertFalse(admitted);assertFalse(store.preferences.value.wakeWord);controller.close()
+    }
+
 }
