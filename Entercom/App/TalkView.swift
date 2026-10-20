@@ -37,8 +37,16 @@ struct TalkView: View {
     private var listening: Bool { model.handsFree.isListening }
 
     private var radioLine: String {
-        let wake = model.handsFree.phase == .wake ? " · WAKE ON" : ""
-        return "\(model.loop?.template.id.displayName ?? "") · \(model.transportKind.label)" + wake
+        "\(model.loop?.template.id.displayName ?? "") · \(model.transportKind.label)"
+    }
+
+    /// T1-a: the open mic after the radio. STANDBY in orange: the standby
+    /// mic is live; WAKE ON in amber: the hands-free pipeline is the
+    /// standby mic. Never both.
+    private var micTag: (text: String, color: Color)? {
+        if model.handsFree.phase == .wake { return ("WAKE ON", Theme.hopBadge) }
+        if model.lockedMicShown == .standby { return ("STANDBY", Theme.urgent) }
+        return nil
     }
 
     /// T1: LOOPS (with the saved count) → My loops; the loop's name and
@@ -69,9 +77,19 @@ struct TalkView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .foregroundStyle(Theme.ink)
-                    Text(radioLine)
-                        .font(Theme.machineFont(12))
-                        .foregroundStyle(Theme.inkMuted)
+                    HStack(spacing: 4) {
+                        Text(radioLine + (micTag == nil ? "" : " ·"))
+                            .foregroundStyle(Theme.inkMuted)
+                        if let micTag {
+                            EntercomGlyph(kind: .mic, color: micTag.color, filled: true)
+                                .frame(width: 10, height: 10)
+                            Text(micTag.text)
+                                .foregroundStyle(micTag.color)
+                        }
+                    }
+                    .font(Theme.machineFont(12))
+                    .lineLimit(1)
+                    .accessibilityElement(children: .combine)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
