@@ -652,6 +652,14 @@ class BleTransportTest {
         assertEquals(TransportError.STOPPED, errors.last()); assertTrue(radio.take().isEmpty())
     }
 
+    @Test fun oversizedSendIsRejectedBeforeStoppedState() {
+        started(); transport.stop()
+        val errors = mutableListOf<TransportError>()
+        val job = sending(ByteArray(BleTransport.CAPABILITIES.maxFrameBytes + 1)) { errors += it }
+        assertTrue(job.isCompleted)
+        assertEquals(listOf(TransportError.FRAME_TOO_LARGE), errors)
+    }
+
     @Test fun stopOffExecutorReturnsBeforeExecutorDrains() {
         val queue = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
         val queued = object : BleExecutor {
