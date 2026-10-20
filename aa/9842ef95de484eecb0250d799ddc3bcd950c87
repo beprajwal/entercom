@@ -1,0 +1,21 @@
+spikes/BLEProbeAndroid/app/src/main/AndroidManifest.xml
+  s_cc7d6cfac4ebeb::t_621b18cbae9217 25
+spikes/BLEProbeAndroid/app/src/main/java/com/beprajwal/bleprobe/MainActivity.kt
+  s_cc7d6cfac4ebeb::t_39416722f2f959 19,166-175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aa9842ef95de484eecb0250d799ddc3bcd950c87",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
