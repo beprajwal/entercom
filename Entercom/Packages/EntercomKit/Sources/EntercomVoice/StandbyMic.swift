@@ -98,6 +98,9 @@ public final class StandbyMic {
         /// The plate's recorder has the input (standby wasn't live when PTT
         /// was pressed): no retry may start a second engine under it.
         case ptt
+        /// A received clip or preset plays ducked (`DuckCycle`): the
+        /// category is `.duckOthers` until the queue goes idle.
+        case duck
     }
 
     public private(set) var state: State = .off
