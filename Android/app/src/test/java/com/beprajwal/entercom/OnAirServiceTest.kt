@@ -338,4 +338,33 @@ class OnAirServiceTest {
         } finally { controller.destroy(); runCurrent() }
     }
 
+    @Test fun endedGraceRelaysButDoesNotSpeakRenderOrSendMorePresets() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val controller = Robolectric.buildService(OnAirService::class.java).create().bind()
+        val service = controller.get()
+        val radio = FakeBleRadio(); val speech = RecordingSpeech()
+        service.dependencies = OnAirDependencies(speechFactory = { speech }, executorFactory = { ClosingExecutor() },
+            radioFactory = { _, _ -> radio }, dispatcher = dispatcher, mainDispatcher = dispatcher, ioDispatcher = dispatcher,
+            loopStoreFactory = { LibraryStore(com.beprajwal.entercom.loop.LoopLibrary()) },
+            hasBluetoothPermissions = { true }, canStartLoops = { true },
+            monotonicSeconds = { testScheduler.currentTime / 1000.0 }, wallClockMillis = { NOW })
+        try {
+            service.coordinator().load()
+            service.coordinator().create("TEST", com.beprajwal.entercom.loop.LoopTemplate.RIDE); runCurrent()
+            val stack = service.activeStack!!
+            peripheral(radio, stack.tags.advertised(NOW)!!); runCurrent()
+            injectHello(radio, stack.cipher, stack.messenger.nodeId); runCurrent()
+            val pendingPreset = async { service.broadcast("LEFT", false) }; runCurrent()
+            assertFalse(pendingPreset.isCompleted)
+            assertTrue(service.coordinator().end()); runCurrent()
+            flushNotifications(radio)
+            assertNull(pendingPreset.await())
+            assertSame(stack, service.activeStack)
+            assertNull(service.broadcast("HAZARD", true))
+            inject(radio, stack.cipher, MessageType.PRESET, TextPreset("WAIT UP", false).payload, 789u); runCurrent()
+            assertTrue(speech.spoken.isEmpty())
+            assertTrue(service.talkState.value.lines.isEmpty())
+        } finally { controller.destroy(); runCurrent() }
+    }
+
 }

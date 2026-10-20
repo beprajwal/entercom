@@ -51,7 +51,7 @@ internal data class OnAirDependencies(
     val speechFactory: (OnAirService) -> PresetSpeech = { PresetSpeaker(it) },
     val executorFactory: () -> BleExecutor = { BleHandlerExecutor() },
     val radioFactory: (OnAirService, BleExecutor) -> BleRadio = { service, executor ->
-        AndroidBleRadio(service, executor as BleHandlerExecutor)
+        AndroidBleRadio.shared(service, executor)
     },
     val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
@@ -106,6 +106,7 @@ class OnAirService : Service() {
                     activeStack?.messenger?.broadcast(type, payload) ?: throw IllegalStateException("Not on air")
             }, deps.mainDispatcher, deps.ioDispatcher, ownerScope, deps.wallClockMillis,
             { (deps.monotonicSeconds() * 1000).toLong() }, canStart = { deps.canStartLoops(this) },
+            isUnlocked = { !getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked },
             log = { EntercomLog.lifecycle.notice(it) }).also { loopOwner = it }
     }
 
@@ -168,7 +169,7 @@ class OnAirService : Service() {
                 for (event in stack.messenger.events) {
                     if (activeStack === stack) {
                         if (runtimeGeneration != null) loopOwner?.onEvent(event, runtimeGeneration)
-                        if (activeStack !== stack) continue
+                        if (activeStack !== stack || loopOwner?.canSend == false) continue
                         mutableTalkState.value = talkReducer.reduce(mutableTalkState.value, event, deps.wallClockMillis(), node)
                         if (event is MessengerEvent.Received && event.envelope.type == MessageType.PRESET) {
                             val preset = try { TextPreset.decode(event.envelope.payload) } catch (_: PayloadException) { null }
@@ -190,12 +191,13 @@ class OnAirService : Service() {
 
     /** Transport acceptance is recorded as sent, never as an end-to-end ACK. */
     suspend fun broadcast(label: String, urgent: Boolean): BroadcastResult? = withContext(dependencies.mainDispatcher) {
+        if (loopOwner?.canSend == false) return@withContext null
         val stack = activeStack ?: return@withContext null
         val talkReducer = reducer ?: return@withContext null
         val preset = TextPreset(label, urgent)
         val result = stack.messenger.broadcast(MessageType.PRESET, preset.payload)
         // A send may finish after leaving or replacing its session.
-        if (activeStack !== stack) return@withContext null
+        if (activeStack !== stack || loopOwner?.canSend == false) return@withContext null
         mutableTalkState.value = talkReducer.sent(mutableTalkState.value, result, preset.label, urgent, dependencies.wallClockMillis())
         result
     }
