@@ -1,0 +1,23 @@
+Android/app/src/main/java/com/beprajwal/entercom/app/loop/PairingCoordinator.kt
+  s_71473cd8bef31b::t_73222fbf2c4bb9 1-388
+Android/app/src/main/java/com/beprajwal/entercom/app/loop/Strings.kt
+  s_71473cd8bef31b::t_35c40a4e4ffdc9 1-24
+Android/app/src/test/java/com/beprajwal/entercom/app/loop/PairingCoordinatorTest.kt
+  s_71473cd8bef31b::t_968e99a8aa0ebf 1-331
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e17f47cc7b507409ada74606a24099ef39c6aa7f",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
