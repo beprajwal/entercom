@@ -11,6 +11,7 @@ import com.beprajwal.entercom.loop.*
 import java.io.IOException
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
+import kotlinx.coroutines.flow.collect
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,10 +25,10 @@ class LoopNavigationTest {
     private val node=NodeId(7u)
     private fun loop(name:String="RIDE")=Loop.create(name,LoopTemplate.RIDE,node,"AARAB",1_760_000_000_000L)
     private class Store(var library:LoopLibrary):LoopStore {
-        var saves=0;var fail=false;var loadHook:()->Unit={}
+        var saves=0;var fail=false;var loadHook:()->Unit={};var saveHook:()->Unit={}
         override fun load():LoopLibrary {loadHook();return library}
         override fun peek()=library
-        override fun save(library:LoopLibrary){if(fail)throw IOException("full");saves++;this.library=library}
+        override fun save(library:LoopLibrary){saveHook();if(fail)throw IOException("full");saves++;this.library=library}
     }
     private class Executor:BleExecutor,AutoCloseable{
         var closed=false
@@ -38,7 +39,7 @@ class LoopNavigationTest {
         override fun close(){closed=true}
     }
     private class Access{
-        var missing=emptyList<String>();var power=true;var camera=false
+        var missing=emptyList<String>();var power=true;var camera=false;var radioStarts=0
         var connection:ServiceConnection?=null;var unbinds=0
     }
     private data class Rig(val model:EntercomViewModel,val service:OnAirService,val store:Store,val access:Access,val destroy:()->Unit)
@@ -50,7 +51,7 @@ class LoopNavigationTest {
             executorFactory={Executor()},radioFactory={_,_->FakeBleRadio()},
             pairingDerive={c,n->PairingSecret(c,n,1)},pairingRadioFactory={_,_,_,_->object:PairingRadio{
                 override val events=kotlinx.coroutines.channels.Channel<PairingRadioEvent>(kotlinx.coroutines.channels.Channel.UNLIMITED)
-                override fun start()=Unit;override fun stop(){events.close()};override fun connect(to:PairingPeer)=Unit
+                override fun start(){access.radioStarts++};override fun stop(){events.close()};override fun connect(to:PairingPeer)=Unit
                 override suspend fun send(frame:ByteArray,to:LinkId)=Unit}},
             speechFactory={object:PresetSpeech{override fun speak(text:String)=Unit;override fun shutdown()=Unit}},
             loopStoreFactory={store},hasBluetoothPermissions={access.missing.isEmpty()},canStartLoops={access.missing.isEmpty()&&access.power},
@@ -186,6 +187,30 @@ class LoopNavigationTest {
             assertEquals(LoopRoute.Talk,rig.model.state.value.loop.route)
             assertNull(rig.service.pairing().state.value.codeSession)
         }finally{rig.destroy();runCurrent()}
+    }
+
+    @Test fun navigationDuringCreateSaveCannotReopenOldInviteOrStartCode()=runTest {
+        for(externalInvite in listOf(false,true)) {
+            val rig=rig();runCurrent();val offered=loop("NEW INVITE")
+            val sessions=mutableListOf<CodeSession>()
+            val observing=backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)){rig.service.pairing().state.collect{it.codeSession?.let(sessions::add)}}
+            try {
+                rig.model.openStart();runCurrent()
+                rig.store.saveHook={
+                    if(externalInvite)rig.model.acceptInvite(LoopInvite.url(offered)) else rig.model.back()
+                }
+                rig.model.startLoop("CREATED",LoopTemplate.RIDE);runCurrent()
+                assertEquals(1,rig.store.saves)
+                assertEquals("CREATED",rig.store.library.active!!.loop.name)
+                assertNull(rig.service.pairing().state.value.codeSession)
+                assertTrue("stale create opened a code session",sessions.isEmpty())
+                assertEquals(0,rig.access.radioStarts)
+                if(externalInvite) {
+                    assertEquals(LoopRoute.Join,rig.model.state.value.loop.route)
+                    assertEquals(JoinPhase.Confirm(offered.preview),rig.model.state.value.pairing.joinPhase)
+                } else assertNotEquals(LoopRoute.Invite,rig.model.state.value.loop.route)
+            }finally{observing.cancel();rig.destroy();runCurrent()}
+        }
     }
 
 }
