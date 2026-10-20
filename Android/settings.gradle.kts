@@ -18,3 +18,6 @@ include(":core", ":loop")
 include(":ble")
 // The Field Radio design system and its debug-only component catalog (A6).
 include(":ui", ":catalog")
+
+// Platform Opus codec and pure signal helpers (A3).
+include(":voice")
