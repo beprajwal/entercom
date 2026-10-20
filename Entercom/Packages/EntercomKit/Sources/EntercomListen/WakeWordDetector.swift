@@ -1,3 +1,4 @@
+import EntercomVoice
 import Foundation
 
 /// A wake word heard in the transcript.

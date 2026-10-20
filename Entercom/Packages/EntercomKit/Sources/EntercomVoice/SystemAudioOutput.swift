@@ -263,9 +263,18 @@ public enum AudioSetup {
     @MainActor public static func activate() {
         #if os(iOS)
         guard holds > 0 else { return }
-        try? AVAudioSession.sharedInstance().setActive(true)
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            return
+        }
+        onActivated?()
         #endif
     }
+
+    /// Called after `activate()` re-activated the session (an interruption
+    /// is over): a standby mic stopped by it can start again.
+    @MainActor public static var onActivated: (() -> Void)?
 
     /// Outstanding session holds (see the type's doc).
     @MainActor public private(set) static var holds = 0
@@ -314,5 +323,16 @@ public enum AudioSetup {
 
     public static func requestMicrophone() async -> Bool {
         await AVAudioApplication.requestRecordPermission()
+    }
+
+    /// The microphone permission without asking: true granted, false
+    /// denied, nil not asked yet. For a background launch, which must
+    /// never prompt.
+    public static var microphonePermission: Bool? {
+        switch AVAudioApplication.shared.recordPermission {
+        case .granted: true
+        case .denied: false
+        default: nil
+        }
     }
 }

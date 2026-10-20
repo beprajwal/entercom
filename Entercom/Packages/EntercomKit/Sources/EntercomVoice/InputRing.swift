@@ -42,6 +42,10 @@ public final class InputRing: @unchecked Sendable {
 
     private let lock = NSLock()
     private var ring: SampleRing
+    /// Where the current input run started writing: a pre-roll never
+    /// reaches back past it into audio from before a stop (a call, a
+    /// pause), which would be seconds stale.
+    private var runStart = 0
     public let preRollFrames: Int
     public let capFrames: Int
 
@@ -73,25 +77,39 @@ public final class InputRing: @unchecked Sendable {
         lock.withLock { ring.slice(from: from, to: to) }
     }
 
+    /// A new input run starts now (the engine (re)started): pre-rolls stop here.
+    public func noteRunStart() {
+        lock.withLock { runStart = ring.written }
+    }
+
     /// A clip starting now, minus the pre-roll.
     public func mark() -> Mark {
-        lock.withLock { Self.mark(written: ring.written, oldest: ring.oldest, preRoll: preRollFrames) }
+        lock.withLock {
+            Self.mark(written: ring.written, oldest: max(ring.oldest, runStart), preRoll: preRollFrames)
+        }
     }
 
     /// The clip from `mark` to now, at most `capFrames` long; `skipAfterTap`
     /// frames right after the tap are left out (the listen-open beep the
     /// tap played: `VoiceRecorder.earconSamples`).
     public func cut(_ mark: Mark, skipAfterTap: Int = 0) -> [Float] {
+        cutPieces(mark, skipAfterTap: skipAfterTap).flatMap(\.samples)
+    }
+
+    /// `cut(_:skipAfterTap:)` as its contiguous pieces, each with its first
+    /// frame (for cutting our own audio out by audio time).
+    public func cutPieces(_ mark: Mark, skipAfterTap: Int = 0) -> [(start: Int, samples: [Float])] {
         lock.withLock {
             let r = Self.clipRanges(mark, written: ring.written, cap: capFrames, skipAfterTap: skipAfterTap)
-            return r.flatMap { ring.slice(from: $0.lowerBound, to: $0.upperBound) }
+            return r.map { (max($0.lowerBound, ring.oldest), ring.slice(from: $0.lowerBound, to: $0.upperBound)) }
         }
     }
 
     // MARK: Pure math (tested)
 
     /// Where a clip tapped at `written` starts: `preRoll` frames back, but
-    /// never before the oldest frame the ring holds.
+    /// never before `oldest` (the oldest frame the ring holds, or the start
+    /// of the current input run if later).
     static func mark(written: Int, oldest: Int, preRoll: Int) -> Mark {
         Mark(start: max(oldest, written - max(0, preRoll)), tappedAt: written)
     }
