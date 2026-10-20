@@ -97,9 +97,13 @@ struct TalkView: View {
             .buttonStyle(.plain)
             .accessibilityHint("Shows the loop, its riders, invite and leave")
 
-            Button("SET", action: openSettings)
-                .buttonStyle(PlateButtonStyle())
-                .frame(width: 72)
+            Button(action: openSettings) {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 22, weight: .semibold))
+            }
+            .buttonStyle(PlateButtonStyle())
+            .frame(width: 72)
+            .accessibilityLabel("Settings")
         }
     }
 }
