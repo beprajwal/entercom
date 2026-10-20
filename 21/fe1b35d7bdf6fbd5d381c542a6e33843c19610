@@ -1,0 +1,28 @@
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/CoalescingFeed.swift
+  s_cc7d6cfac4ebeb::t_a70f2701d97b84 1-39,45-73
+  s_cc7d6cfac4ebeb::t_d0372dfaa4342b 40-44
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/LockedIntentRouter.swift
+  s_cc7d6cfac4ebeb::t_8c8f81101f4ebb 2,9,16-17,21-22,24-25,47-53,69-74,76-77,79-91,95-112,116-118,126-132,135-138
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/ControlState.swift
+  s_cc7d6cfac4ebeb::t_f1b582721a42e5 55-75,114-176
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/LockedCardRules.swift
+  s_cc7d6cfac4ebeb::t_25e7fa6bacd667 133-138,142
+Entercom/Packages/EntercomKit/Tests/EntercomLockedTests/LockedSurfacesTests.swift
+  s_cc7d6cfac4ebeb::t_ae4a7407ca0568 9-10,14-20,24-27,36-37,42,55,59-60,63-64,67,69-72,76,78-81,83-89,91,93-103,111-135,139-164,167,175,183,190,218-219,221-231,240-260,373-374,383-435
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "21fe1b35d7bdf6fbd5d381c542a6e33843c19610",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
