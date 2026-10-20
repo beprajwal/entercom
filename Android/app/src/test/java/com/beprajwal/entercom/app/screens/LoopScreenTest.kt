@@ -129,6 +129,16 @@ class LoopScreenTest {
         rule.onNodeWithTag("loop-back").performClick()
         assertEquals(listOf("stop", "confirm", "cancel", "back"), events)
     }
+    @Test @Config(qualifiers="w360dp-h800dp-xxhdpi", fontScale=2f)
+    fun maximumNameConfirmationKeepsWholeIdentityTemplateAndHeadingReadable() {
+        val preview=screenFixture().preview.copy(name="ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEF")
+        content { JoinLoopScreen("", JoinPhase.Confirm(preview), false, {}, {}, {}, {}, {}, {}, {}, {}) }
+        rule.onNodeWithText(preview.confirmPrompt).performScrollTo().assertIsDisplayed()
+        noEllipsis(preview.confirmPrompt)
+        rule.onNodeWithText("KEYS FOR THIS LOOP").performScrollTo()
+        noEllipsis("KEYS FOR THIS LOOP")
+        pinned("join-confirm"); pinned("join-cancel")
+    }
     @Test fun cameraPermissionActionsAreExplicitAndDoNotJoin() {
         val events = mutableListOf<String>()
         content { JoinLoopScreen("", JoinPhase.Idle, false, {}, {}, {}, {}, {}, {}, {events+="enable"}, {events+="settings"}, cameraNeedsSettings=true) }
