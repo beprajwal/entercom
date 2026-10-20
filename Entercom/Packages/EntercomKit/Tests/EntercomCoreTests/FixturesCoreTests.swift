@@ -224,7 +224,9 @@ import Testing
             var c: [String: Any] = ["id": "textPreset-decode-\(id)", "kind": "textPreset.decode", "payload": Self.hex(payload)]
             do {
                 let p = try TextPreset.decode(payload)
-                c["expect"] = ["label": p.label, "labelUtf8": Self.hex(Data(p.label.utf8)), "urgent": p.urgent]
+                // As bytes: JSONSerialization drops a U+FEFF from a string
+                // value it reads back, so the label itself can't round-trip.
+                c["expect"] = ["labelUtf8": Self.hex(Data(p.label.utf8)), "urgent": p.urgent]
             } catch { c["error"] = Self.payloadError(error) }
             cases.append(c)
         }

@@ -1,0 +1,3446 @@
+{
+  "cases" : [
+    {
+      "config" : {
+        "editor" : "0102030405060708",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "SUNDAY RIDE",
+        "template" : 1,
+        "version" : 1
+      },
+      "id" : "payload-fixtures",
+      "kind" : "payload",
+      "payload" : "0000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854"
+    },
+    {
+      "config" : {
+        "editor" : "ffffffffffffffff",
+        "keys" : [
+          {
+            "label" : "WAIT UP",
+            "urgent" : false
+          },
+          {
+            "label" : "HELP",
+            "urgent" : true
+          },
+          {
+            "label" : "WATER",
+            "urgent" : false
+          },
+          {
+            "label" : "REST",
+            "urgent" : false
+          },
+          {
+            "label" : "WHICH WAY?",
+            "urgent" : false
+          },
+          {
+            "label" : "ALL GOOD",
+            "urgent" : false
+          }
+        ],
+        "name" : "",
+        "template" : 2,
+        "version" : 4294967295
+      },
+      "id" : "payload-trek-max",
+      "kind" : "payload",
+      "payload" : "ffffffffffffffffffffffff0002000757414954205550010448454c5000055741544552000452455354000a5748494348205741593f0008414c4c20474f4f44"
+    },
+    {
+      "config" : {
+        "editor" : "0000000000000000",
+        "keys" : [
+          {
+            "label" : "ÜBER",
+            "urgent" : false
+          },
+          {
+            "label" : "ß",
+            "urgent" : false
+          },
+          {
+            "label" : "🚨 SOS",
+            "urgent" : true
+          },
+          {
+            "label" : "x",
+            "urgent" : false
+          },
+          {
+            "label" : "SIXTEEN BYTES!!!",
+            "urgent" : false
+          },
+          {
+            "label" : "日本",
+            "urgent" : false
+          }
+        ],
+        "name" : "Café 🚲",
+        "template" : 4,
+        "version" : 0
+      },
+      "id" : "payload-custom-multibyte",
+      "kind" : "payload",
+      "payload" : "0000000000000000000000000a436166c3a920f09f9ab2040005c39c4245520002c39f0108f09f9aa820534f5300017800105349585445454e2042595445532121210006e697a5e69cac"
+    },
+    {
+      "error" : "truncated",
+      "id" : "truncated-0",
+      "kind" : "decode",
+      "payload" : ""
+    },
+    {
+      "error" : "truncated",
+      "id" : "truncated-1",
+      "kind" : "decode",
+      "payload" : "00"
+    },
+    {
+      "error" : "truncated",
+      "id" : "truncated-4",
+      "kind" : "decode",
+      "payload" : "00000001"
+    },
+    {
+      "error" : "truncated",
+      "id" : "truncated-12",
+      "kind" : "decode",
+      "payload" : "000000010102030405060708"
+    },
+    {
+      "error" : "truncated",
+      "id" : "truncated-13",
+      "kind" : "decode",
+      "payload" : "0000000101020304050607080b"
+    },
+    {
+      "error" : "truncated",
+      "id" : "truncated-24",
+      "kind" : "decode",
+      "payload" : "0000000101020304050607080b53554e4441592052494445"
+    },
+    {
+      "error" : "truncated",
+      "id" : "truncated-25",
+      "kind" : "decode",
+      "payload" : "0000000101020304050607080b53554e444159205249444501"
+    },
+    {
+      "error" : "truncated",
+      "id" : "truncated-74",
+      "kind" : "decode",
+      "payload" : "0000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c454654000552494748"
+    },
+    {
+      "error" : "trailingBytes",
+      "id" : "trailing-byte",
+      "kind" : "decode",
+      "payload" : "0000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c4546540005524947485400"
+    },
+    {
+      "expect" : {
+        "editor" : "0102030405060708",
+        "keys" : [
+          {
+            "label" : "WAIT UP",
+            "urgent" : false
+          },
+          {
+            "label" : "HELP",
+            "urgent" : true
+          },
+          {
+            "label" : "WATER",
+            "urgent" : false
+          },
+          {
+            "label" : "HELP 2",
+            "urgent" : false
+          },
+          {
+            "label" : "WHICH WAY?",
+            "urgent" : false
+          },
+          {
+            "label" : "ALL GOOD",
+            "urgent" : false
+          }
+        ],
+        "name" : "SUNDAY RIDE",
+        "template" : 2,
+        "version" : 1
+      },
+      "id" : "repeated-label-renamed",
+      "kind" : "decode",
+      "payload" : "0000000101020304050607080b53554e444159205249444502000757414954205550010448454c5000055741544552000448454c50000a5748494348205741593f0008414c4c20474f4f44"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "A",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "A",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "0000000000000001",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "A",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-a-a",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "A",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000009",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "B",
+        "template" : 1,
+        "version" : 4
+      },
+      "expect" : {
+        "aSupersedesB" : true,
+        "merged" : {
+          "editor" : "0000000000000001",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "A",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-a-b",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "A",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "C",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "0000000000000001",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "C",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-a-c",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "A",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000002",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "D",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "0000000000000002",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "D",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-a-d",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "A",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "ffffffffffffffff",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "E",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "E",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-a-e",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000009",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "B",
+        "template" : 1,
+        "version" : 4
+      },
+      "b" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "A",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "0000000000000001",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "A",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-b-a",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000009",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "B",
+        "template" : 1,
+        "version" : 4
+      },
+      "b" : {
+        "editor" : "0000000000000009",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "B",
+        "template" : 1,
+        "version" : 4
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "0000000000000009",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "B",
+          "template" : 1,
+          "version" : 4
+        }
+      },
+      "id" : "merge-b-b",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000009",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "B",
+        "template" : 1,
+        "version" : 4
+      },
+      "b" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "C",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "0000000000000001",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "C",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-b-c",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000009",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "B",
+        "template" : 1,
+        "version" : 4
+      },
+      "b" : {
+        "editor" : "0000000000000002",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "D",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "0000000000000002",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "D",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-b-d",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000009",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "B",
+        "template" : 1,
+        "version" : 4
+      },
+      "b" : {
+        "editor" : "ffffffffffffffff",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "E",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "E",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-b-e",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "C",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "A",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "0000000000000001",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "C",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-c-a",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "C",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000009",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "B",
+        "template" : 1,
+        "version" : 4
+      },
+      "expect" : {
+        "aSupersedesB" : true,
+        "merged" : {
+          "editor" : "0000000000000001",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "C",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-c-b",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "C",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "C",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "0000000000000001",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "C",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-c-c",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "C",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000002",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "D",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "0000000000000002",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "D",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-c-d",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "C",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "ffffffffffffffff",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "E",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "E",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-c-e",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000002",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "D",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "A",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : true,
+        "merged" : {
+          "editor" : "0000000000000002",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "D",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-d-a",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000002",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "D",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000009",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "B",
+        "template" : 1,
+        "version" : 4
+      },
+      "expect" : {
+        "aSupersedesB" : true,
+        "merged" : {
+          "editor" : "0000000000000002",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "D",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-d-b",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000002",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "D",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "C",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : true,
+        "merged" : {
+          "editor" : "0000000000000002",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "D",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-d-c",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000002",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "D",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000002",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "D",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "0000000000000002",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "D",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-d-d",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "0000000000000002",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "D",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "ffffffffffffffff",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "E",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "E",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-d-e",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "ffffffffffffffff",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "E",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "A",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : true,
+        "merged" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "E",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-e-a",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "ffffffffffffffff",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "E",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000009",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "B",
+        "template" : 1,
+        "version" : 4
+      },
+      "expect" : {
+        "aSupersedesB" : true,
+        "merged" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "E",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-e-b",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "ffffffffffffffff",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "E",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "C",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : true,
+        "merged" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "E",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-e-c",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "ffffffffffffffff",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "E",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "0000000000000002",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "D",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : true,
+        "merged" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "E",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-e-d",
+      "kind" : "merge"
+    },
+    {
+      "a" : {
+        "editor" : "ffffffffffffffff",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "E",
+        "template" : 1,
+        "version" : 5
+      },
+      "b" : {
+        "editor" : "ffffffffffffffff",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "E",
+        "template" : 1,
+        "version" : 5
+      },
+      "expect" : {
+        "aSupersedesB" : false,
+        "merged" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "E",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "merge-e-e",
+      "kind" : "merge"
+    },
+    {
+      "current" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "OLD",
+        "template" : 1,
+        "version" : 4
+      },
+      "expect" : {
+        "result" : {
+          "editor" : "0000000000000001",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "NEW",
+          "template" : 1,
+          "version" : 5
+        }
+      },
+      "id" : "applying-accept-next",
+      "incoming" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "NEW",
+        "template" : 1,
+        "version" : 5
+      },
+      "kind" : "applying",
+      "sentBy" : "0000000000000001"
+    },
+    {
+      "current" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "OLD",
+        "template" : 1,
+        "version" : 4
+      },
+      "expect" : {
+        "result" : null
+      },
+      "id" : "applying-ignore-older",
+      "incoming" : {
+        "editor" : "0000000000000009",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "STALE",
+        "template" : 1,
+        "version" : 3
+      },
+      "kind" : "applying",
+      "sentBy" : "0000000000000009"
+    },
+    {
+      "current" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "OLD",
+        "template" : 1,
+        "version" : 4
+      },
+      "expect" : {
+        "result" : null
+      },
+      "id" : "applying-ignore-same",
+      "incoming" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "OLD",
+        "template" : 1,
+        "version" : 4
+      },
+      "kind" : "applying",
+      "sentBy" : "0000000000000005"
+    },
+    {
+      "current" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "OLD",
+        "template" : 1,
+        "version" : 4
+      },
+      "error" : "editorMismatch",
+      "id" : "applying-editor-mismatch",
+      "incoming" : {
+        "editor" : "0000000000000009",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "FORGED",
+        "template" : 1,
+        "version" : 5
+      },
+      "kind" : "applying",
+      "sentBy" : "0000000000000007"
+    },
+    {
+      "current" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "OLD",
+        "template" : 1,
+        "version" : 4
+      },
+      "expect" : {
+        "result" : {
+          "editor" : "0000000000000001",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "OK",
+          "template" : 1,
+          "version" : 1004
+        }
+      },
+      "id" : "applying-accept-jump-1000",
+      "incoming" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "OK",
+        "template" : 1,
+        "version" : 1004
+      },
+      "kind" : "applying",
+      "sentBy" : "0000000000000001"
+    },
+    {
+      "current" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "OLD",
+        "template" : 1,
+        "version" : 4
+      },
+      "error" : "versionJump",
+      "id" : "applying-version-jump-1001",
+      "incoming" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "NO",
+        "template" : 1,
+        "version" : 1005
+      },
+      "kind" : "applying",
+      "sentBy" : "0000000000000001"
+    },
+    {
+      "current" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "OLD",
+        "template" : 1,
+        "version" : 4
+      },
+      "error" : "versionJump",
+      "id" : "applying-version-jump-max",
+      "incoming" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "MAX",
+        "template" : 1,
+        "version" : 4294967295
+      },
+      "kind" : "applying",
+      "sentBy" : "0000000000000001"
+    },
+    {
+      "current" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "SUNDAY RIDE",
+        "template" : 1,
+        "version" : 4294967285
+      },
+      "expect" : {
+        "result" : {
+          "editor" : "0000000000000001",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "MAX",
+          "template" : 1,
+          "version" : 4294967295
+        }
+      },
+      "id" : "applying-accept-max-near-top",
+      "incoming" : {
+        "editor" : "0000000000000001",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "MAX",
+        "template" : 1,
+        "version" : 4294967295
+      },
+      "kind" : "applying",
+      "sentBy" : "0000000000000001"
+    }
+  ],
+  "generatedBy" : "swift",
+  "name" : "loop-config"
+}

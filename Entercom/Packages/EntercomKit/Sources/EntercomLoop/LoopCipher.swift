@@ -130,9 +130,15 @@ public struct LoopCipher: PayloadSealer {
     ///   since it is authenticated. The loop tag is the one for the day of
     ///   its timestamp.
     public func seal(payload: Data, header32: Data) throws(LoopCipherError) -> Data {
+        try seal(payload: payload, header32: header32, nonce: AES.GCM.Nonce())
+    }
+
+    /// `seal` with an explicit nonce: the golden vectors pin exact bytes
+    /// (android spec §3). Never reuse a nonce outside tests.
+    func seal(payload: Data, header32: Data, nonce: AES.GCM.Nonce) throws(LoopCipherError) -> Data {
         guard header32.count == Envelope.headerSize else { throw .malformed }
         do {
-            let box = try AES.GCM.seal(payload, using: encKey, authenticating: Self.associatedData(header32))
+            let box = try AES.GCM.seal(payload, using: encKey, nonce: nonce, authenticating: Self.associatedData(header32))
             return tag(epochDay: Self.epochDay(Self.timestamp(header32))) + Data(box.nonce) + box.ciphertext + box.tag
         } catch {
             // Only fails for invalid key/nonce sizes, which the types rule out.

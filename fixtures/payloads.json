@@ -244,7 +244,6 @@
     },
     {
       "expect" : {
-        "label" : "HELP",
         "labelUtf8" : "48454c50",
         "urgent" : true
       },
@@ -254,7 +253,6 @@
     },
     {
       "expect" : {
-        "label" : "REST",
         "labelUtf8" : "52455354",
         "urgent" : false
       },
@@ -264,7 +262,6 @@
     },
     {
       "expect" : {
-        "label" : "REST",
         "labelUtf8" : "52455354",
         "urgent" : true
       },
@@ -274,7 +271,6 @@
     },
     {
       "expect" : {
-        "label" : "SIXTEEN BYTES!!!",
         "labelUtf8" : "5349585445454e204259544553212121",
         "urgent" : false
       },
@@ -320,7 +316,6 @@
     },
     {
       "expect" : {
-        "label" : "A",
         "labelUtf8" : "41",
         "urgent" : false
       },
@@ -330,7 +325,6 @@
     },
     {
       "expect" : {
-        "label" : "﻿A",
         "labelUtf8" : "efbbbf41",
         "urgent" : false
       },
@@ -340,7 +334,6 @@
     },
     {
       "expect" : {
-        "label" : "A﻿B",
         "labelUtf8" : "41efbbbf42",
         "urgent" : false
       },
@@ -350,7 +343,6 @@
     },
     {
       "expect" : {
-        "label" : "",
         "labelUtf8" : "",
         "urgent" : false
       },
@@ -372,7 +364,6 @@
     },
     {
       "expect" : {
-        "label" : "A\u0000B",
         "labelUtf8" : "410042",
         "urgent" : false
       },
@@ -382,7 +373,6 @@
     },
     {
       "expect" : {
-        "label" : "日本語日本",
         "labelUtf8" : "e697a5e69cace8aa9ee697a5e69cac",
         "urgent" : false
       },
