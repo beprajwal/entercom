@@ -1,0 +1,31 @@
+Android/app/src/main/java/com/beprajwal/entercom/permissions/AndroidPermissionActions.kt
+  s_71473cd8bef31b::t_5688e6c0541223 1-143
+Android/app/src/main/java/com/beprajwal/entercom/permissions/PermissionMonitor.kt
+  s_71473cd8bef31b::t_89cd4aab96bc40 1-95
+Android/app/src/main/java/com/beprajwal/entercom/permissions/PermissionPolicy.kt
+  s_71473cd8bef31b::t_196a6921d7d6ec 1-29
+Android/app/src/main/java/com/beprajwal/entercom/permissions/PermissionState.kt
+  s_71473cd8bef31b::t_3f208f403984d9 1-37
+Android/app/src/test/java/com/beprajwal/entercom/permissions/AndroidPermissionActionsTest.kt
+  s_71473cd8bef31b::t_c31d8b000cbe6c 1-157
+Android/app/src/test/java/com/beprajwal/entercom/permissions/PermissionMonitorTest.kt
+  s_71473cd8bef31b::t_22520c92d0c42c 1-112
+Android/app/src/test/java/com/beprajwal/entercom/permissions/PermissionPolicyTest.kt
+  s_71473cd8bef31b::t_b85bc76645be48 1-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e2720e014b2578022a40fe386a477fc70135efdf",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
