@@ -48,23 +48,31 @@ public struct ControlState: Codable, Hashable, Sendable {
     /// C-1's value while off: the loop's name, or NO LOOP.
     public var talkValue: String { loopName ?? Self.noLoopValue }
 
-    /// The key a PRESET control sends: its configured index, else the
-    /// loop's urgent key, else the first.
-    public func key(at index: Int?) -> LockedKey? {
-        if let index, let key = keys.first(where: { $0.index == index }) { return key }
-        return Self.defaultKey(keys)
-    }
-
     public static func defaultKey(_ keys: [LockedKey]) -> LockedKey? {
         keys.first(where: \.urgent) ?? keys.first
     }
 
-    /// C-2's value for the key at `index`: pressed just now → its result;
-    /// otherwise the loop's name, or NO LOOP.
-    public func keyValue(index: Int, now: Date) -> (text: String, pressed: Bool) {
-        guard loopName != nil else { return (Self.noLoopValue, false) }
-        if let pressed, pressed.index == index, pressed.until > now { return (pressed.value, true) }
-        return (talkValue, false)
+    /// What a SEND A KEY control configured with `ref` shows (C-2): the key
+    /// it will send, and its value — the loop's name, `SENT ✓1/3` just
+    /// after a press, `REGROUP GONE` when its key was edited away and the
+    /// urgent key stands in, or NO LOOP.
+    public func presetDisplay(_ ref: PresetKeyRef?, now: Date) -> PresetDisplay {
+        guard loopName != nil else {
+            return PresetDisplay(label: ref?.label ?? "KEY", urgent: ref?.urgent ?? true, value: Self.noLoopValue,
+                                 pressed: false, sends: nil)
+        }
+        switch LockedKeyChoice.resolve(label: ref?.label, in: keys, fallback: true) {
+        case .none:
+            return PresetDisplay(label: ref?.label ?? "KEY", urgent: ref?.urgent ?? true, value: Self.noLoopValue,
+                                 pressed: false, sends: nil)
+        case .exact(let key):
+            if let pressed, pressed.index == key.index, pressed.until > now {
+                return PresetDisplay(label: key.label, urgent: key.urgent, value: pressed.value, pressed: true, sends: key)
+            }
+            return PresetDisplay(label: key.label, urgent: key.urgent, value: talkValue, pressed: false, sends: key)
+        case .fellBack(let gone, let key):
+            return PresetDisplay(label: key.label, urgent: key.urgent, value: "\(gone) GONE", pressed: false, sends: key)
+        }
     }
 
     /// The pressed value from the card's line after a send of `label`:
@@ -101,5 +109,68 @@ public struct ControlStateStore: Sendable {
     public func save(_ state: ControlState) {
         guard let data = try? JSONEncoder().encode(state) else { return }
         defaults?.set(data, forKey: Self.key)
+    }
+}
+
+/// What C-2 shows.
+public struct PresetDisplay: Equatable, Sendable {
+    public var label: String
+    public var urgent: Bool
+    public var value: String
+    public var pressed: Bool
+    /// The key a press sends now; nil: none (NO LOOP).
+    public var sends: LockedKey?
+
+    public init(label: String, urgent: Bool, value: String, pressed: Bool, sends: LockedKey?) {
+        self.label = label
+        self.urgent = urgent
+        self.value = value
+        self.pressed = pressed
+        self.sends = sends
+    }
+}
+
+/// Which key a tap sends, by label: an index would send a different key
+/// after a key edit or a loop switch.
+public enum LockedKeyChoice: Equatable, Sendable {
+    case exact(LockedKey)
+    /// The configured key is gone; the loop's urgent key stands in.
+    case fellBack(from: String, to: LockedKey)
+    case none
+
+    /// - Parameters:
+    ///   - label: the key asked for; nil or empty: the loop's urgent key.
+    ///   - fallback: a missing label falls back to the urgent key (the
+    ///     control) instead of refusing (the card, which is redrawn on
+    ///     every key edit, so a missing key is a stale tap).
+    public static func resolve(label: String?, in keys: [LockedKey], fallback: Bool) -> LockedKeyChoice {
+        guard let label, !label.isEmpty else { return ControlState.defaultKey(keys).map(Self.exact) ?? .none }
+        if let key = keys.first(where: { $0.label == label }) { return .exact(key) }
+        guard fallback, let urgent = ControlState.defaultKey(keys) else { return .none }
+        return .fellBack(from: label, to: urgent)
+    }
+}
+
+/// The key a SEND A KEY control is configured with, kept whole in the
+/// configuration's entity ID (`U:HAZARD`, `N:STOPPING`) so it still knows
+/// its label and urgency when the loop no longer has that key.
+public struct PresetKeyRef: Hashable, Sendable {
+    public var label: String
+    public var urgent: Bool
+
+    public init(label: String, urgent: Bool) {
+        self.label = label
+        self.urgent = urgent
+    }
+
+    public init(_ key: LockedKey) { self.init(label: key.label, urgent: key.urgent) }
+
+    public var id: String { (urgent ? "U:" : "N:") + label }
+
+    public init?(id: String) {
+        guard id.count > 2 else { return nil }
+        let prefix = id.prefix(2)
+        guard prefix == "U:" || prefix == "N:" else { return nil }
+        self.init(label: String(id.dropFirst(2)), urgent: prefix == "U:")
     }
 }
