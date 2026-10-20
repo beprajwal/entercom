@@ -1,0 +1,19 @@
+.github/workflows/release.yml
+  s_777274bdcfec4c::t_5b8d458fd86455 12-16,21-25,51-54,84,94-96,108,113,139-141,159-163,166-185,191,200-202,206,208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5d5758da8ccaef218d1d7c1f6b3b1006d60cc21f",
+  "prompts": {},
+  "sessions": {
+    "s_777274bdcfec4c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1581b-5a72-7dc2-86f9-1e82c227074d",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
