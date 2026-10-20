@@ -64,11 +64,15 @@ public struct LockedLine: Codable, Hashable, Sendable {
     public var tone: Tone
     /// When it happened (the card formats the time).
     public var at: Date
+    /// The card prints the time before it (`12:04 MARA · 2.1 S CLIP`);
+    /// an instruction such as LA-9's has none.
+    public var stamped: Bool
 
-    public init(_ text: String, tone: Tone = .normal, at: Date) {
+    public init(_ text: String, tone: Tone = .normal, at: Date, stamped: Bool = true) {
         self.text = text
         self.tone = tone
         self.at = at
+        self.stamped = stamped
     }
 }
 
@@ -127,6 +131,14 @@ public struct OnAirContent: Codable, Hashable, Sendable {
     /// Receiving: who (call sign), and whether it is an urgent preset.
     public var speaker: String?
     public var speakerUrgent: Bool
+    /// Receiving a preset: its label (the island's urgent `HAZ`).
+    public var speakerKey: String?
+    /// Call signs in range, a few (the island's ON AIR moment).
+    public var names: [String]
+    /// The loop went on air at this time and the island shows its one ON
+    /// AIR expansion; nil once that moment is over.
+    public var announceAt: Date?
+    public var announce: Bool { announceAt != nil }
     /// Ended: by whom (nil: we left) and when.
     public var endedBy: String?
     public var endedAt: Date?
@@ -150,6 +162,10 @@ public enum LockedTalkEvent: Hashable, Sendable {
 
     /// A loop went on air (a switch is a new activity: a new state).
     case onAir(radio: String, keys: [LockedKey], at: Date)
+    /// The ON AIR moment is over (the island settles to compact).
+    case announced
+    /// Call signs in the roster, freshest first.
+    case riderNames([String])
     /// The loop's keys were edited.
     case keys([LockedKey])
     case radio(String)
@@ -186,6 +202,11 @@ public struct LockedTalkState: Hashable, Sendable {
     public static let capSeconds: TimeInterval = 10
     /// Early ACK counts kept for presets whose `presetSent` hasn't come yet.
     static let pendingLimit = 16
+    /// Call signs kept for the ON AIR moment, and their longest length.
+    static let namesLimit = 4
+    static let nameLength = 10
+    /// LA-9's line: TALK couldn't start a mic here.
+    public static let needsUnlockText = "UNLOCK TO TALK · FACE ID OPENS THE APP"
 
     private enum Talk: Hashable, Sendable {
         case idle
@@ -208,7 +229,9 @@ public struct LockedTalkState: Hashable, Sendable {
     private var mic: LockedMic = .off
     private var talk: Talk = .idle
     private var line: LockedLine?
-    private var speaker: (name: String, urgent: Bool)?
+    private var speaker: (name: String, urgent: Bool, key: String?)?
+    private var names: [String] = []
+    private var announceAt: Date?
     private var needsUnlock = false
     private var ended: (by: String?, at: Date)?
     /// The preset whose line is on the card, for its ✓ updates.
@@ -235,10 +258,15 @@ public struct LockedTalkState: Hashable, Sendable {
         // Final: nothing changes an ended card.
         guard ended == nil else { return }
         switch event {
-        case .onAir(let radio, let keys, _):
+        case .onAir(let radio, let keys, let at):
             self = LockedTalkState()
             self.radio = radio
             self.keys = Self.cardKeys(keys)
+            announceAt = at
+        case .announced:
+            announceAt = nil
+        case .riderNames(let all):
+            names = all.prefix(Self.namesLimit).map { String($0.prefix(Self.nameLength)) }
         case .keys(let keys):
             self.keys = Self.cardKeys(keys)
         case .radio(let radio):
@@ -285,10 +313,10 @@ public struct LockedTalkState: Hashable, Sendable {
             linePreset = nil
             switch what {
             case .clip(let seconds):
-                speaker = (who, false)
+                speaker = (who, false, nil)
                 line = LockedLine("\(who) · \(Self.seconds(seconds)) S CLIP", at: at)
             case .preset(let label, let urgent, let caughtUp):
-                speaker = (who, urgent)
+                speaker = (who, urgent, label)
                 line = LockedLine("\(who)" + (caughtUp ? " · CAUGHT UP" : "") + " · \(label)",
                                   tone: urgent ? .urgent : .normal, at: at)
             }
@@ -297,7 +325,7 @@ public struct LockedTalkState: Hashable, Sendable {
         case .needsUnlock(let at):
             needsUnlock = true
             linePreset = nil
-            line = LockedLine("UNLOCK TO TALK", tone: .error, at: at)
+            line = LockedLine(Self.needsUnlockText, at: at, stamped: false)
         case .unlocked:
             needsUnlock = false
         case .refused(let refusal, let at):
@@ -352,6 +380,8 @@ public struct LockedTalkState: Hashable, Sendable {
             keys: mode == .ended ? [] : keys, talkSince: talkSince, talkUntil: talkUntil,
             sendingSeconds: sendingSeconds, speaker: mode == .ended ? nil : speaker?.name,
             speakerUrgent: mode == .ended ? false : (speaker?.urgent ?? false),
+            speakerKey: mode == .ended ? nil : speaker?.key,
+            names: mode == .ended ? [] : names, announceAt: mode == .ended ? nil : announceAt,
             endedBy: ended?.by, endedAt: ended?.at
         )
     }
