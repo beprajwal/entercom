@@ -45,7 +45,7 @@ let package = Package(
         .testTarget(name: "EntercomMPCTests", dependencies: ["EntercomMPC", "EntercomCore"]),
         .testTarget(name: "EntercomVoiceTests", dependencies: ["EntercomVoice", "EntercomCore", "FixtureKit"]),
         .testTarget(name: "EntercomLoopTests", dependencies: ["EntercomLoop", "FixtureKit"]),
-        .testTarget(name: "EntercomListenTests", dependencies: ["EntercomListen", "EntercomLoop", "EntercomVoice"]),
+        .testTarget(name: "EntercomListenTests", dependencies: ["EntercomListen", "EntercomLoop", "EntercomVoice", "FixtureKit"]),
         .testTarget(name: "EntercomLockedTests", dependencies: ["EntercomLocked"]),
     ]
 )

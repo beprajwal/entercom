@@ -11,7 +11,7 @@ plugins {
 // to packages named `android` (`…/ble/android/AndroidBleRadio.kt`), which
 // the guard skips. `./gradlew check` fails if an import creeps in elsewhere.
 val pureModules = setOf("core", "loop")
-val platformModules = setOf("ble", "voice")
+val platformModules = setOf("ble", "voice", "listen")
 
 subprojects {
     if (name in pureModules || name in platformModules) {

@@ -24,3 +24,6 @@ include(":voice")
 
 // The installable Entercom app (A3).
 include(":app")
+
+// On-device wake and command recognition.
+include(":listen")
