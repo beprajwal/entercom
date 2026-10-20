@@ -779,4 +779,19 @@ class MessengerTest {
         testScheduler.advanceTimeBy(interval * 5)
         assertEquals(afterStop, presenceCount())
     }
+    @Test fun changedOperatorNameAnnouncesPresenceAndUpdatesFutureHelloWithoutNewIdentity() = runMeshTest {
+        val s=coverageRig();val node=s.m.nodeId
+        s.m.updateDisplayName("Mára North")
+        val presence=s.t.sent.last{typeOf(it.second)==MessageType.PRESENCE}
+        val envelope=Envelope.decode(presence.second)
+        assertEquals(node,envelope.senderId)
+        assertEquals("Mára North",Presence.decode(envelope.payload).name)
+        val count=s.t.sent.size;s.m.updateDisplayName("Mára North");assertEquals(count,s.t.sent.size)
+        val link=LinkId("L5");s.t.emit(TransportEvent.LinkUp(LinkInfo(link,caps,NodeId(5u))))
+        assertTrue(idle(s.m){s.t.emittedFrames})
+        val hello=s.t.sent.last{it.first==link&&typeOf(it.second)==MessageType.HELLO}
+        assertEquals("Mára North",Hello.decode(Envelope.decode(hello.second).payload))
+        assertEquals(node,s.m.nodeId)
+    }
+
 }

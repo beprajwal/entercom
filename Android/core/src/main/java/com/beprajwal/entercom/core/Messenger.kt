@@ -157,7 +157,7 @@ data class BroadcastResult(
  */
 class Messenger(
     val nodeId: NodeId,
-    private val displayName: String,
+    private var displayName: String,
     private val transport: Transport,
     /** Clock for dedup ageing and the roster's signal age. */
     private val monotonicSeconds: () -> Double = { System.nanoTime() / 1e9 },
@@ -401,6 +401,14 @@ class Messenger(
 
     /** The roster as of now (same content `RosterChanged` would carry). */
     suspend fun currentRoster(): List<RosterEntry> = withContext(dispatcher) { roster.entries(monotonicSeconds()) }
+
+    /** Apply a committed operator name on the same actor without changing identity or transport. */
+    suspend fun updateDisplayName(name:String):Boolean = withContext(dispatcher) {
+        if(stopped||displayName==name)return@withContext false
+        displayName=name
+        if(running)broadcastPresence()
+        true
+    }
 
     /**
      * One presence period: sweeps the roster (publishing ageing bars and
