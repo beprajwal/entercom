@@ -3,7 +3,8 @@ import PackageDescription
 
 // EntercomKit — walkie-talkie slice libraries.
 // Dependency direction is enforced by target dependencies:
-// EntercomBLE / EntercomMPC / EntercomVoice → EntercomCore. Core imports
+// EntercomBLE / EntercomMPC / EntercomVoice → EntercomCore; EntercomListen →
+// EntercomVoice (the shared input ring). Core imports
 // Foundation (and os for logging) only (no CoreBluetooth, MultipeerConnectivity
 // or AVFoundation).
 let package = Package(
@@ -27,7 +28,8 @@ let package = Package(
         .target(name: "EntercomLoop", dependencies: ["EntercomCore"]),
         // Hands-free input (M4): wake word + voice commands via on-device
         // SpeechAnalyzer (iOS/macOS 26 APIs are availability-gated inside).
-        .target(name: "EntercomListen"),
+        // Shares EntercomVoice's `InputRing` with the standby mic.
+        .target(name: "EntercomListen", dependencies: ["EntercomVoice"]),
         // Core's tests also run the mesh with the real LoopCipher sealing
         // payloads (Core itself only sees the PayloadSealer protocol).
         .testTarget(name: "EntercomCoreTests", dependencies: ["EntercomCore", "EntercomLoop"]),
@@ -35,6 +37,6 @@ let package = Package(
         .testTarget(name: "EntercomMPCTests", dependencies: ["EntercomMPC", "EntercomCore"]),
         .testTarget(name: "EntercomVoiceTests", dependencies: ["EntercomVoice"]),
         .testTarget(name: "EntercomLoopTests", dependencies: ["EntercomLoop"]),
-        .testTarget(name: "EntercomListenTests", dependencies: ["EntercomListen", "EntercomLoop"]),
+        .testTarget(name: "EntercomListenTests", dependencies: ["EntercomListen", "EntercomLoop", "EntercomVoice"]),
     ]
 )

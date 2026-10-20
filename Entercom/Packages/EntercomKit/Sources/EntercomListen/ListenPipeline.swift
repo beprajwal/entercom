@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import CoreMedia
+import EntercomVoice
 import Foundation
 import Speech
 
@@ -201,8 +202,9 @@ final class ListenPipeline {
 }
 
 /// Converts tap buffers to the analyzer's format (→ analyzer stream) and to
-/// 16 kHz mono (→ clip ring). Runs on the engine's tap thread while the main
-/// actor reads the ring and level, so state is lock-guarded.
+/// 16 kHz mono (→ the `InputRing` it shares its type with the standby mic).
+/// Runs on the engine's tap thread while the main actor reads the ring and
+/// level, so state is lock-guarded (the ring has its own lock).
 @available(iOS 26.0, macOS 26.0, *)
 final class ListenTap: @unchecked Sendable {
     private let lock = NSLock()
@@ -211,7 +213,7 @@ final class ListenTap: @unchecked Sendable {
     private let toAnalyzer: AVAudioConverter
     private let toClip: AVAudioConverter
     private let continuation: AsyncStream<AnalyzerInput>.Continuation
-    private var ring: SampleRing
+    private let ring: InputRing
     private var _level: Float = 0
 
     init?(inputFormat: AVAudioFormat, analyzerFormat: AVAudioFormat, clipSampleRate: Double,
@@ -225,16 +227,16 @@ final class ListenTap: @unchecked Sendable {
         self.toAnalyzer = toAnalyzer
         self.toClip = toClip
         self.continuation = continuation
-        ring = SampleRing(capacity: ringFrames)
+        ring = InputRing(seconds: Double(ringFrames) / clipSampleRate)
     }
 
     var level: Float { lock.withLock { _level } }
 
     /// Seconds of audio seen so far — the same timeline the analyzer's
     /// result times use (it numbers samples from 0 when no start time is given).
-    var audioNow: Double { lock.withLock { Double(ring.written) / clipFormat.sampleRate } }
+    var audioNow: Double { Double(ring.written) / clipFormat.sampleRate }
 
-    func clip(from: Int, to: Int) -> [Float] { lock.withLock { ring.slice(from: from, to: to) } }
+    func clip(from: Int, to: Int) -> [Float] { ring.slice(from: from, to: to) }
 
     func finish() { continuation.finish() }
 
@@ -250,11 +252,9 @@ final class ListenTap: @unchecked Sendable {
             for i in 0..<Int(buffer.frameLength) { sum += ch[i] * ch[i] }
             rms = (sum / Float(buffer.frameLength)).squareRoot()
         }
-        lock.withLock {
-            _level = rms
-            if let clip, let data = clip.floatChannelData?[0] {
-                ring.append(UnsafeBufferPointer(start: data, count: Int(clip.frameLength)))
-            }
+        lock.withLock { _level = rms }
+        if let clip, let data = clip.floatChannelData?[0] {
+            ring.append(UnsafeBufferPointer(start: data, count: Int(clip.frameLength)))
         }
     }
 
