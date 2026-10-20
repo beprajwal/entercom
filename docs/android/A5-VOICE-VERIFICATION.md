@@ -48,7 +48,7 @@ A3 established genuine bidirectional Android/Swift Opus fixture decoding on the 
 
 That evidence belongs to the A3 backend. The new bounded MediaCodec backend has compiled but **has not run on the phone**. `voice/android/AndroidCodecBackend.kt`, the `OpusCodec.kt` replacement and dependent app integration stay uncommitted/unmerged pending actual bidirectional verification. Host fakes do not establish this gate.
 
-On2026-10-21, `adb devices -l` had no connected device. mDNS advertised `adb-0A53C21134209011-XM721X` at192.168.100.3:46871; connection attempts returned Host is down or timed out. Old port44251 is stale. Latest phone installation remains pending; preserve app data and the saved AARAB name.
+On2026-10-21, `adb devices -l` had no connected device. mDNS advertised `adb-0A53C21134209011-XM721X` at192.168.100.3:46871; connection attempts returned Host is down, timed out, or most recently Connection refused. Restarting ADB discovery found no attached phone. Old port44251 is stale. Latest phone installation remains pending; preserve app data and the saved AARAB name.
 
 Pending actual observations:
 
@@ -57,4 +57,8 @@ Pending actual observations:
 - Complete interop11 at1m: both directions, minimum/cap, release-to-play latency, FIFO, urgent resume, roger, old-loop silence and delivery tails.
 - Measure music duck/restoration, media routes/headsets, reconnect, independent capture silencing/recovery, permission revoke/regrant, offline TTS and resource disposal.
 
-Continue A6–A8 host work independently. Keep #73 open until mandatory device evidence exists, and retain the A3 timing failure honestly.
+A6–A8 host implementation and review subsequently completed. The final integration passes 1,524 Android tests (166 suites, zero failures/errors/skips), full check/lint, debug and release APK assembly and app/voice/listen device-test APK assembly. Full Swift passes 725 tests in 80 suites; report tests pass five Python cases; the serialized fixture regeneration/drift/consumer check passes. See the A6, A7 and A8 verification records and `/tmp/a8-final-integrated-android-gate.log`.
+
+The independently committed foundations were also verified without any uncommitted encoder/app integration: 1,432 Android tests in 147 suites pass with zero failures/errors/skips, full check/lint, both APK variants and all three device-test APK builds (`/tmp/a8-independent-head-final-gate.log`, 48 seconds, 657 tasks). This separate snapshot prevents a working-tree-only dependency from concealing a broken committed base.
+
+Keep #73 open until mandatory device evidence exists, and retain the A3 timing failure honestly.
