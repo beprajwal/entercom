@@ -82,12 +82,17 @@ class HandsFreeEngine(private val scope: CoroutineScope, private val pipeline: L
         if (pipeline.actualMicLive) { pendingButton = false; openWindow(ListenTrigger.Button, Boundary(pipeline.audioNow)) }
     }
     fun toggleCommandWindow() {
-        if (listener != null) cancelCommandWindow()
-        else if (pendingButton) { pendingButton = false; onResult(CommandResult.Cancelled, ListenTrigger.Button)
-            if (!requestedWake) { retireSession(false); mutableState.value = HandsFreeState.Idle } }
+        if (listener != null || pendingButton) cancelCommandWindow()
         else openCommandWindow()
     }
-    fun cancelCommandWindow() { listener?.cancel() }
+    fun cancelCommandWindow() {
+        if (retiring) return
+        if (!pendingButton) { listener?.cancel(); return }
+        pendingButton = false
+        // Retire the old button resources before callbacks can open a replacement.
+        if (!requestedWake) { retireSession(false); mutableState.value = HandsFreeState.Idle }
+        onResult(CommandResult.Cancelled, ListenTrigger.Button)
+    }
     fun updateLabels(labels: List<String>) {
         this.labels = labels.toList(); matcher = KeyMatcher(labels); listener?.updateMatcher(matcher); pipeline.updateLabels(labels)
     }
