@@ -14,14 +14,62 @@ class RogerAfterClipsTest {
         var paused = 0
         var idle = 0
         var speakingStops = 0
+        var deferPauseTerminal = false
+        val pendingStops = mutableListOf<() -> Unit>()
         override fun playClip(samples: FloatArray, from: Int, onComplete: (PlaybackOutcome) -> Unit) {
             clips += onComplete
             if (from >= samples.size) onComplete(PlaybackOutcome.NaturalEnd)
         }
-        override fun pauseClip(): Int { paused++; return cursor }
+        override fun pauseClip(): Int {
+            paused++
+            val callback = clips.lastOrNull()
+            if (deferPauseTerminal) pendingStops += { callback?.invoke(PlaybackOutcome.Cancelled) }
+            else callback?.invoke(PlaybackOutcome.Cancelled)
+            return cursor
+        }
         override fun speak(text: String, onComplete: (PlaybackOutcome) -> Unit) { speeches += onComplete }
-        override fun stopSpeaking() { speakingStops++ }
+        override fun stopSpeaking() { speakingStops++; speeches.lastOrNull()?.invoke(PlaybackOutcome.Cancelled) }
         override fun playbackDidBecomeIdle() { idle++ }
+    }
+
+    @Test fun cancelledClipWaitsForUnderlyingPhysicalRelease() = runTest {
+        val inner = Inner().apply { cursor = 41; deferPauseTerminal = true }
+        val output = FakeEarconOutput(); val wrapper = RogerAfterClips(inner, EarconPlayer(output), this)
+        val results = mutableListOf<PlaybackOutcome>()
+        wrapper.playClip(FloatArray(320), 0, results::add)
+        assertEquals(41, wrapper.pauseClip())
+        assertTrue(results.isEmpty())
+        inner.pendingStops.single()()
+        inner.clips.single()(PlaybackOutcome.NaturalEnd)
+        assertEquals(listOf(PlaybackOutcome.Cancelled), results)
+        assertTrue(output.samples.isEmpty())
+    }
+
+    @Test fun pausedRogerWaitsForCuePhysicalRelease() = runTest {
+        val inner = Inner(); val output = FakeEarconOutput().apply { deferStopCleanup = true }
+        val wrapper = RogerAfterClips(inner, EarconPlayer(output), this)
+        val results = mutableListOf<PlaybackOutcome>()
+        wrapper.playClip(FloatArray(320), 0, results::add)
+        inner.clips.single()(PlaybackOutcome.NaturalEnd)
+        assertEquals(320, wrapper.pauseClip())
+        assertTrue(results.isEmpty())
+        output.pendingStops.single()()
+        advanceUntilIdle()
+        assertEquals(listOf(PlaybackOutcome.Cancelled), results)
+    }
+
+    @Test fun pauseDuringWatchdogCleanupChangesPendingNaturalToCancelled() = runTest {
+        val inner = Inner(); val output = FakeEarconOutput().apply { deferStopCleanup = true }
+        val wrapper = RogerAfterClips(inner, EarconPlayer(output), this)
+        val results = mutableListOf<PlaybackOutcome>()
+        wrapper.playClip(FloatArray(320), 0, results::add)
+        inner.clips.single()(PlaybackOutcome.NaturalEnd)
+        advanceTimeBy(310); runCurrent()
+        assertTrue(results.isEmpty())
+        assertEquals(320, wrapper.pauseClip())
+        assertTrue(results.isEmpty())
+        output.pendingStops.single()()
+        assertEquals(listOf(PlaybackOutcome.Cancelled), results)
     }
 
     @Test fun onlyNaturalRenderedClipGetsRogerAndQueueWaits310ms() = runTest {
