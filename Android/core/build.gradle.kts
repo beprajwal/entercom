@@ -35,6 +35,9 @@ android {
 kotlin {
     compilerOptions {
         allWarningsAsErrors.set(true)
+        // The tests drive virtual time (runCurrent, advanceTimeBy) and check
+        // closed channels; both APIs carry opt-in markers.
+        optIn.addAll("kotlinx.coroutines.ExperimentalCoroutinesApi", "kotlinx.coroutines.DelicateCoroutinesApi")
     }
 }
 
