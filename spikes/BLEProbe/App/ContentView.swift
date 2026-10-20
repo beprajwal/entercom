@@ -26,6 +26,14 @@ struct ContentView: View {
                 Button("Send test") {
                     Task { try? await session.runSendTest(count: chunkCount, size: chunkSize, gapMillis: 5) }
                 }.disabled(!(role == .central && isConnected))
+                // Fixed presets, same as blepeer and BLEProbeAndroid: a 3 s
+                // Codec2 clip (9 x 180 B, no gap) and one 100 B text message.
+                Button("Blob 1.5 KB (9 × 180 B)") {
+                    Task { try? await session.runSendTest(count: 9, size: 180, gapMillis: 0) }
+                }.disabled(!(role == .central && isConnected))
+                Button("Text 100 B (1 × 100 B)") {
+                    Task { try? await session.runSendTest(count: 1, size: 100, gapMillis: 0) }
+                }.disabled(!(role == .central && isConnected))
             }
             Section("Live") {
                 Text(String(describing: session.state))
