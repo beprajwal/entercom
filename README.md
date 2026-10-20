@@ -4,6 +4,8 @@
 
 # Entercom
 
+[![CI](https://github.com/beprajwal/entercom/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/beprajwal/entercom/actions/workflows/ci.yml)
+
 Offline, internet-free group comms for cyclists. Riders talk to each other over a phone-to-phone radio link: hold-to-talk voice clips and one-tap presets ("HAZARD", "STOPPING", "LEFT"…) that the receiving phone speaks aloud. No accounts, no servers, no cell signal needed.
 
 **Status:** building milestone **M1 · Walkie-talkie slice** — an iPhone and a Mac talking over Bluetooth LE or MultipeerConnectivity, single hop. Android is deferred until there's hardware to test on. Track progress on the [project board](https://github.com/users/beprajwal/projects/2) and [milestones](https://github.com/beprajwal/entercom/milestones).
@@ -39,27 +41,50 @@ App (SwiftUI, iOS + macOS)        Ride screen: roster, traffic LCD, presets, PTT
 | `fixtures/` | Golden vectors (JSON) written by the Swift tests and checked by both the Swift and the Kotlin suites, so both platforms pin the same wire bytes |
 | `scripts/check-fixtures.sh` | Regenerates `fixtures/` from Swift, fails on drift, then runs the Kotlin suites |
 
-## Build and run
+## Build, test, release
 
-Requirements: Xcode 26+, [xcodegen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+Requirements: Xcode 26+, [xcodegen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); for Android, JDK 17 (`brew install openjdk@17`) and the Android SDK command-line tools. The `Makefile` wraps everything below; `make help` lists it. It sets `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`, so it works even when `xcode-select` points at the Command Line Tools.
 
 ```bash
-# Unit tests (no devices needed)
-cd Entercom/Packages/EntercomKit && swift test
-
-# Generate the Xcode project, then build the Mac app
-cd Entercom && xcodegen generate
-xcodebuild -project Entercom.xcodeproj -scheme EntercomMac -destination 'platform=macOS' -derivedDataPath build build
-open build/Build/Products/Debug/Entercom.app
-
-# iPhone (name the device, or provisioning fails with a free team)
-xcodebuild -project Entercom.xcodeproj -scheme Entercom \
-  -destination 'platform=iOS,id=<device UDID>' -derivedDataPath build -allowProvisioningUpdates build
+make test                       # EntercomKit unit tests (swift test, no devices needed)
+make build-ios build-mac        # unsigned builds, exactly as CI runs them
+make install-ios DEVICE=14pm    # build with the team, install + launch (14pm, 13, or any UDID)
+make install-mac                # build with the team, copy to /Applications, open
+make install-android ADB_CONNECT=192.168.1.20:5555   # adb install + launch (wireless adb)
 ```
 
-If `xcode-select` points at the Command Line Tools, prefix commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. Signing uses `DEVELOPMENT_TEAM` in `Entercom/project.yml` — change it to your own team.
+Signing uses a free personal team (`DEVELOPMENT_TEAM` in `Entercom/project.yml`, or `TEAM=<id>` on the `make` line). Free-team installs expire after 7 days; install again to renew. `xcrun devicectl list devices` shows the connected phones. Two devices on the same transport find each other automatically; each shows the other's call sign in the roster. Hold the big plate to talk.
 
-Two devices on the same transport find each other automatically; each shows the other's call sign in the roster. Hold the big plate to talk.
+Until `Android/` lands, the Android targets work on the spike: `make install-android ANDROID_DIR=spikes/BLEProbeAndroid ANDROID_APP_ID=com.beprajwal.bleprobe`. `ANDROID_VARIANT=release` builds a release-signed APK with the local keystore (below); a phone that has the debug build must uninstall it first.
+
+### CI
+
+[`ci.yml`](.github/workflows/ci.yml) runs on every pull request and on `main`. The repo is private, so macOS minutes cost 10x: a first job looks at the changed paths and the rest only run when they have to.
+
+| Job | Runner | Runs when | What |
+|---|---|---|---|
+| Changes | Linux | always | classifies the changed paths; docs-only changes stop here |
+| Apple | macOS 26, Xcode 26.6 | `Entercom/` changed | `swift test`, then `xcodegen` (and a check that the committed project matches `project.yml`), unsigned iOS app + widget and Mac app builds |
+| Android | Linux, JDK 17 | `Android/` (once it exists) or `fixtures/` changed; `spikes/BLEProbeAndroid/` changed | `./gradlew assembleDebug testDebugUnitTest` per project |
+| CI status | Linux | always | fails if any job that ran failed; the one check to require |
+
+A newer push to the same PR cancels the run in progress. Dependabot opens weekly PRs for the pinned actions and the Gradle dependencies.
+
+### Releases
+
+```bash
+make release VERSION=0.2.0      # checks main is clean, pushed and green, runs the tests, then tags v0.2.0 and pushes the tag
+```
+
+The tag starts [`release.yml`](.github/workflows/release.yml), which builds and attaches to a GitHub Release:
+
+- **Android:** a release-signed APK, installed with `adb install -r` (no Play Store).
+- **macOS:** `Entercom.app`, ad-hoc signed and zipped. It is not notarized, so Gatekeeper wants right-click → Open (or Privacy & Security → Open Anyway), or `xattr -dr com.apple.quarantine Entercom.app`. Without a signing team it can't use the keychain, so loops can't be saved; use `make install-mac` for that.
+- **iOS:** no IPA (it can't be signed without a paid Apple account). The release notes explain building from source with `make install-ios`.
+
+The marketing version / `versionName` comes from the tag, the build number / `versionCode` from the workflow's run number. The notes carry a changelog of the commits since the last tag, grouped by prefix (`app:`, `core:`, `ble:` …). Run the workflow by hand (Actions → Release → Run workflow) for a dry run that builds everything and publishes nothing.
+
+Android release signing lives outside the repo: the keystore is `~/.entercom-release/entercom-release.jks` and its passwords are in `~/.entercom-release/entercom-release.env` on the maintainer's Mac. CI gets them from the `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets. Gradle reads them from the environment through [`scripts/android/release.init.gradle`](scripts/android/release.init.gradle), so no build file holds them. **Losing the keystore means future APKs can't update installed ones**: members would have to uninstall and reinstall.
 
 ### Android
 
