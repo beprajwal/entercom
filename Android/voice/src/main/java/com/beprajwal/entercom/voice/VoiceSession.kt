@@ -125,5 +125,6 @@ class VoiceSession(
     private fun validatePackets(packets:List<ByteArray>) {
         require(packets.isNotEmpty()&&packets.size<=502&&packets.all{it.isNotEmpty()&&it.size<=65535&&OpusToc.isTwentyMsSingleFrame(it[0])}){"INVALID OPUS PACKETS"}
     }
+    suspend fun awaitClosed(){job.join()}
     companion object {const val MAX_PENDING=40;const val MAX_DECODED_SAMPLES=161280}
 }

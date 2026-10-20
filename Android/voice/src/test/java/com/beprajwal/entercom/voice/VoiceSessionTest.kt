@@ -101,4 +101,21 @@ class VoiceSessionTest {
         assertEquals(0,interrupted);r.session.close()
     }
 
+    @Test fun shutdownWaitsForCancelledDecodeFinallyBeforeDispatcherCanClose()=runTest {
+        val queue=PlaybackQueue(FakeAudioOutput());val cleaning=CompletableDeferred<Unit>();val release=CompletableDeferred<Unit>()
+        val codec=object:CodecPort {
+            override suspend fun encode(samples:FloatArray)=emptyList<ByteArray>()
+            override suspend fun decode(packets:List<ByteArray>):FloatArray {
+                try{awaitCancellation()}finally{withContext(NonCancellable){cleaning.complete(Unit);release.await()}}
+            }
+        }
+        val cues=EarconPlayer(object:EarconOutput {override fun play(samples:FloatArray,onComplete:(PlaybackOutcome)->Unit){};override fun stop(){}})
+        val session=VoiceSession(this,codec,queue,cues,{BroadcastResult(1u,0,0)})
+        session.startLoop(1,NodeId(1u));session.receive(Envelope(MessageType.VOICE_CLIP,msgId=2u,senderId=NodeId(2u),timestampMillis=0u,
+            payload=VoiceClip(packets=listOf(byteArrayOf(0x48))).encoded()));runCurrent()
+        session.close();runCurrent();assertTrue(cleaning.isCompleted)
+        val waiting=async{session.awaitClosed()};runCurrent();assertFalse(waiting.isCompleted)
+        release.complete(Unit);runCurrent();waiting.await()
+    }
+
 }

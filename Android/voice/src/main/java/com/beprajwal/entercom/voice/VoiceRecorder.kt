@@ -127,6 +127,7 @@ class VoiceRecorder(
         if(sequence==cancelled){mutableError.value=null;setState(TalkState.Idle)}
     }
     override fun close(){if(closed)return;closed=true;observing.close();cancel();job.cancel()}
+    suspend fun awaitClosed(){job.join()}
     companion object {
         const val MIN_SAMPLES=4800
         const val MAX_SAMPLES=160000
