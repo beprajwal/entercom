@@ -37,6 +37,8 @@
 	<string>Entercom records your voice while you hold the talk button or give it a voice command.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Entercom recognizes your voice commands and its wake word on this device. Nothing you say leaves it except the clips you send to your loop.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIAppFonts</key>
 	<array>
 		<string>ChakraPetch-SemiBold.ttf</string>

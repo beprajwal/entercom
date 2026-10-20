@@ -17,14 +17,16 @@ settingGroups:
     CURRENT_PROJECT_VERSION: "1"
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 targets:
-  # iOS and macOS share every source file under App/; the two targets differ
-  # only in Info.plist keys and (macOS) sandbox entitlements.
+  # iOS and macOS share every source file under App/ and Shared/; the two
+  # targets differ in Info.plist keys, entitlements, and the iOS-only widget
+  # extension (lock-screen card, Dynamic Island, Controls: M4 locked).
   Entercom:
     type: application
     platform: iOS
     sources:
       - path: App
-    dependencies: &deps
+      - path: Shared
+    dependencies:
       - package: EntercomKit
         product: EntercomCore
       - package: EntercomKit
@@ -39,6 +41,12 @@ targets:
         product: EntercomListen
       - package: EntercomKit
         product: EntercomLocked
+      - target: EntercomWidgets
+    entitlements:
+      path: Config/Entercom-iOS.entitlements
+      properties:
+        # The controls read what to show from here (ControlStateStore).
+        com.apple.security.application-groups: [group.com.beprajwal.entercom]
     info:
       path: Config/Info-iOS.plist
       properties:
@@ -58,16 +66,68 @@ targets:
         # after a memory kill); audio: playback and the standby / wake mic
         # keep the app running while locked (M4 locked spec §6).
         UIBackgroundModes: [bluetooth-central, bluetooth-peripheral, audio]
+        # The lock-screen card and Dynamic Island (local updates only, no push).
+        NSSupportsLiveActivities: true
     settings:
       groups: [common]
       base:
         TARGETED_DEVICE_FAMILY: "1"
+  # Lock-screen card + Dynamic Island (Live Activity) and, from iOS 18, the
+  # TALK and SEND A KEY controls. Links EntercomLocked only: the activity's
+  # attributes and content are the reducer's types. Shared/ holds the
+  # intents (performed in the app's process) and the glyphs; the fonts and
+  # Field Radio tokens are the app's.
+  EntercomWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared
+      - path: App/Theme.swift
+      - path: App/Fonts
+        buildPhase: resources
+    dependencies:
+      - package: EntercomKit
+        product: EntercomLocked
+    info:
+      path: Config/Info-Widgets.plist
+      properties:
+        CFBundleDisplayName: Entercom
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        UIAppFonts: [ChakraPetch-SemiBold.ttf, ChakraPetch-Bold.ttf, FragmentMono-Regular.ttf]
+    entitlements:
+      path: Config/EntercomWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.beprajwal.entercom]
+    settings:
+      groups: [common]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.beprajwal.entercom.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
   EntercomMac:
     type: application
     platform: macOS
     sources:
       - path: App
-    dependencies: *deps
+        excludes: [OnAirSilence.caf]
+      - path: Shared
+    dependencies:
+      - package: EntercomKit
+        product: EntercomCore
+      - package: EntercomKit
+        product: EntercomBLE
+      - package: EntercomKit
+        product: EntercomMPC
+      - package: EntercomKit
+        product: EntercomVoice
+      - package: EntercomKit
+        product: EntercomLoop
+      - package: EntercomKit
+        product: EntercomListen
+      - package: EntercomKit
+        product: EntercomLocked
     info:
       path: Config/Info-macOS.plist
       properties:
