@@ -1,8 +1,47 @@
+import EntercomCore
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
+
+/// The one `AppModel`, reachable before any view exists: a headless
+/// relaunch (BLE state restoration) runs `launch()` from the app delegate,
+/// and a lock-screen intent finds it through `LockedTalkHook`.
+@MainActor
+enum AppHost {
+    static let model = AppModel()
+}
+
+#if os(iOS)
+/// UIKit entry points SwiftUI has no equivalent for (M4 locked spec §6).
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?
+    ) -> Bool {
+        let centrals = options?[.bluetoothCentrals] as? [String] ?? []
+        let peripherals = options?[.bluetoothPeripherals] as? [String] ?? []
+        EntercomLog.lifecycle.notice(
+            "launch: state \(String(describing: application.applicationState.rawValue), privacy: .public), ble centrals \(centrals, privacy: .public), peripherals \(peripherals, privacy: .public)"
+        )
+        // Relaunched by CoreBluetooth into the background: no scene, no
+        // view, so `.task` never runs. Put the loop back on air now — its
+        // transport re-creates the managers under the restore identifiers
+        // and `willRestoreState` adopts what the system kept.
+        if !centrals.isEmpty || !peripherals.isEmpty {
+            EntercomLog.lifecycle.notice("headless relaunch for Bluetooth restoration")
+            Task { @MainActor in await AppHost.model.launch() }
+        }
+        return true
+    }
+}
+#endif
 
 @main
 struct EntercomApp: App {
-    @State private var model = AppModel()
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #endif
+    private let model = AppHost.model
 
     var body: some Scene {
         WindowGroup {
@@ -42,6 +81,8 @@ struct RootView: View {
                 // keep recording with nobody holding the plate.
                 model.pttUp()
             }
+            // Background: MPC sleeps, traffic on BLE (M4 locked spec §6).
+            model.scenePhaseChanged(to: phase)
         }
         .preferredColorScheme(model.appearance.colorScheme)
         #if os(macOS)

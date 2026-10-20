@@ -54,5 +54,9 @@ final class RogerAfterClips: AudioOutput {
     func playbackDidBecomeIdle() {
         rogerFor = nil
         inner.playbackDidBecomeIdle()
+        onIdle?()
     }
+
+    /// Playback went idle (the lock-screen card stops showing the speaker).
+    var onIdle: (() -> Void)?
 }

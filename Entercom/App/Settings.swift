@@ -65,6 +65,23 @@ enum Settings {
         set { defaults.set(newValue, forKey: "earcons") }
     }
 
+    /// MIC STANDBY (M4 locked, beta): keeps the mic open while a loop is on
+    /// air so TALK works from the Lock Screen and the loop stays relayed
+    /// while the phone sleeps. Off unless the rider opts in (user decision).
+    /// No Settings row yet: the screen awaits design approval.
+    static var micStandby: Bool {
+        get { defaults.object(forKey: "micStandby") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "micStandby") }
+    }
+
+    /// LOCK SCREEN CARD (M4 locked): the loop's Live Activity whenever a
+    /// loop is on air. On unless the rider turns it off (user decision).
+    /// No Settings row yet.
+    static var lockScreenCard: Bool {
+        get { defaults.object(forKey: "lockScreenCard") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "lockScreenCard") }
+    }
+
     /// "Entercom" wake word (input tier 3, beta): keeps the mic live all ride.
     static var wakeWord: Bool {
         get { defaults.object(forKey: "wakeWord") as? Bool ?? false }
