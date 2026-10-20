@@ -311,7 +311,7 @@ struct CardButtons: View {
             }
                 .buttonStyle(.plain)
         case .key(let key):
-            Button(intent: SendKeyIntent(label: key.label, fallback: false, activityKey: activityKey)) {
+            Button(intent: SendKeyIntent(label: key.label, urgent: key.urgent, fallback: false, activityKey: activityKey)) {
                 plate(key.label, key.urgent ? palette.urgent : palette.key)
             }
             .buttonStyle(.plain)

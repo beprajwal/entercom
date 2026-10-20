@@ -429,7 +429,7 @@ private struct StoredSaved: Codable {
     func loop(secret: Data, signingSecret: Data? = nil) throws -> Loop? {
         guard secret.count == Loop.keySize || secret.count == Loop.keySize * 2 else { return nil }
         let config = try LoopConfig(
-            name: name, template: LoopTemplate(id: templateId, keys: keys), version: version, editor: NodeID(editor)
+            name: name, template: LoopTemplate(decoding: templateId, keys: keys), version: version, editor: NodeID(editor)
         )
         let starter = try starter.map {
             try LoopStarter(
@@ -462,7 +462,7 @@ private struct LegacyLoop: Codable {
 
     func config() throws -> LoopConfig {
         try LoopConfig(
-            name: name, template: LoopTemplate(id: templateId, keys: keys), version: version, editor: NodeID(editor)
+            name: name, template: LoopTemplate(decoding: templateId, keys: keys), version: version, editor: NodeID(editor)
         )
     }
 }
