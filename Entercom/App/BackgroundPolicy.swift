@@ -18,7 +18,11 @@ extension AppModel {
         switch phase {
         case .background: enterBackground()
         case .active: enterForeground()
-        case .inactive: break // Control Center, a call banner: no change
+        case .inactive:
+            // Control Center, a call banner, or on the way to the
+            // background (locking): a duck cycle ends now, so the mics
+            // restart while still in the foreground. Nothing else changes.
+            if duck.isActive { Task { await duck.finishNow() } }
         @unknown default: break
         }
         #endif
