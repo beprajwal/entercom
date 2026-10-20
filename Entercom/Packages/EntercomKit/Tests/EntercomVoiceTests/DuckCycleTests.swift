@@ -610,4 +610,54 @@ final class FakeRogerEarcons: RogerEarcons {
         #expect(log.events.filter { $0 == "earcon roger" }.count == 2)
         #expect(Array(log.events.suffix(5)) == ["engine stop", "category mix", "deactivate notify", "activate", "mics resumed"])
     }
+
+    // MARK: Leaving the foreground
+
+    @Test func finishNowRestoresAndResumesTheClipUnducked() async {
+        output.pausePosition = 3
+        queue.enqueueClip(clip(10))
+        await until { cycle.phase == .ducked }
+        await cycle.finishNow()
+        #expect(cycle.phase == .bypass)
+        #expect(Array(log.events.suffix(7)) == [
+            "pause", "engine stop", "category mix", "deactivate notify", "activate", "mics resumed", "play clip10@3",
+        ])
+        #expect(!session.ducking && !engines.paused && !engines.keepAlive && session.holds == 0)
+        output.finishCurrent()
+        #expect(queue.isIdle && cycle.phase == .idle)
+    }
+
+    @Test func finishNowDuringTheTailRestoresWithoutWaiting() async {
+        cycle.tail = .seconds(5)
+        queue.enqueueClip(clip(10))
+        await until { cycle.phase == .ducked }
+        output.finishCurrent()
+        #expect(cycle.phase == .tail)
+        await cycle.finishNow()
+        #expect(cycle.phase == .idle)
+        #expect(!session.ducking && !engines.paused)
+        #expect(log.events.filter { $0 == "category mix" }.count == 1)
+    }
+
+    @Test func finishNowWithoutACycleDoesNothing() async {
+        await cycle.finishNow()
+        #expect(log.events.isEmpty)
+    }
+
+    @Test func finishNowDuringDuckingBypassesOnceInBackground() async {
+        queue.enqueueClip(clip(10))
+        #expect(cycle.phase == .ducking)
+        engines.mayDuck = false // resign-active: the app is leaving the front
+        await cycle.finishNow()
+        #expect(cycle.phase == .bypass)
+        #expect(log.events == ["play clip10@0"]) // never paused, never ducked
+    }
+
+    @Test func leavingTheFrontWhileMicsPauseBypasses() async {
+        engines.duringPause = { engines.mayDuck = false }
+        queue.enqueueClip(clip(10))
+        await until { cycle.phase == .bypass }
+        #expect(log.events == ["mics paused", "mics resumed", "play clip10@0"])
+        #expect(!session.ducking && session.holds == 0 && !engines.keepAlive)
+    }
 }

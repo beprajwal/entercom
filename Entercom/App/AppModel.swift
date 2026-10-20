@@ -1122,5 +1122,15 @@ extension AppModel: DuckEngines {
         duckWork = nil
     }
 
-    func restoreFailed() { queueSessionReapply() }
+    func restoreFailed() {
+        // The re-apply flushes playback and ends a PTT press (`pttUp`):
+        // note what it is about to cut short.
+        let cut = [ptt != .idle ? "a PTT press" : nil, playback.isIdle ? nil : "a playing clip"].compactMap { $0 }
+        if !cut.isEmpty {
+            EntercomLog.audio.error(
+                "duck: re-apply after a failed restore will end \(cut.joined(separator: " and "), privacy: .public)"
+            )
+        }
+        queueSessionReapply()
+    }
 }
