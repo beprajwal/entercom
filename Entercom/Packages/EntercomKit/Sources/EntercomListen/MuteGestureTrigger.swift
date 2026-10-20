@@ -12,7 +12,8 @@ import os
 /// `HandsFreeEngine.toggleCommandWindow()` (open, or cancel while
 /// listening), and the mute is put straight back to *unmuted*, so our mic
 /// never actually stays muted. Our own reset comes back as one more state
-/// change (the echo); it is not a press.
+/// change (the echo): the first unmute after a reset is dropped, however
+/// late it comes; the next mute clears that expectation.
 ///
 /// **Where it works.** macOS 14+: the Mac records from the AirPods mic when
 /// they are the input device, and an app with no handler registered gets
@@ -40,16 +41,18 @@ public final class MuteGestureTrigger: PressTrigger {
 
     /// Accessories may report one click twice; closer presses count once.
     public static let debounce: TimeInterval = 0.35
-    /// How long our own reset to unmuted may take to come back as a state
-    /// change; an *unmute* inside it is that echo, not a press.
-    public static let echoWindow: TimeInterval = 0.5
+    /// How long after a reset the mute state is logged again (device test:
+    /// does the system commit the mute after our reset?).
+    static let resetCheckDelay: Duration = .milliseconds(250)
 
     private let source: any InputMuteSource
     private let now: () -> TimeInterval
     private var onPress: (() -> Void)?
     private var gate = PressGate(debounce: MuteGestureTrigger.debounce)
-    /// Our reset is in flight until then: its echo is dropped.
-    private var echoUntil: TimeInterval?
+    /// A reset succeeded and its echo (an unmute) hasn't come back yet.
+    private var resetPending = false
+    /// Bumped by every `start()`: events from an earlier one are dropped.
+    private var generation = 0
 
     public init(source: (any InputMuteSource)? = nil,
                 now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
@@ -63,8 +66,10 @@ public final class MuteGestureTrigger: PressTrigger {
     /// reporting presses. A muted state left over is reset first.
     public func start(onPress: @escaping () -> Void) {
         stop()
+        generation += 1
+        let current = generation
         do {
-            try source.observe { [weak self] muted in self?.stateChanged(muted) }
+            try source.observe { [weak self] muted in self?.stateChanged(muted, generation: current) }
         } catch {
             Self.log.error("earbud: mute gesture unavailable: \(error.localizedDescription, privacy: .public)")
             return
@@ -77,33 +82,38 @@ public final class MuteGestureTrigger: PressTrigger {
     public func stop() {
         guard onPress != nil else { return }
         onPress = nil
-        echoUntil = nil
+        resetPending = false
         if source.isInputMuted { try? source.setInputMuted(false) }
         source.stopObserving()
     }
 
-    /// One mute state change from the system (a press, or our reset's echo).
-    func stateChanged(_ muted: Bool) {
-        guard let onPress else { return }
-        let t = now()
-        if !muted, let until = echoUntil, t <= until {
-            echoUntil = nil
+    /// One mute state change from the system (a press, or our reset's
+    /// echo), from the `start()` numbered `generation`.
+    func stateChanged(_ muted: Bool, generation: Int) {
+        guard generation == self.generation, let onPress else { return }
+        if !muted, resetPending {
+            resetPending = false
             return
         }
-        echoUntil = nil
+        resetPending = false
         if muted { reset() }
-        guard gate.accept(at: t) else { return }
+        guard gate.accept(at: now()) else { return }
         onPress()
     }
 
-    /// Puts the mute back to off; the change it causes is expected.
+    /// Puts the mute back to off; the unmute it causes is expected.
     private func reset() {
-        echoUntil = now() + Self.echoWindow
         do {
             try source.setInputMuted(false)
+            resetPending = true
         } catch {
-            echoUntil = nil
             Self.log.error("earbud: unmute failed: \(error.localizedDescription, privacy: .public)")
+        }
+        Self.log.info("earbud: after reset muted=\(self.source.isInputMuted, privacy: .public)")
+        Task { [weak self, source] in
+            try? await Task.sleep(for: Self.resetCheckDelay)
+            guard self != nil else { return }
+            Self.log.info("earbud: \(Self.resetCheckDelay) after reset muted=\(source.isInputMuted, privacy: .public)")
         }
     }
 
@@ -163,12 +173,16 @@ public final class SystemInputMute: InputMuteSource {
     // 6's runtime check. They hop to the main actor.
 
     #if os(macOS)
+    /// What the mute handler answers. True: we accept the "mute" (and
+    /// undo it at once). Flip to false to try refusing it on the device.
+    nonisolated static let returnsAccepted = true
+
     private nonisolated static func makeHandler(
         _ action: @escaping @MainActor @Sendable (Bool) -> Void
     ) -> @Sendable (Bool) -> Bool {
         { muted in
             Task { @MainActor in action(muted) }
-            return true
+            return returnsAccepted
         }
     }
     #else

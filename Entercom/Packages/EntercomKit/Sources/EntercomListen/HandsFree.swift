@@ -10,7 +10,9 @@ import Observation
 ///
 /// **Earbud.** The press reaches the app only while its mic is live (it is
 /// the press-to-mute gesture), so the trigger is armed only with WAKE or
-/// MIC STANDBY running (Settings says so when neither is on).
+/// MIC STANDBY configured (Settings says so when neither is). It stays
+/// armed through PTT, which has the mic then: a press is ignored instead
+/// of leaving the stem unclaimed (macOS: "cannot control" banner).
 ///
 /// `HandsFreeEngine` needs iOS / macOS 26 (SpeechAnalyzer); the app still
 /// runs on 17 / 14, so the engine sits behind `HandsFreeBackend` and
@@ -196,8 +198,7 @@ public final class HandsFree {
     /// behind `chain`; waits only for a mic start already in flight, which
     /// then stops again.
     public func pauseForPTT() async {
-        pausedForPTT = true
-        trigger.stop()
+        pausedForPTT = true // the earbud stays claimed; presses are ignored
         await waitForStarts()
         guard pausedForPTT, let backend, phase != .idle || backend.isWakeListeningEnabled else { return }
         await backend.stop()
@@ -301,7 +302,8 @@ public final class HandsFree {
             prepared = true // granted earlier: no prompt
         }
         let ready = prepared && backend.modelStatus == .installed
-        if mayRun(backend), earbudOn, ready, wakeOn || standbyOn {
+        // Not `mayRun`: through PTT the gesture stays claimed (presses ignored).
+        if active, !suspended, earbudOn, ready, wakeOn || standbyOn {
             if !trigger.isArmed { trigger.start { [weak self] in self?.earbudPressed() } }
         } else if trigger.isArmed {
             trigger.stop()
