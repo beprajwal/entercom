@@ -1,0 +1,47 @@
+Entercom/App/LockedCard.swift
+  s_cc7d6cfac4ebeb::t_100a0ae121f1ce 183-185
+Entercom/App/LockedTalk.swift
+  s_cc7d6cfac4ebeb::t_ed3b7af1c60288 112-113
+Entercom/App/LoopUI.swift
+  s_cc7d6cfac4ebeb::t_eb9cdd88c52c4b 220-226,266-272
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/CoalescingFeed.swift
+  s_cc7d6cfac4ebeb::t_d2d5a8af393801 59-71
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/ControlState.swift
+  s_cc7d6cfac4ebeb::t_a18f22510d37ef 64,142-148,151-153,155
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/LockedIntentRouter.swift
+  s_cc7d6cfac4ebeb::t_b00f275e13d839 58-60,98-101,106-109,111,116,118-119
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/Loop.swift
+  s_cc7d6cfac4ebeb::t_356517f5d60dcd 15-17,84,91-132
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/LoopLibrary.swift
+  s_cc7d6cfac4ebeb::t_b53f7ffcc228ba 63
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/LoopStore.swift
+  s_cc7d6cfac4ebeb::t_6db707c97e430f 432,465
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/WireBytes.swift
+  s_cc7d6cfac4ebeb::t_9a7c6fbf5d7e5f 112
+Entercom/Packages/EntercomKit/Tests/EntercomLockedTests/LockedSurfacesTests.swift
+  s_cc7d6cfac4ebeb::t_523c40e9f0e1ce 51-59,128,131,137,143,150,152,155,160-192,195,197,199,201,209,217,225,290-301,473-485
+Entercom/Packages/EntercomKit/Tests/EntercomLoopTests/UniqueLabelTests.swift
+  s_cc7d6cfac4ebeb::t_5b6dfd78ad682d 1-67
+Entercom/Shared/LockedIntents.swift
+  s_cc7d6cfac4ebeb::t_673b6a269b1cc5 63-67,75-77,86,88,95-96
+Entercom/Widgets/LockedControlWidgets.swift
+  s_cc7d6cfac4ebeb::t_cc35772723140d 55-58,78-79,88,95
+Entercom/Widgets/OnAirLiveActivity.swift
+  s_cc7d6cfac4ebeb::t_549531108d0233 314
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "48d3b9cfff267da43b6b58d1c6859600d5b078e0",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
