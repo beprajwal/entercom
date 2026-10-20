@@ -256,4 +256,86 @@ class OnAirServiceTest {
         }
     }
 
+    private class LibraryStore(var library: com.beprajwal.entercom.loop.LoopLibrary) : com.beprajwal.entercom.loop.LoopStore {
+        var failLoad = false
+        var loads = 0
+        override fun load(): com.beprajwal.entercom.loop.LoopLibrary {
+            loads++
+            if (failLoad) throw java.io.IOException("unavailable")
+            return library
+        }
+        override fun peek() = library
+        override fun save(library: com.beprajwal.entercom.loop.LoopLibrary) { this.library = library }
+    }
+
+    @Test fun stickyRestorePromotesBeforeIoAndSurvivesActivityBinding() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val store = LibraryStore(com.beprajwal.entercom.loop.LoopLibrary().add(goldenLoop(), NOW))
+        val radio = FakeBleRadio(); val executor = ClosingExecutor()
+        val controller = Robolectric.buildService(OnAirService::class.java).create()
+        val service = controller.get()
+        service.dependencies = OnAirDependencies(speechFactory = { RecordingSpeech() }, executorFactory = { executor },
+            radioFactory = { _, _ -> radio }, dispatcher = dispatcher, mainDispatcher = dispatcher, ioDispatcher = dispatcher,
+            loopStoreFactory = { store }, hasBluetoothPermissions = { true }, canStartLoops = { true },
+            wallClockMillis = { NOW }, monotonicSeconds = { testScheduler.currentTime / 1000.0 })
+        try {
+            assertEquals(Service.START_STICKY, service.onStartCommand(null, 0, 1))
+            assertNotNull(shadowOf(service).lastForegroundNotification)
+            assertEquals(0, store.loads)
+            runCurrent()
+            val stack = service.activeStack!!
+            assertEquals(1, store.loads)
+            assertEquals(goldenLoop(), service.coordinator().state.value.library.active!!.loop)
+            controller.bind().unbind(); runCurrent()
+            assertSame(stack, service.activeStack)
+            service.onStartCommand(null, 0, 2); runCurrent()
+            assertSame(stack, service.activeStack); assertEquals(1, store.loads)
+        } finally { controller.destroy(); runCurrent() }
+    }
+
+    @Test fun emptyRestoreStopsAndFailedRestoreExposesRetryWithoutDeletingSelection() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val store = LibraryStore(com.beprajwal.entercom.loop.LoopLibrary())
+        val controller = Robolectric.buildService(OnAirService::class.java).create()
+        val service = controller.get()
+        service.dependencies = OnAirDependencies(dispatcher = dispatcher, mainDispatcher = dispatcher, ioDispatcher = dispatcher,
+            loopStoreFactory = { store }, hasBluetoothPermissions = { true }, canStartLoops = { false })
+        try {
+            service.onStartCommand(null, 0, 1); runCurrent()
+            assertNull(service.activeStack); assertTrue(shadowOf(service).isStoppedBySelf)
+            assertTrue(shadowOf(service).isForegroundStopped)
+        } finally { controller.destroy(); runCurrent() }
+
+        val saved = goldenLoop()
+        val failedStore = LibraryStore(com.beprajwal.entercom.loop.LoopLibrary().add(saved, NOW)).apply { failLoad = true }
+        val retryController = Robolectric.buildService(OnAirService::class.java).create()
+        val retryService = retryController.get()
+        retryService.dependencies = OnAirDependencies(dispatcher = dispatcher, mainDispatcher = dispatcher, ioDispatcher = dispatcher,
+            loopStoreFactory = { failedStore }, hasBluetoothPermissions = { true }, canStartLoops = { false })
+        try {
+            retryService.onStartCommand(null, 0, 1); runCurrent()
+            assertTrue(retryService.coordinator().state.value.load is com.beprajwal.entercom.app.loop.LoopLoad.Failed)
+            assertNull(retryService.activeStack)
+            assertEquals(saved, failedStore.library.active!!.loop)
+            failedStore.failLoad = false; retryService.restoreLoops(); runCurrent()
+            assertEquals(saved, retryService.coordinator().state.value.library.active!!.loop)
+            assertNotNull(retryService.coordinator().state.value.error)
+            assertNull(retryService.activeStack)
+        } finally { retryController.destroy(); runCurrent() }
+    }
+
+    @Test fun failedBoundLoadWithoutBluetoothPermissionNeverPromotesForeground() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val store = LibraryStore(com.beprajwal.entercom.loop.LoopLibrary()).apply { failLoad = true }
+        val controller = Robolectric.buildService(OnAirService::class.java).create().bind()
+        val service = controller.get()
+        service.dependencies = OnAirDependencies(dispatcher = dispatcher, mainDispatcher = dispatcher, ioDispatcher = dispatcher,
+            loopStoreFactory = { store }, hasBluetoothPermissions = { false }, canStartLoops = { false })
+        try {
+            service.restoreLoops(); runCurrent()
+            assertTrue(service.coordinator().state.value.load is com.beprajwal.entercom.app.loop.LoopLoad.Failed)
+            assertNull(shadowOf(service).lastForegroundNotification)
+        } finally { controller.destroy(); runCurrent() }
+    }
+
 }
