@@ -41,9 +41,9 @@ let package = Package(
         // Core's tests also run the mesh with the real LoopCipher sealing
         // payloads (Core itself only sees the PayloadSealer protocol).
         .testTarget(name: "EntercomCoreTests", dependencies: ["EntercomCore", "EntercomLoop", "FixtureKit"]),
-        .testTarget(name: "EntercomBLETests", dependencies: ["EntercomBLE", "EntercomCore"]),
+        .testTarget(name: "EntercomBLETests", dependencies: ["EntercomBLE", "EntercomCore", "FixtureKit"]),
         .testTarget(name: "EntercomMPCTests", dependencies: ["EntercomMPC", "EntercomCore"]),
-        .testTarget(name: "EntercomVoiceTests", dependencies: ["EntercomVoice"]),
+        .testTarget(name: "EntercomVoiceTests", dependencies: ["EntercomVoice", "EntercomCore", "FixtureKit"]),
         .testTarget(name: "EntercomLoopTests", dependencies: ["EntercomLoop", "FixtureKit"]),
         .testTarget(name: "EntercomListenTests", dependencies: ["EntercomListen", "EntercomLoop", "EntercomVoice"]),
         .testTarget(name: "EntercomLockedTests", dependencies: ["EntercomLocked"]),
