@@ -66,6 +66,10 @@ struct SettingsView: View {
                         .buttonStyle(OptionPlateStyle(selected: model.transportKind == option))
                 }
             }
+            Text(Self.radioCaption)
+                .font(Theme.machineFont(11))
+                .foregroundStyle(Theme.inkMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             SectionLabel("APPEARANCE")
             HStack(spacing: 10) {
@@ -77,6 +81,11 @@ struct SettingsView: View {
 
             SectionLabel("VOICE & SOUND")
             VoiceSoundRows(model: model, handsFree: model.handsFree)
+
+            #if os(iOS)
+            SectionLabel("LOCKED PHONE", tag: "NEW")
+            LockedPhoneRows(model: model)
+            #endif
         } actions: {
             footer
         }
@@ -101,6 +110,15 @@ struct SettingsView: View {
     private func leave() {
         saveName()
         model.closeSettings()
+    }
+
+    /// Under RADIO (S1+): locked, MPC sleeps and only BLE carries the loop.
+    static var radioCaption: String {
+        #if os(iOS)
+        "AUTO runs both and uses the best link per rider. Locked, only BLE keeps running."
+        #else
+        "AUTO runs both and uses the best link per rider."
+        #endif
     }
 
     static var version: String {
@@ -133,6 +151,13 @@ struct VoiceSoundRows: View {
                 caption: "Short beeps for listen, sent, roger, error and riders coming and going.",
                 isOn: Binding(get: { model.earconsOn }, set: { model.setEarcons($0) })
             )
+            #if os(iOS)
+            RockerRow(
+                title: "MIC STANDBY", beta: true, tracking: 2,
+                caption: Self.standbyCaption(on: model.micStandby),
+                isOn: Binding(get: { model.micStandby }, set: { model.setMicStandby($0) })
+            )
+            #endif
             if handsFree.isSupported {
                 RockerRow(
                     title: "\u{201C}Entercom\u{201D} wake word", beta: true,
@@ -144,6 +169,40 @@ struct VoiceSoundRows: View {
         }
     }
 }
+
+extension VoiceSoundRows {
+    /// S1-a: off, it also says what TALK on the Lock Screen does instead.
+    static func standbyCaption(on: Bool) -> String {
+        let keeps = "Keeps the mic open while a loop is on air so TALK works from the Lock Screen and the loop stays relayed while the phone sleeps. Shows the orange mic dot all ride."
+        return on ? keeps : keeps + " Off: TALK on the Lock Screen reads UNLOCK TO TALK."
+    }
+}
+
+#if os(iOS)
+/// S1-b, LOCKED PHONE: the lock-screen card's rocker and how to add the
+/// TALK control (iOS only: the Mac has no Lock Screen).
+struct LockedPhoneRows: View {
+    let model: AppModel
+
+    var body: some View {
+        VStack(spacing: 10) {
+            RockerRow(
+                title: "LOCK SCREEN CARD", tracking: 2,
+                caption: "Shows the loop on the Lock Screen and in the Dynamic Island while it's on air, with TALK and two keys. Starts when a loop goes on air; clears when you leave or end it.",
+                isOn: Binding(get: { model.lockScreenCard }, set: { model.setLockScreenCard($0) })
+            )
+            Text("Add the TALK control: Settings \u{203A} Control Center or Lock Screen \u{203A} Customize.")
+                .font(Theme.machineFont(11))
+                .lineSpacing(3)
+                .foregroundStyle(Theme.lcdText)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.lcdGlass)
+        }
+    }
+}
+#endif
 
 /// The on-device speech model: status, progress, and the one-time download.
 struct VoiceModelRow: View {
@@ -219,6 +278,8 @@ struct VoiceModelRow: View {
 struct RockerRow: View {
     let title: String
     var beta = false
+    /// Letter spacing for an all-caps title (MIC STANDBY, LOCK SCREEN CARD).
+    var tracking: CGFloat = 0
     var caption: String?
     @Binding var isOn: Bool
 
@@ -229,6 +290,7 @@ struct RockerRow: View {
                     HStack(spacing: 6) {
                         Text(title)
                             .font(Theme.operatorFont(16, bold: true))
+                            .tracking(tracking)
                             .multilineTextAlignment(.leading)
                         if beta { PlateTag("BETA") }
                     }
