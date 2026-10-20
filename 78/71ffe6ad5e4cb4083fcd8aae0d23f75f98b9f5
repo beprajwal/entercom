@@ -1,0 +1,27 @@
+Android/app/src/main/java/com/beprajwal/entercom/settings/SettingsController.kt
+  s_71473cd8bef31b::t_2ffea4fa379b9d 1-67
+Android/app/src/main/java/com/beprajwal/entercom/settings/SettingsState.kt
+  s_71473cd8bef31b::t_f740852e2964b0 1-24
+Android/app/src/main/java/com/beprajwal/entercom/settings/SettingsStore.kt
+  s_71473cd8bef31b::t_8e192a712bdfcd 1-63
+Android/app/src/test/java/com/beprajwal/entercom/settings/SettingsControllerTest.kt
+  s_71473cd8bef31b::t_84193af5b99fa6 1-116
+Android/app/src/test/java/com/beprajwal/entercom/settings/SettingsStoreTest.kt
+  s_71473cd8bef31b::t_6b741a9949d175 1-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7871ffe6ad5e4cb4083fcd8aae0d23f75f98b9f5",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
