@@ -6,12 +6,12 @@ import Foundation
 /// it's heard between clips rather than over the next one.
 @MainActor
 final class RogerAfterClips: AudioOutput {
-    private let inner: SystemAudioOutput
+    private let inner: any AudioOutput
     private let earcons: EarconPlayer
     /// Length of the clip whose roger is sounding, else nil.
     private var rogerFor: Int?
 
-    init(inner: SystemAudioOutput, earcons: EarconPlayer) {
+    init(inner: any AudioOutput, earcons: EarconPlayer) {
         self.inner = inner
         self.earcons = earcons
     }

@@ -262,11 +262,18 @@ final class AppModel {
     /// END LOOP's broadcast, for My loops (cleared when a loop goes on air).
     var endReport: EndReport?
     @ObservationIgnored private var mediaResetObserver: (any NSObjectProtocol)?
-    /// Serializes `reapplySession` runs.
-    @ObservationIgnored private var sessionChain: Task<Void, Never>?
+    /// Serializes every session category change: `reapplySession` runs
+    /// and the duck cycle's switches and restores.
+    @ObservationIgnored let sessionChain: SerialChain
+    /// Ducks the music under received clips in mix mode (WAKE or STANDBY):
+    /// mics paused, `.duckOthers` while the queue plays, then restored.
+    @ObservationIgnored let duck: DuckCycle
 
     init() {
-        let output = RogerAfterClips(inner: SystemAudioOutput(), earcons: earcons)
+        let chain = SerialChain()
+        sessionChain = chain
+        duck = DuckCycle(inner: SystemAudioOutput(), session: SystemDuckSession(), chain: chain)
+        let output = RogerAfterClips(inner: duck, earcons: earcons)
         playback = PlaybackQueue(output: output)
         earcons.isEnabled = earconsOn
         handsFree.onWindowOpened = { [weak self] in self?.earcons.play(.listenOpen) }
@@ -313,6 +320,8 @@ final class AppModel {
         LockedIntentRouter.actions = self
         lockedCard.log = { [weak self] text, urgent in self?.log(text, urgent: urgent) }
         watchHandsFreePhase()
+        duck.engines = self
+        duck.isEnabled = { [weak self] in self?.duckUnderClips ?? false }
     }
 
     /// No direct link means nothing can be sent, even while the roster still
@@ -410,11 +419,7 @@ final class AppModel {
     /// runs (wake toggled twice, a media reset meanwhile) would interleave
     /// stopAll / resume and could set the category with listening resumed.
     private func queueSessionReapply() {
-        let previous = sessionChain
-        sessionChain = Task { [weak self] in
-            await previous?.value
-            await self?.reapplySession()
-        }
+        sessionChain.enqueue { [weak self] in await self?.reapplySession() }
     }
 
     /// Wake listening can actually run (toggle on, OS has the engine).
@@ -434,6 +439,22 @@ final class AppModel {
     /// The category's mixing: a mic live all ride (WAKE or STANDBY) must
     /// not duck the rider's music all ride.
     private var mixMode: Bool { wakeMode || standbyMode }
+
+    /// Mix mode on a phone: received clips play ducked (`DuckCycle`). The
+    /// Mac has no session to duck with.
+    var duckUnderClips: Bool {
+        #if os(iOS)
+        mixMode
+        #else
+        false
+        #endif
+    }
+
+    /// Standby is paused only for a ducked clip: a TALK press brings it
+    /// back (`DuckCycle.yieldMic`), so it counts as live for the card.
+    var standbyDuckedForClip: Bool {
+        standbyMode && duck.isActive && standby.isPaused(.duck)
+    }
 
     /// MIC STANDBY (Settings › VOICE & SOUND, beta). Like
     /// WAKE it decides the category's mixing, so it goes through a full
@@ -465,6 +486,9 @@ final class AppModel {
         playback.flush()
         earcons.stop()
         standby.pause(.sessionChange)
+        // A duck cycle under way: this re-apply sets the category and
+        // resumes the mics (its `.duck` pause included) itself.
+        duck.abandon()
         await handsFree.stopAll()
         do {
             try AudioSetup.configureSession(mixWithOthers: mixMode)
@@ -475,6 +499,7 @@ final class AppModel {
         syncHandsFree()
         standby.resume(.sessionChange)
         standby.resume(.mediaReset)
+        standby.resume(.duck)
         syncStandby()
     }
 
@@ -798,6 +823,26 @@ final class AppModel {
         pttBeepAt = earcons.isPlaying ? beepAt : nil
         pttTrim = 0
         pttFromForeground = appIsActive
+        // A received clip plays ducked with standby paused: end the duck
+        // early (the clip resumes unducked) so the press is cut from standby,
+        // the one input that starts from the Lock Screen.
+        if standbyMode, duck.isActive {
+            Task {
+                await duck.yieldMic()
+                guard press == pttPress, case .recording = ptt else { return }
+                // The restore waited for the beep: standby's new run starts
+                // after it, so there is nothing of it to skip.
+                if !earcons.isPlaying { pttBeepAt = nil }
+                beginTalk(press)
+            }
+            return
+        }
+        beginTalk(press)
+    }
+
+    /// The input side of `pttDown`: cut from standby if it is live, else
+    /// start the recorder once hands-free let go of the mic.
+    private func beginTalk(_ press: Int) {
         if standby.beginClip() {
             standbyPress = true
             armCap()
@@ -1013,5 +1058,24 @@ final class AppModel {
         // The LCD clips whatever doesn't fit; keep a few more than a tall screen shows.
         if traffic.count > 16 { traffic.removeFirst(traffic.count - 16) }
         return line.id
+    }
+}
+
+/// What the duck cycle needs of the app's engines (see `DuckCycle`).
+extension AppModel: DuckEngines {
+    /// A PTT press (recorder or standby clip) or an open command window.
+    var micBusy: Bool { ptt != .idle || handsFree.isListening }
+
+    var otherOutputBusy: Bool { earcons.isPlaying }
+
+    func pauseMics() async {
+        standby.pause(.duck)
+        await handsFree.stopAll()
+    }
+
+    func resumeMics() {
+        handsFree.resume()
+        standby.resume(.duck)
+        lockedApply(.mic(lockedMic))
     }
 }
