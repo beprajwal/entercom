@@ -35,6 +35,7 @@ class StandbyMic(
     private val observers=linkedSetOf<(InputStatus)->Unit>()
     private var wanted=false
     private var temporary=false
+    private var listenLeases=0
     private val pauses=mutableSetOf<MicPause>()
     private var interrupted=false
     private var restarting=false
@@ -49,9 +50,10 @@ class StandbyMic(
     var clip:InputRing.Mark?=null
         private set
     val isWanted:Boolean get()=wanted
+    val hasCaptureRequest:Boolean get()=requested
     val isLive:Boolean get()=!closed&&status.availability==InputAvailability.Active&&mutableState.value==MicState.Running
     val captureEpoch:Long get()=status.captureEpoch
-    private val requested:Boolean get()=wanted||temporary
+    private val requested:Boolean get()=wanted||temporary||listenLeases>0
     fun observeStatus(listener:(InputStatus)->Unit):AutoCloseable {
         observers+=listener
         return AutoCloseable{observers-=listener}
@@ -117,7 +119,7 @@ class StandbyMic(
         if(on==wanted){if(on&&retry)recover();return}
         wanted=on
         if(on){recoveryBudget=1;startIfAllowed()}
-        else if(!temporary){cancelClip();interrupted=false;stopInput(InputAvailability.Stopped,"MIC OFF",MicState.Off)}
+        else if(!requested){cancelClip();interrupted=false;stopInput(InputAvailability.Stopped,"MIC OFF",MicState.Off)}
     }
     fun isPaused(reason:MicPause)=reason in pauses
     fun pause(reason:MicPause){drain();if(closed||!pauses.add(reason)||pauses.size!=1||!requested)return
@@ -138,7 +140,19 @@ class StandbyMic(
     }
     fun interruptionEnded(){drain();if(closed||!interrupted)return;interrupted=false;if(requested&&pauses.isEmpty())startIfAllowed()}
     internal fun requestTemporaryCapture(){drain();if(closed||temporary)return;temporary=true;if(!wanted)startIfAllowed()}
-    internal fun releaseTemporaryCapture(){if(!temporary)return;temporary=false;if(!wanted){cancelClip();stopInput(InputAvailability.Stopped,"TEMPORARY CAPTURE ENDED",MicState.Off)}}
+    internal fun releaseTemporaryCapture(){if(!temporary)return;temporary=false;if(!requested){cancelClip();stopInput(InputAvailability.Stopped,"TEMPORARY CAPTURE ENDED",MicState.Off)}}
+    /** Listen is a logical owner alongside standby and PTT, never another native recorder. */
+    fun acquireListenCapture():AutoCloseable {
+        drain();check(!closed){"MIC CLOSED"}
+        listenLeases++
+        recoveryBudget=1;startIfAllowed()
+        var released=false
+        return AutoCloseable {
+            if(!released){released=true
+                if(!closed){listenLeases--;if(!requested){cancelClip();stopInput(InputAvailability.Stopped,"LISTEN CAPTURE ENDED",MicState.Off)}}
+            }
+        }
+    }
     fun beginClip():Boolean {
         drain();if(closed||clip!=null)return false
         input.refreshStatus();drain()
@@ -159,7 +173,7 @@ class StandbyMic(
         pieces.forEach{it.copyInto(result,at);at+=it.size};ownAudio.reset();return result
     }
     fun cancelClip(){clip=null;polling?.cancel();polling=null;ownAudio.reset()}
-    override fun close(){if(closed)return;closed=true;wanted=false;temporary=false;cancelClip();stopInput(InputAvailability.Stopped,"MIC CLOSED",MicState.Off)
+    override fun close(){if(closed)return;closed=true;wanted=false;temporary=false;listenLeases=0;cancelClip();stopInput(InputAvailability.Stopped,"MIC CLOSED",MicState.Off)
         pending.clear();observers.clear();job.cancel();(input as? AutoCloseable)?.close()
     }
 }
