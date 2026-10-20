@@ -428,9 +428,12 @@ final class AppModel {
     /// Wake listening can actually run (toggle on, OS has the engine).
     var wakeMode: Bool { wakeWord && HandsFree.isAvailable }
 
-    /// EARBUD is on but no mic is live to catch the press (it is the
+    /// EARBUD is on but no mic is configured to catch the press (it is the
     /// press-to-mute gesture): Settings says WAKE or MIC STANDBY is needed.
-    var earbudNeedsLiveMic: Bool { earbudVoice && !(wakeMode || standbyMode) }
+    /// Mic not granted counts as none (neither may start then).
+    var earbudNeedsLiveMic: Bool {
+        earbudVoice && !((wakeMode || standbyMode) && AudioSetup.microphonePermission == true)
+    }
 
     /// MIC STANDBY can run: iOS (the Mac has no lock screen to talk from),
     /// setting on, and WAKE off — with WAKE on the wake pipeline *is* the

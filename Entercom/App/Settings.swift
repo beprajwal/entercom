@@ -51,7 +51,7 @@ enum Settings {
     }
 
     /// An AirPods stem press opens a voice command window (input tier 2,
-    /// beta). Off unless the rider turns it on. It is the press-to-mute
+    /// beta). Off unless the user turns it on. It is the press-to-mute
     /// gesture, so it works only while the mic is live (WAKE or MIC STANDBY)
     /// and only where `MuteGestureTrigger.isSupported` (see there).
     static var earbudVoice: Bool {
