@@ -31,6 +31,7 @@ class BleTransport(
     private var started = false
     private var stopped = false
     private var scanning = false
+    private var scanAttemptId = 0L
     private var powered = false
     private var servicePublished = false
     private var radioStartedAt = 0.0
@@ -178,7 +179,7 @@ class BleTransport(
             if (scanStarts.size >= 4) return // Android allows five starts per thirty seconds; keep one in reserve.
             scanStarts.addLast(now())
             scanning = true // set before radio call: a fake/platform may call back inline
-            radio.startScan(lowPower = lowPower)
+            radio.startScan(lowPower = lowPower, attemptId = ++scanAttemptId)
         }
     }
 
@@ -358,6 +359,11 @@ class BleTransport(
             maxChunks.clear()
             peripheralNodes.clear()
         }
+    }
+
+    override fun onScanFailed(attemptId: Long) = callback {
+        // Retry only on the normal evaluation tick, under the existing rolling start limit.
+        if (powered && scanning && attemptId == scanAttemptId) scanning = false
     }
 
     override fun onScanResult(address: String, rssi: Int) = callback {

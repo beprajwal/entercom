@@ -853,6 +853,85 @@ class BleTransportTest {
         listener.onScanResult("A", -60); listener.onDisconnected("A"); radio.take()
         now += 10; transport.tick(); assertTrue(radio.calls("startScan").isEmpty())
     }
+    @Test fun failedLowPowerRestartRecoversOnNextTickWithoutRestartingHealthyScan() {
+        started()
+        listener.onServicePublished(true)
+        radio.take()
+        now += 30
+        transport.tick()
+        assertEquals(listOf("stopScan", "startScan lowPower", "stopAdvertising", "startAdvertising balanced"), radio.take())
+        listener.onScanFailed(radio.scanAttemptId)
+        assertTrue(radio.take().isEmpty()) // failure does not retry recursively
+        transport.tick()
+        assertEquals(listOf("startScan lowPower"), radio.take())
+        now += 5
+        transport.tick()
+        assertTrue(radio.take().isEmpty())
+        listener.onScanResult("recovered", -60)
+        assertEquals(listOf("connect recovered"), radio.take())
+    }
+
+    @Test fun synchronousScanInitiationFailuresStayWithinRollingStartLimitAndRecover() {
+        // Unavailable scanner and thrown platform initiation both report this same failure seam.
+        radio.onStartScan = { listener.onScanFailed(radio.scanAttemptId) }
+        transport.start()
+        assertEquals(listOf("attach", "publishService", "startScan balanced"), radio.take())
+        repeat(10) { transport.tick() }
+        assertEquals(List(3) { "startScan balanced" }, radio.take()) // initial start + three retries
+        now += 29.9
+        transport.tick()
+        assertTrue(radio.take().isEmpty())
+        radio.onStartScan = null
+        now += 0.1
+        transport.tick()
+        assertEquals(listOf("startScan lowPower", "stopAdvertising"), radio.take())
+        transport.tick()
+        assertTrue(radio.take().isEmpty())
+        listener.onScanResult("recovered", -60)
+        assertEquals(listOf("connect recovered"), radio.take())
+    }
+
+    @Test fun replacedScanFailuresCannotClearCurrentAttempt() {
+        started()
+        val initial = radio.scanAttemptId
+        now += 30
+        transport.tick()
+        radio.take()
+        val lowPower = radio.scanAttemptId
+        assertTrue(lowPower != initial)
+        listener.onScanFailed(initial)
+        transport.tick()
+        assertTrue(radio.take().isEmpty())
+        listener.onScanFailed(lowPower)
+        transport.tick()
+        assertEquals(listOf("startScan lowPower"), radio.take())
+        listener.onScanFailed(lowPower)
+        transport.tick()
+        assertTrue(radio.take().isEmpty())
+    }
+
+    @Test fun scanFailuresWhilePoweredOffOrStoppedCannotRestartRadio() {
+        started()
+        val initial = radio.scanAttemptId
+        listener.onPowerChanged(false)
+        radio.take()
+        listener.onScanFailed(initial)
+        transport.tick()
+        assertTrue(radio.take().isEmpty())
+        listener.onPowerChanged(true)
+        assertEquals(listOf("publishService", "startScan balanced"), radio.take())
+        listener.onScanFailed(initial)
+        transport.tick()
+        assertTrue(radio.take().isEmpty())
+        val current = radio.scanAttemptId
+        transport.stop()
+        radio.take()
+        listener.onScanFailed(current)
+        transport.tick()
+        assertTrue(radio.take().isEmpty())
+        assertTrue(executor.delayed.isEmpty())
+    }
+
     @Test fun delayedEvaluationRepeatsAndStopCancelsIt() {
         started(); assertEquals(5000L, executor.delayed.single().first)
         val task = executor.delayed.removeAt(0).second; now += 5; task.run()
