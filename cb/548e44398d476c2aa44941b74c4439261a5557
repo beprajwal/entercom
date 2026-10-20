@@ -1,0 +1,21 @@
+Makefile
+  s_cc7d6cfac4ebeb::t_b7c6caecda0c40 72,74-75,103-106
+README.md
+  s_cc7d6cfac4ebeb::t_f9168ca0121209 55,84,86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cb548e44398d476c2aa44941b74c4439261a5557",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
