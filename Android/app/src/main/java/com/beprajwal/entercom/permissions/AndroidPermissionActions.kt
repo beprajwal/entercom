@@ -35,13 +35,26 @@ class AndroidPermissionActions(
     private val packageName = context.packageName
     private var closed = false
     private val owner = ++requestState.ownerSequence
+    private val inherited=requestState.pending
+    private val adoptionRoute:Long
     init {
         requestState.owner = owner
         requestState.routeGeneration++
+        adoptionRoute=requestState.routeGeneration
         requestState.pending?.onFinished = null
     }
     val inFlight: PermissionTicket? get() = requestState.pending?.ticket
     private fun currentOwner() = !closed && requestState.owner == owner
+
+    /** A recreated Activity may bind a new continuation only to its inherited, still-visible action.
+     * This does not launch, mark history, change the physical prompt ID or retain the former Activity. */
+    fun rebindPending(expectedAction:RecoveryAction,onFinished:(PermissionSnapshot)->Unit):Boolean {
+        if(!currentOwner()||requestState.routeGeneration!=adoptionRoute)return false
+        val pending=requestState.pending?:return false
+        if(pending!==inherited||pending.ticket.action!=expectedAction)return false
+        requestState.pending=PermissionRequestState.Pending(pending.ticket.copy(routeGeneration=adoptionRoute),pending.runtime,onFinished)
+        return true
+    }
 
     fun canRequestAgain(permission: RuntimePermission, shouldShowRationale: Boolean): Boolean =
         PermissionPolicy.canRequestAgain(history.wasAsked(permission), shouldShowRationale)
