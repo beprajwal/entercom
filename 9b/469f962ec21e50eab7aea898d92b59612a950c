@@ -1,0 +1,25 @@
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_58a27f6514b789 1125-1135
+Entercom/App/BackgroundPolicy.swift
+  s_cc7d6cfac4ebeb::t_9d4836cfd950c5 21-25
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/DuckCycle.swift
+  s_cc7d6cfac4ebeb::t_d5ee2fb4dbb42e 246-258,352-355,470-472
+Entercom/Packages/EntercomKit/Tests/EntercomVoiceTests/DuckCycleTests.swift
+  s_cc7d6cfac4ebeb::t_29cd53a54273c8 613-662
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9b469f962ec21e50eab7aea898d92b59612a950c",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <info@bprajwal.dev>"
+    }
+  }
+}
