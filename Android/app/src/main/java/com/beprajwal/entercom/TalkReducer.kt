@@ -66,7 +66,9 @@ class TalkReducer(
             if (index != null && index in state.lines.indices) {
                 val lines = state.lines.toMutableList()
                 val previous = lines[index]
-                lines[index] = previous.copy(text = previous.text.substringBeforeLast(" · ") + deliveryTail(event.acked, event.expected))
+                val prefix=previous.text.substringBeforeLast(" · ")
+                lines[index] = previous.copy(text = prefix + deliveryTail(event.acked, event.expected),
+                    spokenText=prefix.replace(" · ",", ")+", "+deliverySpoken(event.acked,event.expected))
                 state.copy(lines = lines.toList())
             } else {
                 // Insertion order bounds unmatched progress, including ACKs for scrolled-off messages.
@@ -82,6 +84,7 @@ class TalkReducer(
         val line = LcdLine(
             "${formatClock(nowMillis)} YOU · $label" + deliveryTail(progress?.acked ?: 0, progress?.expected ?: result.attempted),
             urgent,
+            "${formatClock(nowMillis)} YOU, $label, "+deliverySpoken(progress?.acked?:0,progress?.expected?:result.attempted),
         )
         return append(
             state.copy(
@@ -91,6 +94,9 @@ class TalkReducer(
             line,
         )
     }
+
+    fun diagnostic(state:TalkState,reason:String,nowMillis:Long):TalkState =
+        append(state,LcdLine("${formatClock(nowMillis)} $reason"))
 
     private fun append(state: TalkState, line: LcdLine): TalkState {
         val lines = state.lines + line
@@ -103,6 +109,8 @@ class TalkReducer(
         )
     }
 
+    private fun deliverySpoken(acked:Int,expected:Int):String =
+        if(expected==0)"NO MEMBERS" else "$acked of $expected members acknowledged"
     private fun shortId(node: NodeId): String = node.toString().take(4)
     private fun deliveryTail(acked: Int, expected: Int): String =
         if (expected == 0) " · NO MEMBERS" else " · ✓$acked/$expected"
