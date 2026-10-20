@@ -174,7 +174,10 @@ struct ShowCodeView: View {
                     .buttonStyle(PlateButtonStyle())
                     .frame(width: 128)
             } else {
-                Button("COPY") { Clipboard.copy(session.code.grouped) }
+                Button("COPY") {
+                    guard let loop = model.loop else { return }
+                    Clipboard.copy(LoopInvite.url(for: loop).absoluteString)
+                }
                     .buttonStyle(PlateButtonStyle())
                     .frame(width: 96)
             }
