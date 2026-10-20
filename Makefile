@@ -69,10 +69,10 @@ ci-apple: test build-ios build-mac ## Everything the CI apple job runs
 install-ios: generate ## Build with the team, install and launch on DEVICE=14pm|13|<udid>
 	@[[ -n "$(DEVICE_ID)" ]] || { echo "DEVICE=14pm|13|<udid> is required (xcrun devicectl list devices)"; exit 2; }
 	xcodebuild build -project Entercom/Entercom.xcodeproj -scheme Entercom \
-	  -destination 'platform=iOS,id=$(DEVICE_ID)' -configuration $(CONFIG) -derivedDataPath $(DERIVED) \
+	  -destination "platform=iOS,id=$(DEVICE_ID)" -configuration $(CONFIG) -derivedDataPath $(DERIVED) \
 	  DEVELOPMENT_TEAM=$(TEAM) -allowProvisioningUpdates -quiet
-	xcrun devicectl device install app --device $(DEVICE_ID) "$(DERIVED)/Build/Products/$(CONFIG)-iphoneos/Entercom.app"
-	xcrun devicectl device process launch --device $(DEVICE_ID) --terminate-existing $(BUNDLE_ID)
+	xcrun devicectl device install app --device "$(DEVICE_ID)" "$(DERIVED)/Build/Products/$(CONFIG)-iphoneos/Entercom.app"
+	xcrun devicectl device process launch --device "$(DEVICE_ID)" --terminate-existing $(BUNDLE_ID)
 
 install-mac: generate ## Build with the team, copy to /Applications and open
 	xcodebuild build -project Entercom/Entercom.xcodeproj -scheme EntercomMac \
@@ -100,7 +100,10 @@ install-android: ## adb install + launch (ANDROID_VARIANT=debug|release, ADB_CON
 	@apk="$$(find $(ANDROID_DIR) -path '*/build/outputs/apk/$(ANDROID_VARIANT)/*.apk' -not -path '$(ANDROID_DIR)/build/*' | head -1)"; \
 	  [[ -n "$$apk" ]] || { echo "no $(ANDROID_VARIANT) APK found"; exit 1; }; \
 	  echo "installing $$apk"; \
-	  $(ADB) install -r "$$apk" || { echo "If the signature differs (debug vs release), run: $(ADB) uninstall $(ANDROID_APP_ID)"; exit 1; }
+	  $(ADB) install -r "$$apk" || { \
+	    echo "INSTALL_FAILED_UPDATE_INCOMPATIBLE (signature differs, debug vs release): $(ADB) uninstall $(ANDROID_APP_ID), then retry"; \
+	    echo "INSTALL_FAILED_VERSION_DOWNGRADE (lower versionCode than installed): $(ADB) install -r -d \"$$apk\""; \
+	    exit 1; }
 	$(ADB) shell monkey -p $(ANDROID_APP_ID) -c android.intent.category.LAUNCHER 1 >/dev/null
 
 release: ## Tag vVERSION and push it (runs checks first); CI builds the release
