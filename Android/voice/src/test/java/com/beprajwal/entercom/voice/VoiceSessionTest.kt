@@ -13,6 +13,7 @@ class VoiceSessionTest {
         val errors=mutableListOf<String>()
         val pending=ArrayDeque<CompletableDeferred<FloatArray>>()
         var decodes=0
+        var idles=0
         val codec=object:CodecPort {
             override suspend fun encode(samples:FloatArray)=listOf(byteArrayOf(0x48))
             override suspend fun decode(packets:List<ByteArray>):FloatArray {
@@ -30,7 +31,7 @@ class VoiceSessionTest {
         })
         var broadcasts=0;var failSend=false;val sent=mutableListOf<BroadcastResult>();var cancelled=0
         val session=VoiceSession(scope,codec,queue,cues,{broadcasts++;if(failSend)error("transport");BroadcastResult(7u,0,0)},
-            {_,result->sent+=result;onSentHook()},errors::add,{cancelled++;onCancelHook()})
+            {_,result->sent+=result;onSentHook()},errors::add,{cancelled++;onCancelHook()},onPlaybackIdle={idles++})
         fun start(epoch:Long=1){session.startLoop(epoch,NodeId(1u))}
         fun clip(n:Int=10,sender:ULong=2u,codec:UByte=1u,frame:UByte=20u)=receive(MessageType.VOICE_CLIP,VoiceClip(codec,frame,listOf(byteArrayOf(0x48,n.toByte()))).encoded(),sender)
         fun preset(text:String,urgent:Boolean=false)=receive(MessageType.PRESET,TextPreset(text,urgent).payload)
@@ -135,6 +136,24 @@ class VoiceSessionTest {
         val r=Rig(this);r.start();r.session.sendRecorded(1,listOf(byteArrayOf(0x48)))
         r.failSend=true;r.session.sendRecorded(1,listOf(byteArrayOf(0x48)))
         assertEquals(listOf(Earcon.Error,Earcon.Error),r.playedCues);r.session.close()
+    }
+
+    @Test fun failedDecodePublishesActualIdleAfterPendingDrain()=runTest {
+        val r=Rig(this);val wait=CompletableDeferred<FloatArray>();r.pending+=wait;r.start();r.clip();runCurrent()
+        assertEquals(0,r.idles);wait.completeExceptionally(IllegalStateException("bad clip"));runCurrent()
+        assertEquals(1,r.idles);assertEquals(0,r.session.pendingCount);assertTrue(r.queue.isIdle);r.session.close()
+    }
+    @Test fun queueIdleDuringLaterDecodeDoesNotAnnounceWholeReceiveLaneIdle()=runTest {
+        val r=Rig(this);r.start();r.clip();runCurrent()
+        val wait=CompletableDeferred<FloatArray>();r.pending+=wait;r.clip();runCurrent()
+        r.output.finishCurrent();assertTrue(r.queue.isIdle);assertEquals(1,r.session.pendingCount);assertEquals(0,r.idles)
+        wait.completeExceptionally(IllegalStateException("later clip failed"));runCurrent()
+        assertEquals(1,r.idles);r.session.close()
+    }
+    @Test fun retiredDecodeCannotAnnounceReplacementIdle()=runTest {
+        val r=Rig(this);val wait=CompletableDeferred<FloatArray>();r.pending+=wait;r.start();r.clip();runCurrent()
+        r.start(2);wait.completeExceptionally(IllegalStateException("old clip"));runCurrent()
+        assertEquals(0,r.idles);r.session.close()
     }
 
 }

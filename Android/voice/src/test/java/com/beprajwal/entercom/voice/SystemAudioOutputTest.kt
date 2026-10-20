@@ -58,12 +58,13 @@ class SystemAudioOutputTest {
         val engine = Engine().also { it.ready = ready }
         val tracks = mutableListOf<Track>()
         val changes = mutableListOf<FocusChange>()
+        var idles = 0
         var autoRender = true
         var nextWriteFails = false
         var failFactoryAt = -1
         val system = SystemAudioOutput(focus, { _ -> Track(autoRender).also {
             it.error = nextWriteFails || tracks.size == failFactoryAt; nextWriteFails = false; tracks += it
-        } }, engine, "en-US", scope, StandardTestDispatcher(scope.testScheduler), changes::add)
+        } }, engine, "en-US", scope, StandardTestDispatcher(scope.testScheduler), changes::add, onPlaybackIdle={idles++})
     }
     private suspend fun TestScope.rig(ready: Boolean = true, block: suspend Rig.() -> Unit) {
         val r = Rig(this, ready)
@@ -75,11 +76,11 @@ class SystemAudioOutputTest {
         scope.runCurrent()
         assertEquals(1, focus.requests); assertEquals(0, focus.abandons)
         assertFalse(system.isOwnAudioPlaying.value) // Rendered cue ended; the queue still owns its 50ms gap.
-        assertEquals(2, tracks.size)
+        assertEquals(2, tracks.size); assertEquals(0,idles)
         scope.advanceTimeBy(310); scope.runCurrent()
         assertEquals(4, tracks.size); assertEquals(1, focus.requests); assertEquals(0, focus.abandons)
         scope.advanceTimeBy(310); scope.runCurrent()
-        assertTrue(system.queue.isIdle); assertEquals(1, focus.abandons)
+        assertTrue(system.queue.isIdle); assertEquals(1, focus.abandons);assertEquals(1,idles)
         assertTrue(tracks.all { it.closed == 1 })
     } }
 
@@ -89,7 +90,7 @@ class SystemAudioOutputTest {
         scope.runCurrent()
         assertTrue(tracks.isEmpty()); assertTrue(engine.spoken.isEmpty())
         assertTrue(system.queue.isIdle); assertFalse(system.isOwnAudioPlaying.value)
-        assertEquals(focus.requests, focus.abandons)
+        assertEquals(focus.requests, focus.abandons);assertEquals(2,idles)
     } }
 
     @Test fun standaloneCueGetsItsOwnLeaseAndReplacementCannotReleaseNewCue() = runTest { rig {
@@ -238,6 +239,7 @@ class SystemAudioOutputTest {
         assertTrue(system.isOwnAudioPlaying.value)
         assertEquals(1, focus.requests)
         assertEquals("Old idle cannot abandon the replacement's lease", 0, focus.abandons)
+        assertEquals("Old idle cannot announce a replacement as idle",0,idles)
         system.playbackDidBecomeIdle(); scope.runCurrent()
         assertEquals(1, focus.abandons)
     } }
