@@ -1,0 +1,25 @@
+Android/voice/src/main/java/com/beprajwal/entercom/voice/AudioOutput.kt
+  s_71473cd8bef31b::t_813687a3e5ee29 1-20
+Android/voice/src/main/java/com/beprajwal/entercom/voice/PlaybackQueue.kt
+  s_71473cd8bef31b::t_cf38a4dc809e46 1-126
+Android/voice/src/test/java/com/beprajwal/entercom/voice/FakeAudioOutput.kt
+  s_71473cd8bef31b::t_59423c2597424d 1-45
+Android/voice/src/test/java/com/beprajwal/entercom/voice/PlaybackQueueTest.kt
+  s_71473cd8bef31b::t_4d8d78cf6ad48c 1-166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "205ca0d88de4f0f034674e62d4dce9e8cd6d07f8",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
