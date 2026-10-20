@@ -9,6 +9,8 @@ internal class FakeEarconOutput : EarconOutput {
     var stops = 0
     var live = false
     var immediate: PlaybackOutcome? = null
+    var deferStopCleanup = false
+    val pendingStops = mutableListOf<() -> Unit>()
     override fun play(samples: FloatArray, onComplete: (PlaybackOutcome) -> Unit) {
         this.samples += samples.copyOf()
         callbacks += onComplete
@@ -16,6 +18,10 @@ internal class FakeEarconOutput : EarconOutput {
         immediate?.let { finish(it) }
     }
     override fun stop() { stops++; live = false }
+    override fun stop(onStopped: () -> Unit) {
+        stop()
+        if (deferStopCleanup) pendingStops += onStopped else onStopped()
+    }
     fun finish(outcome: PlaybackOutcome = PlaybackOutcome.NaturalEnd) {
         live = false
         callbacks.last()(outcome)
@@ -23,6 +29,20 @@ internal class FakeEarconOutput : EarconOutput {
 }
 
 class EarconPlayerTest {
+    @Test fun cancelledResultWaitsForAsynchronousCleanupExactlyOnce() {
+        val output = FakeEarconOutput().apply { deferStopCleanup = true }
+        val player = EarconPlayer(output)
+        val results = mutableListOf<PlaybackOutcome>()
+        player.play(Earcon.Roger, results::add)
+        player.stop()
+        assertTrue(results.isEmpty())
+        output.callbacks.single()(PlaybackOutcome.NaturalEnd)
+        assertTrue(results.isEmpty())
+        output.pendingStops.single()()
+        output.pendingStops.single()()
+        assertEquals(listOf(PlaybackOutcome.Cancelled), results)
+    }
+
     @Test fun disabledNeverCreatesOutputAndCancelsImmediately() {
         val output = FakeEarconOutput()
         val player = EarconPlayer(output, false)

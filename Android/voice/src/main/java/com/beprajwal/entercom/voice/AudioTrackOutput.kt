@@ -35,6 +35,7 @@ class AudioTrackOutput(
     private val ownerScope: CoroutineScope,
     writerDispatcher: CoroutineDispatcher,
     private val beforePlay: () -> PlaybackOutcome? = { null },
+    private val onSounding: (Boolean) -> Unit = {},
 ) {
     private class Run(var samples: FloatArray, val from: Int, val completion: (PlaybackOutcome) -> Unit) {
         val control = Any()
@@ -44,6 +45,7 @@ class AudioTrackOutput(
         var releasing = false
         var reached = from
         var completed = false // Owner only.
+        var sounding = false // Owner only.
     }
     private val ownerContext: CoroutineContext = ownerScope.coroutineContext.minusKey(Job)
     private val deliveries = ConcurrentLinkedQueue<Job>()
@@ -70,6 +72,7 @@ class AudioTrackOutput(
         if (closed) { onComplete(PlaybackOutcome.Failed("OUTPUT CLOSED")); return }
         val token = ++generation
         retireCurrent()
+        if (generation != token) { onComplete(PlaybackOutcome.Cancelled); return }
         val start = from.coerceIn(0, samples.size)
         if (start == samples.size) { onComplete(PlaybackOutcome.NaturalEnd); return }
         if (samples.any { !it.isFinite() }) { onComplete(PlaybackOutcome.Failed("INVALID PCM")); return }
@@ -101,6 +104,7 @@ class AudioTrackOutput(
                 try { device.flush() } catch (_: Exception) { /* Writer still owns final release. */ }
             }
         }
+        setSounding(run, false)
         run.wakeup.trySend(Unit)
         return run.reached
     }
@@ -147,8 +151,13 @@ class AudioTrackOutput(
                     check(result in 0..count) { "AUDIO WRITE FAILED ($result)" }
                     written += result
                     madeProgress = result > 0
-                    if (!started && result > 0) synchronized(run.control) {
-                        if (run.active) { device.play(); started = true }
+                    if (!started && result > 0) {
+                        synchronized(run.control) {
+                            if (run.active) { device.play(); started = true }
+                        }
+                        if (started) withContext(ownerContext) {
+                            if (run.active && current === run) setSounding(run, true)
+                        }
                     }
                 }
                 synchronized(run.control) {
@@ -202,7 +211,14 @@ class AudioTrackOutput(
         if (run.completed) return
         run.completed = true
         if (current === run) current = null
+        setSounding(run, false)
         run.completion(outcome)
+    }
+
+    private fun setSounding(run: Run, sounding: Boolean) {
+        if (run.sounding == sounding) return
+        run.sounding = sounding
+        onSounding(sounding)
     }
 
     companion object {

@@ -1,14 +1,16 @@
 package com.beprajwal.entercom.voice
 
-/** Owner-thread cue channel. Terminal callbacks follow cleanup; stop retires output synchronously. */
+/** Owner-thread cue channel. Terminal callbacks follow cleanup; stop immediately retires sounding. */
 interface EarconOutput {
     fun play(samples: FloatArray, onComplete: (PlaybackOutcome) -> Unit)
     fun stop()
+    /** Asynchronous platforms override this; synchronous fakes/adapters retain the original contract. */
+    fun stop(onStopped: () -> Unit) { stop(); onStopped() }
 }
 
 /** A single short cue channel, independent of the clip/speech queue. */
 class EarconPlayer(private val output: EarconOutput, enabled: Boolean = true) {
-    private class Run(val completion: (PlaybackOutcome) -> Unit)
+    private class Run(val completion: (PlaybackOutcome) -> Unit) { var completed = false }
     private var current: Run? = null
     private var generation = 0L
     var isEnabled: Boolean = enabled
@@ -29,22 +31,33 @@ class EarconPlayer(private val output: EarconOutput, enabled: Boolean = true) {
         val run = Run(onComplete)
         current = run
         output.play(EarconSynth.samples(earcon)) { outcome ->
-            if (current === run) {
-                current = null
-                run.completion(outcome)
+            if (current === run) finish(run, outcome)
+        }
+    }
+
+    fun stop(onStopped: () -> Unit = {}) {
+        generation++
+        retire(onStopped)
+    }
+
+    private fun retire(onStopped: () -> Unit = {}) {
+        val old = current
+        current = null // A synchronous stop callback belongs to the retired generation.
+        if (old == null) { onStopped(); return }
+        var stopped = false
+        output.stop {
+            if (!stopped) {
+                stopped = true
+                finish(old, PlaybackOutcome.Cancelled)
+                onStopped()
             }
         }
     }
 
-    fun stop() {
-        generation++
-        retire()
-    }
-
-    private fun retire() {
-        val old = current ?: return
-        current = null // A synchronous stop callback belongs to the retired generation.
-        output.stop()
-        old.completion(PlaybackOutcome.Cancelled)
+    private fun finish(run: Run, outcome: PlaybackOutcome) {
+        if (run.completed) return
+        run.completed = true
+        if (current === run) current = null
+        run.completion(outcome)
     }
 }
