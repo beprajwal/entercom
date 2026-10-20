@@ -15,8 +15,10 @@ import WidgetKit
 /// - Requested by the first content of a loop going on air; one still
 ///   running for the same activity key (a relaunch) is adopted, any other
 ///   ended at once (a switch: no alert, the new loop takes over).
-/// - Updated from the reducer, at most twice a second; alert expansions for
-///   going on air, an urgent key received, and the end.
+/// - Updated from the reducer, at most twice a second (`CoalescingFeed`);
+///   alert expansions for going on air, an urgent key received, and the end.
+/// - Every ActivityKit call goes through one queue (`ops`), in order: an
+///   update can't land after the final end.
 /// - Ended with the final state (LA-11) when the loop is left or ended,
 ///   cleared from the Lock Screen 10 min later.
 /// - Renewed before iOS's 8 h limit: on a timer, on the next foreground and
@@ -38,10 +40,9 @@ final class LockedCard {
     private var shown: OnAirContent?
     /// The ON AIR alert was shown for this activity key.
     private var announcedKey: String?
-    private var throttle = UpdateThrottle()
-    private var pending: Task<Void, Never>?
+    private var feed: CoalescingFeed<OnAirContent>?
     private var renewTimer: Task<Void, Never>?
-    /// The rider swiped the card away: not requested again until the next
+    /// The rider swiped the card away: not requested again until another
     /// loop goes on air.
     private var dismissed = false
     /// `LOCK SCREEN CARD OFF IN SETTINGS`, once per loop activation.
@@ -50,26 +51,45 @@ final class LockedCard {
     /// retried on every content change, only by `renewIfNeeded`.
     private var requestFailed = false
 
+    /// ActivityKit calls, performed one at a time by one consumer.
+    private let ops: AsyncStream<Op>.Continuation
+
     private static let startsKey = "lockedActivityStarted"
     private static let silence = "OnAirSilence.caf"
+
+    init() {
+        let (stream, ops) = AsyncStream.makeStream(of: Op.self)
+        self.ops = ops
+        Task {
+            for await op in stream { await Self.perform(op) }
+        }
+        feed = CoalescingFeed { [weak self] content in self?.pushLatest(content) }
+    }
 
     // MARK: - From the app
 
     /// A loop went on air (or its radios were rebuilt).
     func onAir(_ info: OnAirInfo, enabled: Bool) {
         self.enabled = enabled
-        if info.activityKey == self.info?.activityKey, activity != nil { return }
+        let sameLoop = info.activityKey == self.info?.activityKey
+        if sameLoop, activity != nil { return }
         self.info = info
-        dismissed = false
-        notedOff = false
+        if !sameLoop {
+            // Only another loop clears a swipe-away: a radio rebuild of the
+            // same loop doesn't bring a dismissed card back.
+            dismissed = false
+            notedOff = false
+        }
         requestFailed = false
         latest = nil
         shown = nil
-        throttle = UpdateThrottle()
-        pending?.cancel()
+        feed?.reset()
+        renewTimer?.cancel()
+        renewTimer = nil
+        startedAt = nil
         activity = nil
         // A relaunch: adopt the running activity for this key; anything
-        // else (another loop's, a stale one) goes now.
+        // else (another loop's, a stale one, any with the card off) goes now.
         for running in OnAirActivity.activities {
             if enabled, running.attributes.info.activityKey == info.activityKey, activity == nil,
                running.activityState == .active || running.activityState == .stale {
@@ -85,21 +105,11 @@ final class LockedCard {
         guard info != nil else { return }
         latest = content
         if content.mode == .ended { return finish(content) }
-        guard let activity else {
+        guard activity != nil else {
             if enabled, !dismissed, !requestFailed { request(content) }
             return
         }
-        let delay = throttle.delay(now: Date())
-        guard delay > 0 else { return push(content, to: activity) }
-        guard pending == nil else { return } // the pending push sends `latest`
-        pending = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled, let self else { return }
-            self.pending = nil
-            if let latest = self.latest, let activity = self.activity, latest.mode != .ended {
-                self.push(latest, to: activity)
-            }
-        }
+        feed?.submit(content)
     }
 
     /// LOCK SCREEN CARD turned on or off.
@@ -113,6 +123,8 @@ final class LockedCard {
             if activity == nil, content.mode != .ended { request(content) }
         } else if let activity {
             self.activity = nil
+            feed?.reset()
+            renewTimer?.cancel()
             end(activity, content: nil, policy: .immediate)
         }
     }
@@ -132,6 +144,7 @@ final class LockedCard {
         } else {
             // Couldn't start one from here: keep the old card until it runs out.
             self.activity = activity
+            self.startedAt = startedAt
         }
     }
 
@@ -139,6 +152,7 @@ final class LockedCard {
     func endAll() {
         info = nil
         activity = nil
+        feed?.reset()
         renewTimer?.cancel()
         for running in OnAirActivity.activities { end(running, content: nil, policy: .immediate) }
     }
@@ -166,7 +180,7 @@ final class LockedCard {
             startedAt = now
             Self.noteStart(now, key: info.activityKey)
             shown = content
-            throttle.sent(at: now)
+            feed?.reset()
             watch(started)
             armRenewal()
             EntercomLog.lifecycle.notice("lock screen card: started")
@@ -193,6 +207,12 @@ final class LockedCard {
         EntercomLog.lifecycle.notice("lock screen card: adopted after relaunch")
     }
 
+    /// The feed's delivery: the newest content to the current activity.
+    private func pushLatest(_ content: OnAirContent) {
+        guard let activity, content.mode != .ended else { return }
+        push(content, to: activity)
+    }
+
     private func push(_ content: OnAirContent, to activity: OnAirActivity, alert forced: LockedAlert? = nil) {
         var alert = forced ?? LockedAlert.between(shown, content)
         if case .onAir? = alert, forced == nil {
@@ -200,19 +220,16 @@ final class LockedCard {
             if announcedKey == info?.activityKey { alert = nil } else { announcedKey = info?.activityKey }
         }
         shown = content
-        throttle.sent(at: Date())
         let state = ActivityContent(
             state: content, staleDate: ActivityRenewal.staleDate(startedAt: startedAt ?? Date())
         )
         let config = alert.map { Self.configuration($0, loopName: info?.loopName ?? "") }
-        let handle = Handle(activity)
-        Task { await Self.update(handle, state, alert: config) }
+        ops.yield(.update(Handle(activity), state, config))
     }
 
     /// LA-11: the final state with its alert, cleared in 10 min.
     private func finish(_ content: OnAirContent) {
-        pending?.cancel()
-        pending = nil
+        feed?.reset()
         renewTimer?.cancel()
         defer {
             info = nil
@@ -220,41 +237,15 @@ final class LockedCard {
         }
         guard let activity else { return }
         self.activity = nil
-        let loopName = info?.loopName ?? ""
         let state = ActivityContent(state: content, staleDate: nil)
-        let config = Self.configuration(.ended(by: content.endedBy), loopName: loopName)
+        let config = Self.configuration(.ended(by: content.endedBy), loopName: info?.loopName ?? "")
         let until = Date().addingTimeInterval(LockedCardText.endedDismissal)
-        let handle = Handle(activity)
-        Task {
-            await Self.update(handle, state, alert: config)
-            await Self.end(handle, state, policy: .after(until))
-        }
+        ops.yield(.update(Handle(activity), state, config))
+        ops.yield(.end(Handle(activity), state, .after(until)))
     }
 
     private func end(_ activity: OnAirActivity, content: OnAirContent?, policy: ActivityUIDismissalPolicy) {
-        let state = content.map { ActivityContent(state: $0, staleDate: nil) }
-        let handle = Handle(activity)
-        Task { await Self.end(handle, state, policy: policy) }
-    }
-
-    /// ActivityKit's `Activity` is safe to call from any thread but isn't
-    /// marked `Sendable`; its async `update` / `end` run off the main actor
-    /// from these nonisolated functions, which get it in this box.
-    private struct Handle: @unchecked Sendable {
-        let activity: OnAirActivity
-        init(_ activity: OnAirActivity) { self.activity = activity }
-    }
-
-    private nonisolated static func update(
-        _ handle: Handle, _ state: ActivityContent<OnAirContent>, alert: AlertConfiguration?
-    ) async {
-        await handle.activity.update(state, alertConfiguration: alert)
-    }
-
-    private nonisolated static func end(
-        _ handle: Handle, _ state: ActivityContent<OnAirContent>?, policy: ActivityUIDismissalPolicy
-    ) async {
-        await handle.activity.end(state, dismissalPolicy: policy)
+        ops.yield(.end(Handle(activity), content.map { ActivityContent(state: $0, staleDate: nil) }, policy))
     }
 
     /// Notices the card going away under us: run out (8 h) or swiped off.
@@ -272,6 +263,7 @@ final class LockedCard {
     private func gone(id: String) {
         guard let activity, activity.id == id else { return }
         self.activity = nil
+        feed?.reset()
         guard info != nil, let startedAt else { return }
         if ActivityRenewal.ranOut(startedAt: startedAt, endedAt: Date()) {
             log("LOCK SCREEN CARD EXPIRED · OPEN ONCE", false)
@@ -303,6 +295,30 @@ final class LockedCard {
         case .ended(let by):
             AlertConfiguration(title: by == nil ? "YOU LEFT \(loopName)" : "\(loopName) HAS ENDED",
                                body: by.map { "ENDED BY \($0)" } ?? "YOU LEFT", sound: sound)
+        }
+    }
+
+    // MARK: - The ActivityKit queue
+
+    /// ActivityKit's `Activity` is safe to call from any thread but isn't
+    /// marked `Sendable`; the queue carries it in this box to `perform`,
+    /// which runs off the main actor.
+    private struct Handle: @unchecked Sendable {
+        let activity: OnAirActivity
+        init(_ activity: OnAirActivity) { self.activity = activity }
+    }
+
+    private enum Op: @unchecked Sendable {
+        case update(Handle, ActivityContent<OnAirContent>, AlertConfiguration?)
+        case end(Handle, ActivityContent<OnAirContent>?, ActivityUIDismissalPolicy)
+    }
+
+    private nonisolated static func perform(_ op: Op) async {
+        switch op {
+        case .update(let handle, let state, let alert):
+            await handle.activity.update(state, alertConfiguration: alert)
+        case .end(let handle, let state, let policy):
+            await handle.activity.end(state, dismissalPolicy: policy)
         }
     }
 
