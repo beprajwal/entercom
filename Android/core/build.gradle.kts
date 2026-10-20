@@ -9,6 +9,13 @@ android {
 
     defaultConfig {
         minSdk = 33
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // The golden vectors ride along as assets of the instrumentation APK
+    // (`PayloadVectorsDeviceTest` reads payloads.json on the device).
+    sourceSets {
+        named("androidTest") { assets.directories.add(rootProject.file("../fixtures").path) }
     }
 
     compileOptions {
@@ -50,5 +57,8 @@ dependencies {
     testImplementation(project(":loop"))
     // The loop-mesh suite forges a loop end with a stranger's Ed25519 key.
     testImplementation("com.google.crypto.tink:tink-android:1.17.0")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("com.google.code.gson:gson:2.11.0")
     testImplementation("com.google.code.gson:gson:2.11.0")
 }
