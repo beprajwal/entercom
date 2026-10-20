@@ -1,0 +1,23 @@
+Android/app/build.gradle.kts
+  s_71473cd8bef31b::t_1cb4f6604d5bb1 51-56
+Android/app/src/main/AndroidManifest.xml
+  s_71473cd8bef31b::t_6179fa7a2fd886 10,12-15
+Android/loop/build.gradle.kts
+  s_71473cd8bef31b::t_a223b896c7fda5 46-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "477a48017d0bddf7668beb07890b9759458878cd",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
