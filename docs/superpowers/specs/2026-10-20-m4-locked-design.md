@@ -312,7 +312,9 @@ Corrections found while building the non-UI groundwork:
 - **Key labels can't be static attributes.** §4.3 puts the six key labels in `OnAirAttributes`, but keys are edited mid-ride (EDIT KEYS, a received loop config) and static attributes never change. The card's keys are in the content state; the static part is loop ID, name and template only.
 - **"Every wake via BLE events" needs no BLE plumbing.** `TransportEvent` carries only link and frame events; instead `Messenger.run()` checks `tickPresenceIfDue()` on every transport event it handles (any radio), plus the timer as a backstop. Its interval is measured on the wall clock: `systemUptime` stops while a locked phone sleeps between wakes.
 - **Restore identifiers and loop switches.** Only one manager per restore identifier may exist; a loop switch rebuilds the transport. A stopped `BLETransport` now drops its managers at once so the next one can take the identifiers.
-- **The echo cut for standby clips** (`OwnAudioTimeline`) lives in EntercomListen, which EntercomVoice can't import; the standby path skips the listen-open beep by audio frames after the tap (`InputRing.cut(_:skipAfterTap:)`), and a clip or preset playing mid-clip is not yet cut out. To do with the card work.
+- **Echo in standby clips.** `OwnAudioTimeline` (and `TranscriptSegment`) moved to EntercomVoice so the standby mic cuts our own audio out of its clips by audio time, as the command window does; the listen-open beep after the tap is skipped by frames.
+- **Activity key, not loop ID.** `OnAirInfo` carries a random per-loop key (`activityKey`); the app maps it back to the loop. The loop ID never leaves the app in the activity's data.
+- **Interruptions without `.ended`.** iOS doesn't always send it; a wanted standby that is stopped (interrupted or failed) is retried on every foreground sync and after the session is re-activated, never during a plate press (pause reason `.ptt`).
 
 ## Sources
 
