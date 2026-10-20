@@ -410,6 +410,11 @@ public actor Messenger {
     /// Set by the first `run()`: `transport.events` is single-consumer, so a
     /// second concurrent iteration would split events between two loops.
     private var running = false
+    /// Wall-clock time of the last presence period (`tickPresence`), for
+    /// `tickPresenceIfDue`. Wall clock, not `monotonicSeconds`: uptime stops
+    /// while a locked phone sleeps between Bluetooth wakes, and the
+    /// neighbours' 10 s cadence does not.
+    private var lastPresenceTickMillis: UInt64?
 
     /// Frames dropped for failing envelope or payload decoding.
     public private(set) var droppedFrames = 0
@@ -540,10 +545,14 @@ public actor Messenger {
     public func run() async {
         guard !running else { return }
         running = true
+        // The timer's first period starts now: no presence on the very first event.
+        if lastPresenceTickMillis == nil { lastPresenceTickMillis = wallClockMillis() }
         let timer: Task<Void, Never>? = runsPresenceTimer ? Task {
             while true {
                 do { try await Task.sleep(for: self.presencePeriod) } catch { return } // cancelled
-                await self.tickPresence()
+                // Skips a period only if a wake (`handle`) ran one in the
+                // last half of it, so the gap stays under 1.5 periods.
+                await self.tickPresenceIfDue(within: self.presencePeriod / 2)
             }
         } : nil
         for await event in transport.events {
@@ -565,9 +574,40 @@ public actor Messenger {
     /// losses), then floods our presence. `run()` calls it every
     /// `presenceInterval`; tests call it directly.
     public func tickPresence() async {
+        lastPresenceTickMillis = wallClockMillis()
         roster.sweep(now: monotonicSeconds())
         publishRosterIfChanged()
         await broadcastPresence()
+    }
+
+    /// Runs a presence period (`tickPresence`) unless one ran within the
+    /// last `presenceInterval`; returns whether it did. M4 locked phone:
+    /// with the screen locked and no audio I/O the app is suspended between
+    /// Bluetooth events, and the presence timer sleeps with it. Every
+    /// transport event wakes us for ~10 s, so with the timer running
+    /// `run()` calls this on each one, and our presence keeps the
+    /// neighbours' cadence however the wakes fall — at most one per
+    /// interval however many wakes. The app may call it on its own wakes too.
+    @discardableResult
+    public func tickPresenceIfDue() async -> Bool {
+        await tickPresenceIfDue(within: presencePeriod)
+    }
+
+    @discardableResult
+    private func tickPresenceIfDue(within period: Duration) async -> Bool {
+        guard presenceDue(within: period) else { return false }
+        await tickPresence()
+        return true
+    }
+
+    /// No presence period ran in the last `period` (or the clock went back).
+    private func presenceDue(within period: Duration) -> Bool {
+        guard let last = lastPresenceTickMillis else { return true }
+        let now = wallClockMillis()
+        guard now >= last else { return true }
+        let periodMillis = UInt64(period.components.seconds) * 1000
+            + UInt64(period.components.attoseconds / 1_000_000_000_000_000)
+        return now - last >= periodMillis
     }
 
     /// Sends one message, with `defaultTTL`, to every live link. A reliable
@@ -628,6 +668,16 @@ public actor Messenger {
 
     private func handle(_ event: TransportEvent) async {
         eventsHandled += 1
+        // A wake (see `tickPresenceIfDue`): off the event path, so a slow
+        // send can't hold up the frames behind it.
+        if runsPresenceTimer, !stopped, presenceDue(within: presencePeriod) {
+            lastPresenceTickMillis = wallClockMillis()
+            pendingTasks += 1
+            Task {
+                await self.tickPresence()
+                self.taskFinished()
+            }
+        }
         switch event {
         case .linkUp(let info):
             lastGeneration += 1
