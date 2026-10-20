@@ -217,7 +217,13 @@ struct KeyDraft: Equatable {
         }
     }
 
-    /// The template these keys make, nil while a label is empty. A draft
+    /// The first key whose label repeats an earlier one (ignoring case).
+    var duplicateIndex: Int? {
+        LoopTemplate.firstDuplicate(labels.map { $0.trimmingCharacters(in: .whitespaces) })
+    }
+
+    /// The template these keys make, nil while a label is empty or two
+    /// labels match (a lock-screen tap names its key by label). A draft
     /// identical to a built-in keeps its name; anything else is CUSTOM.
     var template: LoopTemplate? {
         let keys = keys
@@ -256,6 +262,13 @@ struct KeyEditorFields: View {
                         .foregroundStyle(Theme.inkMuted)
                         .frame(width: 44, alignment: .trailing)
                 }
+            }
+            if let i = draft.duplicateIndex {
+                let first = draft.labels.firstIndex {
+                    $0.trimmingCharacters(in: .whitespaces).uppercased()
+                        == draft.labels[i].trimmingCharacters(in: .whitespaces).uppercased()
+                } ?? i
+                LCDReadout(lines: ["KEY \(i + 1) REPEATS KEY \(first + 1) · EACH KEY NEEDS ITS OWN LABEL"])
             }
         }
     }

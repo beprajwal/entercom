@@ -12,6 +12,9 @@ public enum LoopModelError: Error, Equatable, Sendable {
     case urgentCount(Int)
     /// The label at `index` is empty or longer than `PresetKey.maxLabelBytes`.
     case labelLength(index: Int)
+    /// The label at `index` repeats an earlier key's (ignoring case): a tap
+    /// from the Lock Screen names its key by label.
+    case duplicateLabel(index: Int)
     /// The loop name (or the starter's name) is longer than
     /// `LoopConfig.maxNameBytes`.
     case nameTooLong
@@ -78,10 +81,53 @@ public struct LoopTemplate: Hashable, Sendable {
         for (index, key) in keys.enumerated() where !(1...PresetKey.maxLabelBytes).contains(key.label.utf8.count) {
             throw .labelLength(index: index)
         }
+        if let index = Self.firstDuplicate(keys.map(\.label)) { throw .duplicateLabel(index: index) }
         let urgent = keys.filter(\.urgent).count
         guard urgent == 1 else { throw .urgentCount(urgent) }
         self.id = id
         self.keys = keys
+    }
+
+    /// A template read back from storage or received from a rider: keys
+    /// saved before labels had to differ get ` 2`, ` 3` … so the loop
+    /// still loads (validation never rejects a loop already in use).
+    public init(decoding id: TemplateID, keys: [PresetKey]) throws(LoopModelError) {
+        try self.init(id: id, keys: Self.dedupingLabels(keys))
+    }
+
+    /// The index of the first label that repeats an earlier one, ignoring case.
+    public static func firstDuplicate(_ labels: [String]) -> Int? {
+        var seen: Set<String> = []
+        for (index, label) in labels.enumerated() {
+            if !seen.insert(label.uppercased()).inserted { return index }
+        }
+        return nil
+    }
+
+    /// Each repeated label (ignoring case) gets the first free ` 2`, ` 3` …,
+    /// trimmed on a character boundary to stay within `maxLabelBytes`.
+    public static func dedupingLabels(_ keys: [PresetKey]) -> [PresetKey] {
+        var seen: Set<String> = []
+        return keys.map { key in
+            var key = key
+            if !seen.contains(key.label.uppercased()) {
+                seen.insert(key.label.uppercased())
+                return key
+            }
+            var n = 2
+            while true {
+                let suffix = " \(n)"
+                var base = Substring(key.label)
+                while base.utf8.count + suffix.utf8.count > PresetKey.maxLabelBytes, !base.isEmpty { base = base.dropLast() }
+                let candidate = String(base) + suffix
+                if !seen.contains(candidate.uppercased()) {
+                    seen.insert(candidate.uppercased())
+                    key.label = candidate
+                    return key
+                }
+                n += 1
+            }
+        }
     }
 
     private static func builtIn(_ id: TemplateID, _ labels: [String], urgent: Int) -> LoopTemplate {

@@ -99,7 +99,6 @@ extension AppModel: LockedTalkActions {
     func sendKey(_ index: Int) async -> LockedTalkOutcome {
         guard loop != nil else { return .noLoop }
         guard presetKeys.indices.contains(index) else { return .noSuchKey }
-        await waitForFirstLinkAfterHeadlessLaunch()
         let key = presetKeys[index]
         let reachable = canTalk
         // Error earcon and NO RIDERS on the LCD and the card when nobody is linked.
@@ -110,8 +109,8 @@ extension AppModel: LockedTalkActions {
 
     /// The intent launched the app in the background: its radios have only
     /// just started, so give the first link up to 2 s before a key goes out
-    /// to nobody.
-    private func waitForFirstLinkAfterHeadlessLaunch() async {
+    /// to nobody. The router resolves the key only after this.
+    func awaitFirstLinkIfJustLaunched() async {
         guard !canTalk, let launched = headlessLaunchAt,
               Date().timeIntervalSince(launched) < Self.headlessLinkWindow else { return }
         var waited: TimeInterval = 0

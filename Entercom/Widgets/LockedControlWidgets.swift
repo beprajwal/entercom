@@ -52,7 +52,10 @@ struct TalkControlProvider: ControlValueProvider {
 struct PresetControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         AppIntentControlConfiguration(kind: LockedControls.keyKind, provider: PresetControlProvider()) { value in
-            ControlWidgetButton(action: SendKeyIntent(label: value.configured ?? "", fallback: true, activityKey: "")) {
+            ControlWidgetButton(action: SendKeyIntent(
+                label: value.configured?.label ?? "", urgent: value.configured?.urgent ?? true,
+                fallback: true, activityKey: ""
+            )) {
                 Label {
                     Text(value.display.label)
                     Text(value.display.value)
@@ -72,8 +75,8 @@ struct PresetControl: ControlWidget {
 
 @available(iOS 18, *)
 struct PresetControlValue: Sendable {
-    /// The configured key's label; nil: the urgent key (unconfigured).
-    var configured: String?
+    /// The configured key; nil: the urgent key (unconfigured).
+    var configured: PresetKeyRef?
     var display: PresetDisplay
 }
 
@@ -82,14 +85,14 @@ struct PresetControlProvider: AppIntentControlValueProvider {
     /// C-3's gallery preview: HAZARD, SUNDAY RIDE.
     func previewValue(configuration: PresetControlConfiguration) -> PresetControlValue {
         let ref = configuration.key?.ref
-        return PresetControlValue(configured: ref?.label, display: PresetDisplay(
+        return PresetControlValue(configured: ref, display: PresetDisplay(
             label: ref?.label ?? "HAZARD", urgent: ref?.urgent ?? true, value: "SUNDAY RIDE", pressed: false, sends: nil
         ))
     }
 
     func currentValue(configuration: PresetControlConfiguration) async throws -> PresetControlValue {
         let ref = configuration.key?.ref
-        return PresetControlValue(configured: ref?.label,
+        return PresetControlValue(configured: ref,
                                   display: ControlStateStore().load().presetDisplay(ref, now: Date()))
     }
 }
