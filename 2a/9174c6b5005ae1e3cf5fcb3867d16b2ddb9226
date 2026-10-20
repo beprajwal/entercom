@@ -1,0 +1,29 @@
+Android/core/src/main/java/com/beprajwal/entercom/core/Roster.kt
+  s_cc7d6cfac4ebeb::t_b0f3ff4e540822 85
+Android/core/src/test/java/com/beprajwal/entercom/core/LoopbackTransportTest.kt
+  s_cc7d6cfac4ebeb::t_4de90ea596da72 25-26,32,40,62-63,80
+Android/core/src/test/java/com/beprajwal/entercom/core/MessengerTest.kt
+  s_cc7d6cfac4ebeb::t_a56f842502cb8d 43-46,70-72,117,125,143,161,179,191,194,204,223,234,259,268,280,297,312,327,340,356,371,387,406,420,432,460-709
+Android/core/src/test/java/com/beprajwal/entercom/core/PresenceWakeTest.kt
+  s_cc7d6cfac4ebeb::t_ba2c2e86785770 1-99
+Android/core/src/test/java/com/beprajwal/entercom/core/RosterTest.kt
+  s_cc7d6cfac4ebeb::t_171f6424f0ddd6 121
+Android/core/src/test/java/com/beprajwal/entercom/core/TestSupport.kt
+  s_cc7d6cfac4ebeb::t_523e6b7641462e 5,9,11,28-32,55-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2a9174c6b5005ae1e3cf5fcb3867d16b2ddb9226",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
