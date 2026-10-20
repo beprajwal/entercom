@@ -1,0 +1,19 @@
+Android/core/src/test/java/com/beprajwal/entercom/core/HelloRetryTest.kt
+  s_cc7d6cfac4ebeb::t_5f655a80bc547b 1-436
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eab44ea845d9788d3225e4005e47bff776f909cc",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
