@@ -6,15 +6,34 @@ class InputRing(seconds: Double = DEFAULT_SECONDS, preRollSeconds: Double = PRE_
     val preRollFrames = frames(preRollSeconds,positive=false)
     val capFrames = frames(capSeconds,positive=true)
     private var runStart = 0L
+    private var runGeneration = 0L
+    private val feedObservers = linkedSetOf<(CaptureFeed) -> Unit>()
+    val captureRun: Long @Synchronized get() = runGeneration
+    val runStartFrame: Long @Synchronized get() = runStart
     data class Mark(val start: Long, val tappedAt: Long) {
         init { require(start >= 0 && tappedAt >= 0) }
     }
     data class Piece(val start: Long, val samples: FloatArray)
     val written: Long @Synchronized get() = ring.written
     val audioNow: Double get() = written.toDouble()/SAMPLE_RATE
-    @Synchronized fun append(samples: FloatArray) = ring.append(samples)
+    fun append(samples: FloatArray) {
+        val published = synchronized(this) {
+            val first = ring.written
+            ring.append(samples)
+            if (samples.isEmpty() || feedObservers.isEmpty()) null
+            else CaptureFeed(runGeneration, first, samples) to feedObservers.toList()
+        }
+        // Observers only offer to nonblocking queues; never run them while holding the ring lock.
+        published?.let { (feed, observers) ->
+            observers.forEach { observer -> runCatching { observer(feed) } }
+        }
+    }
+    @Synchronized fun observeFeed(observer: (CaptureFeed) -> Unit): AutoCloseable {
+        feedObservers += observer
+        return AutoCloseable { synchronized(this) { feedObservers -= observer } }
+    }
     @Synchronized fun slice(from: Long, to: Long) = ring.slice(from,to)
-    @Synchronized fun noteRunStart() { runStart=ring.written }
+    @Synchronized fun noteRunStart() { runStart=ring.written; runGeneration++ }
     @Synchronized fun mark(): Mark = mark(ring.written,maxOf(ring.oldest,runStart),preRollFrames)
     @Synchronized fun cutPieces(mark: Mark, skipAfterTap: Long = 0, endFrame: Long = written): List<Piece> =
         clipRanges(mark,minOf(ring.written,endFrame.coerceAtLeast(0)),capFrames,skipAfterTap).mapNotNull { range ->

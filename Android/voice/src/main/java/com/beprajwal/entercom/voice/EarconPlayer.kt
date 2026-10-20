@@ -3,6 +3,7 @@ package com.beprajwal.entercom.voice
 /** Owner-thread cue channel. Terminal callbacks follow cleanup; stop immediately retires sounding. */
 interface EarconOutput {
     fun play(samples: FloatArray, onComplete: (PlaybackOutcome) -> Unit)
+    fun play(earcon: Earcon, samples: FloatArray, onComplete: (PlaybackOutcome) -> Unit) = play(samples, onComplete)
     fun stop()
     /** Asynchronous platforms override this; synchronous fakes/adapters retain the original contract. */
     fun stop(onStopped: () -> Unit) { stop(); onStopped() }
@@ -30,7 +31,7 @@ class EarconPlayer(private val output: EarconOutput, enabled: Boolean = true) {
         }
         val run = Run(onComplete)
         current = run
-        output.play(EarconSynth.samples(earcon)) { outcome ->
+        output.play(earcon, EarconSynth.samples(earcon)) { outcome ->
             if (current === run) finish(run, outcome)
         }
     }

@@ -106,6 +106,22 @@ class SystemAudioOutputTest {
         assertTrue(tracks.all { it.closed == 1 })
     } }
 
+    @Test fun listenOpenStaysInPttOwnAudioButDoesNotSuppressSameBreathSpeech() = runTest { rig {
+        autoRender = false
+        system.earcons.play(Earcon.ListenOpen); scope.runCurrent()
+        assertTrue(system.isOwnAudioPlaying.value)
+        assertFalse(system.speechEchoActive.value)
+        system.queue.enqueueSpeech("HAZARD");scope.runCurrent()
+        engine.callbacks.onStart(engine.spoken.last().second);scope.runCurrent()
+        assertTrue(system.speechEchoActive.value)
+        system.queue.flush();scope.runCurrent()
+        assertFalse(system.speechEchoActive.value)
+        system.earcons.play(Earcon.Error);scope.runCurrent()
+        assertTrue(system.isOwnAudioPlaying.value);assertTrue(system.speechEchoActive.value)
+        system.earcons.stop();scope.runCurrent()
+        assertFalse(system.speechEchoActive.value)
+    } }
+
     @Test fun queueIdleCannotReleaseOverlappingStandaloneCueLease() = runTest { rig {
         autoRender = false
         system.queue.enqueueClip(FloatArray(3200)); system.earcons.play(Earcon.ListenOpen)

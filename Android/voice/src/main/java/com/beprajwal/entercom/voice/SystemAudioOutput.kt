@@ -25,6 +25,10 @@ class SystemAudioOutput(
     private var clipSounding = false
     private var speechSounding = false
     private var cueSounding = false
+    private var cueMayEcho = true
+    private val echoSounding = MutableStateFlow(false)
+    /** Speech recognition excludes only the listen-open beep; PTT keeps every output interval. */
+    val speechEchoActive: StateFlow<Boolean> = echoSounding.asStateFlow()
     private val sounding = MutableStateFlow(false)
     val isOwnAudioPlaying: StateFlow<Boolean> = sounding.asStateFlow()
     private val focus = AudioFocus(focusBackend, ::focusChanged)
@@ -117,7 +121,10 @@ class SystemAudioOutput(
         if (!closed && lifecycle == lifecycleGeneration) onFocusChange(change)
     }
 
-    private fun updateSounding() { sounding.value = clipSounding || speechSounding || cueSounding }
+    private fun updateSounding() {
+        sounding.value = clipSounding || speechSounding || cueSounding
+        echoSounding.value = clipSounding || speechSounding || (cueSounding && cueMayEcho)
+    }
 
     override fun close() {
         if (closed) return
@@ -139,7 +146,10 @@ class SystemAudioOutput(
             val stopped = mutableListOf<() -> Unit>()
         }
         private var current: Run? = null
-        override fun play(samples: FloatArray, onComplete: (PlaybackOutcome) -> Unit) {
+        override fun play(samples: FloatArray, onComplete: (PlaybackOutcome) -> Unit) = playCue(samples, true, onComplete)
+        override fun play(earcon: Earcon, samples: FloatArray, onComplete: (PlaybackOutcome) -> Unit) =
+            playCue(samples, earcon != Earcon.ListenOpen, onComplete)
+        private fun playCue(samples: FloatArray, mayEcho: Boolean, onComplete: (PlaybackOutcome) -> Unit) {
             if (closed || stopping) { onComplete(PlaybackOutcome.Cancelled); return }
             val run = Run(onComplete)
             current = run
@@ -147,6 +157,7 @@ class SystemAudioOutput(
             if (run.cancelled || current !== run) { finish(run, PlaybackOutcome.Cancelled); return }
             if (run.lease?.canPlay != true) { finish(run, PlaybackOutcome.FocusDenied); return }
             run.started = true
+            cueMayEcho = mayEcho
             cueTrack.playClip(samples, 0) { finish(run, if (run.cancelled) PlaybackOutcome.Cancelled else it) }
         }
         override fun stop() = stop {}
