@@ -1,0 +1,56 @@
+// Release signing and versioning for every Android app in this repo
+// (Android/ and spikes/BLEProbeAndroid), applied from outside the project:
+//
+//   ./gradlew --init-script ../scripts/android/release.init.gradle assembleRelease
+//
+// Everything comes from environment variables, so no build file holds a
+// path, password or version, and a build without them behaves as before
+// (debug-signed debug, unsigned release, the project's own versions).
+//
+//   ANDROID_KEYSTORE_PATH       release keystore (.jks); CI decodes ANDROID_KEYSTORE_B64 into it
+//   ANDROID_KEYSTORE_PASSWORD   store password
+//   ANDROID_KEY_ALIAS           key alias
+//   ANDROID_KEY_PASSWORD        key password
+//   ENTERCOM_VERSION_NAME       versionName, e.g. 1.2.0 (from the v1.2.0 tag)
+//   ENTERCOM_VERSION_CODE       versionCode, e.g. the CI run number
+//
+// The release build type is only signed when all four signing variables
+// are set; a partial set fails the build rather than shipping unsigned.
+
+def env = { String name -> def v = System.getenv(name); (v == null || v.trim().isEmpty()) ? null : v.trim() }
+
+allprojects {
+    plugins.withId('com.android.application') {
+        def signingNames = ['ANDROID_KEYSTORE_PATH', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']
+        def present = signingNames.findAll { env(it) != null }
+        if (!present.isEmpty() && present.size() != signingNames.size()) {
+            throw new GradleException("Release signing needs all of ${signingNames}; missing ${signingNames - present}")
+        }
+        if (present.size() == signingNames.size()) {
+            def store = file(env('ANDROID_KEYSTORE_PATH'))
+            if (!store.isFile()) throw new GradleException("ANDROID_KEYSTORE_PATH does not point at a file")
+            def release = android.signingConfigs.create('entercomRelease')
+            release.storeFile = store
+            release.storePassword = env('ANDROID_KEYSTORE_PASSWORD')
+            release.keyAlias = env('ANDROID_KEY_ALIAS')
+            release.keyPassword = env('ANDROID_KEY_PASSWORD')
+            android.buildTypes.getByName('release').signingConfig = release
+        }
+
+        def versionName = env('ENTERCOM_VERSION_NAME')
+        def versionCode = env('ENTERCOM_VERSION_CODE')
+        if (versionCode != null && !(versionCode ==~ /[1-9][0-9]{0,8}/)) {
+            throw new GradleException("ENTERCOM_VERSION_CODE must be a positive integer, got '${versionCode}'")
+        }
+        if (versionName != null || versionCode != null) {
+            // The variant API runs after the project's own android {} block,
+            // so these win over defaultConfig.
+            androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+                variant.outputs.each { output ->
+                    if (versionName != null) output.versionName.set(versionName)
+                    if (versionCode != null) output.versionCode.set(versionCode as Integer)
+                }
+            }
+        }
+    }
+}

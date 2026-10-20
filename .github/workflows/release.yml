@@ -1,0 +1,262 @@
+# Release on a v* tag (make release VERSION=x.y.z pushes one).
+#
+#   Android  signed release APK (keystore from the ANDROID_* secrets), sideload with adb
+#   macOS    ad-hoc signed Entercom.app zip (no paid Apple account: no Developer ID, no notarization)
+#   iOS      no IPA (unsignable without a paid account): the notes say how to build from source
+#
+# Versions: the marketing version / versionName come from the tag (v1.2.0 ->
+# 1.2.0), the build number / versionCode from this workflow's run number.
+#
+# Run it by hand (workflow_dispatch) for a dry run: everything is built and
+# uploaded as workflow artifacts, nothing is published. Until Android/ exists
+# the dry run signs spikes/BLEProbeAndroid instead, to prove the signing path.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version for the dry run (nothing is published)
+        required: true
+        default: 0.0.0
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  XCODE_APP: /Applications/Xcode_26.6.app
+  XCODEGEN_VERSION: 2.45.4
+  XCODEGEN_SHA256: 090ec29491aad50aec10631bf6e62253fed733c50f3aab0f5ffc86bc170bdbef
+
+jobs:
+  meta:
+    name: Version, changelog, notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      marketing: ${{ steps.version.outputs.marketing }}
+      build: ${{ steps.version.outputs.build }}
+      tag: ${{ steps.version.outputs.tag }}
+      publish: ${{ steps.version.outputs.publish }}
+      android-dir: ${{ steps.version.outputs.android-dir }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # every tag, for the changelog
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == push ]]; then
+            tag="$REF_NAME"; version="${tag#v}"; publish=true
+          else
+            version="$INPUT_VERSION"; tag="v$version"; publish=false
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$version' is not x.y.z or x.y.z-suffix"; exit 1
+          fi
+          marketing="${version%%-*}" # Apple's CFBundleShortVersionString takes digits and dots only
+          if [[ -d Android ]]; then
+            android_dir=Android
+          elif [[ "$publish" == false ]]; then
+            android_dir=spikes/BLEProbeAndroid # dry run: prove signing on the spike
+          else
+            android_dir=""
+          fi
+          {
+            echo "version=$version"
+            echo "marketing=$marketing"
+            echo "build=$RUN_NUMBER"
+            echo "tag=$tag"
+            echo "publish=$publish"
+            echo "android-dir=$android_dir"
+          } >> "$GITHUB_OUTPUT"
+          echo "version=$version marketing=$marketing build=$RUN_NUMBER publish=$publish android=${android_dir:-none}"
+
+      - name: Release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+          PUBLISH: ${{ steps.version.outputs.publish }}
+        run: |
+          set -euo pipefail
+          ref=HEAD; [[ "$PUBLISH" == true ]] && ref="$GITHUB_REF_NAME"
+          has_android=false; [[ -d Android ]] && has_android=true
+          scripts/release-notes.sh "$VERSION" "$BUILD" "$ref" "$has_android" > release-notes.md
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: release-notes.md
+          retention-days: 30
+
+  android:
+    name: Android APK (signed)
+    needs: meta
+    if: needs.meta.outputs.android-dir != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ needs.meta.outputs.android-dir }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          cache-read-only: true
+
+      - name: Decode keystore
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          [[ -n "$ANDROID_KEYSTORE_B64" ]] || { echo "::error::secret ANDROID_KEYSTORE_B64 is not set"; exit 1; }
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+      - name: Assemble release
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ENTERCOM_VERSION_NAME: ${{ needs.meta.outputs.version }}
+          ENTERCOM_VERSION_CODE: ${{ needs.meta.outputs.build }}
+        run: ./gradlew --init-script "$GITHUB_WORKSPACE/scripts/android/release.init.gradle" assembleRelease --stacktrace
+
+      - name: Verify signature and version
+        id: apk
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          BUILD: ${{ needs.meta.outputs.build }}
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find . -path '*/build/outputs/apk/release/*.apk' -not -path './build/*')
+          [[ ${#apks[@]} -eq 1 ]] || { echo "::error::expected one release APK, found: ${apks[*]:-none}"; exit 1; }
+          bt="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          certs="$("$bt/apksigner" verify --print-certs "${apks[0]}")"
+          echo "$certs" | grep -E 'DN|SHA-256'
+          if grep -q 'CN=Android Debug' <<<"$certs"; then echo "::error::APK is debug-signed"; exit 1; fi
+          badging="$("$bt/aapt2" dump badging "${apks[0]}" | head -1)"
+          echo "$badging"
+          grep -q "versionCode='$BUILD' versionName='$VERSION'" <<<"$badging" || { echo "::error::APK version is not $VERSION ($BUILD)"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "${apks[0]}" "$RUNNER_TEMP/out/entercom-android-$VERSION.apk"
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-apk
+          path: ${{ runner.temp }}/out/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  macos:
+    name: macOS app (ad-hoc signed)
+    needs: meta
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+      - name: Install xcodegen
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  xcodegen.zip" | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Build (Release, unsigned)
+        working-directory: Entercom
+        env:
+          MARKETING: ${{ needs.meta.outputs.marketing }}
+          BUILD: ${{ needs.meta.outputs.build }}
+        run: |
+          xcodegen generate
+          xcodebuild build -project Entercom.xcodeproj -scheme EntercomMac \
+            -destination 'generic/platform=macOS' -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            MARKETING_VERSION="$MARKETING" CURRENT_PROJECT_VERSION="$BUILD" -quiet
+      - name: Ad-hoc sign and zip
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          MARKETING: ${{ needs.meta.outputs.marketing }}
+          BUILD: ${{ needs.meta.outputs.build }}
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/dd/Build/Products/Release/Entercom.app"
+          plist="$app/Contents/Info.plist"
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" == "$MARKETING" ]]
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" == "$BUILD" ]]
+          scripts/package-mac.sh "$app" "$RUNNER_TEMP/out/Entercom-macOS-$VERSION.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-app
+          path: ${{ runner.temp }}/out/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: GitHub Release
+    needs: [meta, android, macos]
+    # android is skipped when there is no Android/ project yet; that is fine.
+    if: >-
+      always() && needs.meta.outputs.publish == 'true'
+      && needs.meta.result == 'success' && needs.macos.result == 'success'
+      && (needs.android.result == 'success' || needs.android.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release and upload its assets
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd dist
+          mapfile -t assets < <(find . -maxdepth 1 -type f \( -name '*.apk' -o -name '*.zip' \) -printf '%f\n' | sort)
+          sha256sum "${assets[@]}" > SHA256SUMS
+          cat SHA256SUMS
+          prerelease=(); [[ "$VERSION" == *-* ]] && prerelease=(--prerelease)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Entercom $VERSION" --notes-file release-notes.md "${prerelease[@]}" \
+            "${assets[@]}" SHA256SUMS
