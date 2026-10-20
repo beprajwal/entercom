@@ -33,8 +33,13 @@ extension AppModel {
         if let composite {
             composite.suspend(member: Self.mpcMember)
             EntercomLog.lifecycle.notice("background: MPC suspended, BLE only")
+            if loop != nil {
+                log("LOCKED · BLE ONLY")
+                lockedApply(.radio(lockedRadio))
+            }
         } else if transportKind == .mpc, loop != nil {
             EntercomLog.lifecycle.notice("background: MPC alone sleeps when locked; links drop until unlock (use AUTO)")
+            log("MPC SLEEPS WHEN LOCKED · USE AUTO", urgent: true)
         }
     }
 
@@ -43,7 +48,13 @@ extension AppModel {
         guard inBackground else { return }
         inBackground = false
         EntercomLog.lifecycle.notice("foreground: loop on air \(self.loop != nil, privacy: .public)")
-        composite?.resume(member: Self.mpcMember)
+        if let composite {
+            composite.resume(member: Self.mpcMember)
+            if loop != nil {
+                log("UNLOCKED · \(transportKind.label)")
+                lockedApply(.radio(lockedRadio))
+            }
+        }
         // Missed handsFree window ends while away: let standby run again,
         // and retry one stopped by a call whose `.ended` never came.
         resumeStandbyAfterWindowIfIdle()
