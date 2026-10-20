@@ -16,6 +16,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    lint {
+        // Versions are pinned by the spec (SDK 35, the fixture toolchain), not by "newest".
+        disable += setOf("GradleDependency", "NewerVersionAvailable")
+        warningsAsErrors = true
+    }
+
     testOptions {
         unitTests.all {
             // The golden vectors the Swift tests export (android spec §3).

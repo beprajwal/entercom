@@ -176,11 +176,11 @@ class PayloadsTest {
 
     @Test
     fun textMatchesSwiftCharacterAndWhitespaceRules() {
-        assertEquals(listOf("👨‍👩‍👧", "🇳🇵", "é", "\r\n"), Text.characters("👨‍👩‍👧🇳🇵é\r\n"))
+        assertEquals(listOf("👨\u200D👩\u200D👧", "🇳🇵", "e\u0301", "\r\n"), Text.characters("👨\u200D👩\u200D👧🇳🇵e\u0301\r\n"))
         assertTrue(Text.isWhitespace('\u0085'))
-        assertTrue(Text.isWhitespace(' '))
+        assertTrue(Text.isWhitespace('\u00A0'))
         assertTrue(!Text.isWhitespace('\u001F'))
-        assertTrue(!Text.isWhitespace('​'))
+        assertTrue(!Text.isWhitespace('\u200B'))
         assertEquals("A", Text.decodeUtf8(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte(), 0x41)))
         assertNull(Text.decodeUtf8(byteArrayOf(0xED.toByte(), 0xA0.toByte(), 0x80.toByte())))
     }

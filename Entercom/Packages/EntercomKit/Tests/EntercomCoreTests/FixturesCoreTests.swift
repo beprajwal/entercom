@@ -189,7 +189,7 @@ import Testing
             ("ON MY WAY", false), ("ÜBER", false), ("🚨 SOS", true), ("", false), ("x", false),
             // Grapheme clusters: trimming drops whole user-perceived characters.
             ("ABCDEFGHIJKLMN👍🏽", false), ("ABCDEFGHIJKLM🇳🇵", false), ("ABCDEFGHIJKLMNOe\u{301}", false),
-            ("ABCDEFGH👨‍👩‍👧", false), ("ABCDEFGHIJKLMNO\r\n", false), ("straße", false),
+            ("ABCDEFGH👨\u{200D}👩\u{200D}👧", false), ("ABCDEFGHIJKLMNO\r\n", false), ("straße", false),
             ("ßTRASSE", false), ("İSTANBUL", false), ("ǆEMAL", false), ("e\u{301}TAPE", false),
         ]
         for (i, (label, urgent)) in labels.enumerated() {
