@@ -1,0 +1,33 @@
+Android/app/src/main/java/com/beprajwal/entercom/app/qr/CameraOff.kt
+  s_71473cd8bef31b::t_d659cb340eda75 1-34
+Android/app/src/main/java/com/beprajwal/entercom/app/qr/InviteQr.kt
+  s_71473cd8bef31b::t_573cf58b4e0dc2 1-18
+Android/app/src/main/java/com/beprajwal/entercom/app/qr/LumaPlane.kt
+  s_71473cd8bef31b::t_150da20be6bf33 1-45
+Android/app/src/main/java/com/beprajwal/entercom/app/qr/QrDecoder.kt
+  s_71473cd8bef31b::t_78d9cc6512205b 1-37
+Android/app/src/main/java/com/beprajwal/entercom/app/qr/QrScanner.kt
+  s_71473cd8bef31b::t_da74c3753ecc3f 1-210
+Android/app/src/test/java/com/beprajwal/entercom/app/qr/InviteQrTest.kt
+  s_71473cd8bef31b::t_2ce24d1806856f 1-81
+Android/app/src/test/java/com/beprajwal/entercom/app/qr/LumaPlaneTest.kt
+  s_71473cd8bef31b::t_8d740233d11348 1-35
+Android/app/src/test/java/com/beprajwal/entercom/app/qr/QrScannerTest.kt
+  s_71473cd8bef31b::t_9cb6f24ce90498 1-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f71d93d4ebedfb386b3521528ad16593f3af293a",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
