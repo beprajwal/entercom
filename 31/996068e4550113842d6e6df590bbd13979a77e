@@ -1,0 +1,45 @@
+Android/ble/src/main/java/com/beprajwal/entercom/ble/BleCallbackDispatcher.kt
+  s_71473cd8bef31b::t_927dc32cd8d129 1-19
+Android/ble/src/main/java/com/beprajwal/entercom/ble/BleServiceRegistry.kt
+  s_71473cd8bef31b::t_787ab04a367aa5 1-172
+Android/ble/src/main/java/com/beprajwal/entercom/ble/BleTransport.kt
+  s_71473cd8bef31b::t_382510a65af20f 77-82
+Android/ble/src/main/java/com/beprajwal/entercom/ble/android/AndroidBleHub.kt
+  s_71473cd8bef31b::t_73836b526cd529 1-528
+Android/ble/src/main/java/com/beprajwal/entercom/ble/android/AndroidBleRadio.kt
+  s_71473cd8bef31b::t_f48e56ab86b0db 16-18,21,24,26-34,39-43,47-50,52,54-76,78,80-86,88-91,96-99,101-102,106-109,111-117,120-121,123-124,126-127,129-132,135-143,146-154,158-166,169-171,174-176,178-179,182,185-186,188-192,194-196,199-202,205-207,210-212,215-245,249,257-264,266-270
+Android/ble/src/main/java/com/beprajwal/entercom/ble/android/HubPlatform.kt
+  s_71473cd8bef31b::t_a85c35ec31a9e4 1-110
+Android/ble/src/test/java/com/beprajwal/entercom/ble/BleCallbackDispatchTest.kt
+  s_71473cd8bef31b::t_c9f1403b9824b8 1-44
+Android/ble/src/test/java/com/beprajwal/entercom/ble/android/AndroidBleHubTest.kt
+  s_71473cd8bef31b::t_2d6b3b90fddd86 1-287
+Android/ble/build.gradle.kts
+  s_bd68cf82b597be::t_0407df1bc40758 29,50
+Android/ble/src/test/java/com/beprajwal/entercom/ble/BleServiceRegistryTest.kt
+  s_bd68cf82b597be::t_75330bb1996e35 1-118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "31996068e4550113842d6e6df590bbd13979a77e",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    },
+    "s_bd68cf82b597be": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a15a1c-e088-7ef0-9557-9945c4fb4473",
+        "model": "unknown"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
