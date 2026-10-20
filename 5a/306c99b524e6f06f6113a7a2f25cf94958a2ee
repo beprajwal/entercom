@@ -1,0 +1,25 @@
+Entercom/Packages/EntercomKit/Tests/EntercomVoiceTests/DuckCycleTests.swift
+  s_cc7d6cfac4ebeb::t_2202911bb723e6 97,101-104,121-169,438-612
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/DuckCycle.swift
+  s_cc7d6cfac4ebeb::t_7062a6b8cf8b13 45-50,59-69,93-103,140-142,148-150,246-260,302-306,320-327,352-356,361-371,379,381,416,420-421,436,454-459
+Entercom/Packages/EntercomKit/Sources/EntercomListen/HandsFree.swift
+  s_cc7d6cfac4ebeb::t_a73371da2534ba 131-133
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/RogerAfterClips.swift
+  s_cc7d6cfac4ebeb::t_7c6fc1c034f759 3-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5a306c99b524e6f06f6113a7a2f25cf94958a2ee",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
