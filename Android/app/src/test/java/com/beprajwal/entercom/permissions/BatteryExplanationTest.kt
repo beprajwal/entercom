@@ -104,4 +104,16 @@ class BatteryExplanationTest {
             actions.onResume(); assertFalse(monitor.state.value.batteryExempt)
         } finally { actions.close(); monitor.close() }
     }
+    @Test fun retirementDoesNotWriteOrTreatAnUnacknowledgedExplanationAsSaved() {
+        val store=Store();val controller=BatteryExplanationController(store,{false})
+        controller.beforeFirstOnAir();controller.retire()
+        assertEquals(BatteryPrompt.NOT_SHOWN,controller.state.value.prompt)
+        assertEquals(0,store.writes);assertFalse(store.explained)
+        assertEquals(BatteryPrompt.EXPLANATION,controller.beforeFirstOnAir())
+        controller.request{};controller.retire();controller.returnedFromSystem()
+        assertEquals(BatteryPrompt.NOT_SHOWN,controller.state.value.prompt)
+        assertEquals(1,store.writes)
+        assertEquals(BatteryPrompt.FINISHED,controller.beforeFirstOnAir())
+    }
+
 }

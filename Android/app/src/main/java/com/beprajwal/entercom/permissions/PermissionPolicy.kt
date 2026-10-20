@@ -59,6 +59,8 @@ class BatteryExplanationController(
         mutable.value = BatteryExplanationState(BatteryPrompt.FINISHED)
         return true
     }
+    /** Retire only this route; the next attempt rereads the durable explanation and OS exemption. */
+    fun retire() { mutable.value = BatteryExplanationState(BatteryPrompt.NOT_SHOWN) }
     fun returnedFromSystem() {
         if (mutable.value.prompt == BatteryPrompt.REQUESTING) mutable.value = BatteryExplanationState(BatteryPrompt.FINISHED)
     }
