@@ -3,6 +3,7 @@ import CoreGraphics
 import EntercomBLE
 import EntercomCore
 import EntercomListen
+import EntercomLocked
 import EntercomLoop
 import EntercomMPC
 import EntercomVoice
@@ -90,6 +91,10 @@ final class AppModel {
     private(set) var earbudVoice = Settings.earbudVoice
     private(set) var earconsOn = Settings.earcons
     private(set) var wakeWord = Settings.wakeWord
+    /// MIC STANDBY (M4 locked, beta, default off). No Settings row yet.
+    private(set) var micStandby = Settings.micStandby
+    /// LOCK SCREEN CARD (M4 locked, default on). No Settings row yet.
+    private(set) var lockScreenCard = Settings.lockScreenCard
     private(set) var microphoneDenied = false
     /// Stored, not computed: `CBManager.authorization` isn't observable, so
     /// the view would never notice a change. `refreshPermissions()` updates it.
@@ -104,7 +109,11 @@ final class AppModel {
     /// Every loop on this device: saved ones, the one on air, PAST.
     /// Hands-free follows it: a new engine per loop on air, labels per edit.
     var library = LoopLibrary() {
-        didSet { syncHandsFree() }
+        didSet {
+            syncHandsFree()
+            // Key edits reach the lock-screen card.
+            if loop != nil { lockedApply(.keys(lockedKeys)) }
+        }
     }
     /// The loop on air, nil when none is. Every payload is sealed with its
     /// key and the radios only link to its members; with no loop on air no
@@ -169,6 +178,17 @@ final class AppModel {
     var presetKeys: [PresetKey] { loop?.config.template.keys ?? [] }
 
     private var transport: Transport?
+    /// AUTO's composite (MPC is member `mpcMember`), for pausing MPC while
+    /// the app is in the background.
+    @ObservationIgnored var composite: CompositeTransport?
+    static let mpcMember = 0
+    /// The scene is in the background (locked, or another app in front).
+    @ObservationIgnored var inBackground = false
+    /// The lock-screen card's state for the loop on air (`LockedTalk.swift`).
+    @ObservationIgnored var locked = LockedTalkState()
+    /// Called with the card's new content whenever it changes (the Live
+    /// Activity publisher, once the card exists).
+    @ObservationIgnored var onLockedContent: ((OnAirContent) -> Void)?
     /// The BLE radio of `transport` (BLE or AUTO), for `rescan()`.
     private(set) var bleRadio: BLETransport?
     private(set) var messenger: Messenger?
@@ -202,6 +222,11 @@ final class AppModel {
     /// How long an unnamed newcomer waits for its name before "RIDER JOINED".
     private static let unnamedJoinDelay: Duration = .seconds(5)
     private let recorder = VoiceRecorder()
+    /// MIC STANDBY's input (M4 locked): runs while a loop is on air with the
+    /// setting on and WAKE off; PTT and lock-screen TALK cut clips from it.
+    let standby = StandbyMic()
+    /// This press is cut from the standby mic, not recorded.
+    @ObservationIgnored private var standbyPress = false
     let playback: PlaybackQueue
     /// The short UI sounds (Earcons board), muted by the Earcons toggle.
     let earcons = EarconPlayer()
@@ -230,7 +255,8 @@ final class AppModel {
     @ObservationIgnored private var sessionChain: Task<Void, Never>?
 
     init() {
-        playback = PlaybackQueue(output: RogerAfterClips(inner: SystemAudioOutput(), earcons: earcons))
+        let output = RogerAfterClips(inner: SystemAudioOutput(), earcons: earcons)
+        playback = PlaybackQueue(output: output)
         earcons.isEnabled = earconsOn
         handsFree.onWindowOpened = { [weak self] in self?.earcons.play(.listenOpen) }
         handsFree.onResult = { [weak self] in self?.handleVoice($0) }
@@ -257,8 +283,13 @@ final class AppModel {
                 self.log("NO RIDERS")
                 return false
             }
+            // One input engine: the window's, not standby's, while it is open.
+            self.pauseStandbyForWindow()
             return true
         }
+        output.onIdle = { [weak self] in self?.lockedApply(.playbackIdle) }
+        LockedTalkHook.current = self
+        watchHandsFreePhase()
     }
 
     /// No direct link means nothing can be sent, even while the roster still
@@ -271,7 +302,7 @@ final class AppModel {
         launched = true
         microphoneDenied = !(await AudioSetup.requestMicrophone())
         do {
-            try AudioSetup.configureSession(mixWithOthers: wakeMode)
+            try AudioSetup.configureSession(mixWithOthers: mixMode)
         } catch {
             log("AUDIO SESSION ERROR")
         }
@@ -340,7 +371,39 @@ final class AppModel {
     }
 
     /// Wake listening can actually run (toggle on, OS has the engine).
-    private var wakeMode: Bool { wakeWord && HandsFree.isAvailable }
+    var wakeMode: Bool { wakeWord && HandsFree.isAvailable }
+
+    /// MIC STANDBY can run: iOS (the Mac has no lock screen to talk from),
+    /// setting on, and WAKE off — with WAKE on the wake pipeline *is* the
+    /// standby mic (one input engine).
+    var standbyMode: Bool {
+        #if os(iOS)
+        micStandby && !wakeMode
+        #else
+        false
+        #endif
+    }
+
+    /// The category's mixing: a mic live all ride (WAKE or STANDBY) must
+    /// not duck the rider's music all ride.
+    private var mixMode: Bool { wakeMode || standbyMode }
+
+    /// MIC STANDBY (no Settings row yet: the screen awaits design). Like
+    /// WAKE it decides the category's mixing, so it goes through a full
+    /// session re-apply with every engine stopped.
+    func setMicStandby(_ on: Bool) {
+        guard on != micStandby else { return }
+        micStandby = on
+        Settings.micStandby = on
+        queueSessionReapply()
+    }
+
+    /// LOCK SCREEN CARD (no Settings row yet).
+    func setLockScreenCard(_ on: Bool) {
+        guard on != lockScreenCard else { return }
+        lockScreenCard = on
+        Settings.lockScreenCard = on
+    }
 
     /// Every engine stopped first — PTT, playback (flushed: a clip cut by
     /// the category change wouldn't resume anyway), speech, earcons, and
@@ -350,20 +413,25 @@ final class AppModel {
         pttUp()
         playback.flush()
         earcons.stop()
+        standby.pause(.sessionChange)
         await handsFree.stopAll()
         do {
-            try AudioSetup.configureSession(mixWithOthers: wakeMode)
+            try AudioSetup.configureSession(mixWithOthers: mixMode)
         } catch {
             log("AUDIO SESSION ERROR")
         }
         handsFree.resume()
         syncHandsFree()
+        standby.resume(.sessionChange)
+        standby.resume(.mediaReset)
+        syncStandby()
     }
 
     /// iOS rebuilt its media services: the session and every hold are new.
     private func mediaServicesWereReset() {
         AudioSetup.resetHolds()
         handsFree.sessionHoldsWereReset()
+        standby.sessionHoldsWereReset()
         log("AUDIO RESET")
         queueSessionReapply()
     }
@@ -388,6 +456,15 @@ final class AppModel {
             handsFree.setLabels(labels)
         }
         handsFree.configure(active: id != nil, earbud: earbudVoice, wake: wakeWord)
+        syncStandby()
+    }
+
+    /// MIC STANDBY runs while a loop is on air and `standbyMode` holds (not
+    /// before launch has set the category, nor with the mic denied).
+    func syncStandby() {
+        let wanted = sessionReady && loop != nil && standbyMode && !microphoneDenied
+        standby.setWanted(wanted)
+        lockedApply(.mic(lockedMic))
     }
 
     /// S1 from Talk or L1; BACK returns there.
@@ -415,6 +492,7 @@ final class AppModel {
         transport?.stop()
         eventTask?.cancel()
         transport = nil
+        composite = nil
         bleRadio = nil
         messenger = nil
         peers = []
@@ -441,14 +519,15 @@ final class AppModel {
         let otherRadios: @Sendable (NodeID) -> Int
         switch transportKind {
         case .auto:
-            let radio = BLETransport(nodeId: nodeId, loopTags: tags)
+            let radio = BLETransport(nodeId: nodeId, loopTags: tags, restoresState: Self.bleRestoresState)
             let composite = CompositeTransport([
                 (MPCTransport(nodeId: nodeId, loopTags: tags), priority: 2), (radio, priority: 1),
             ])
             (transport, ble) = (composite, radio)
             otherRadios = { [weak composite] node in composite?.linkCount(to: node, excludingMember: 1) ?? 0 }
+            self.composite = composite
         case .ble:
-            let radio = BLETransport(nodeId: nodeId, loopTags: tags)
+            let radio = BLETransport(nodeId: nodeId, loopTags: tags, restoresState: Self.bleRestoresState)
             (transport, ble, otherRadios) = (radio, radio, { _ in 0 })
         case .mpc:
             (transport, ble, otherRadios) = (MPCTransport(nodeId: nodeId, loopTags: tags), nil, { _ in 0 })
@@ -477,9 +556,16 @@ final class AppModel {
                 self.handle(event, from: messenger)
             }
         }
+        // Built in the background (a headless relaunch, a switch from the
+        // Lock Screen): MPC starts asleep, as if the scene had just left.
+        if appIsInBackground {
+            inBackground = true
+            composite?.suspend(member: Self.mpcMember)
+        }
         transport.start()
         log("\(transportKind.label) UP · \(displayName)")
         refreshPermissions()
+        startLockedState(for: loop)
     }
 
     /// Appends `work` to `decodeChain`: it runs after everything received
@@ -496,6 +582,7 @@ final class AppModel {
         switch event {
         case .peersChanged(let peers):
             self.peers = peers
+            lockedLink()
         case .received(let envelope, let from):
             let who = Self.callSign(for: envelope.senderId, relayedBy: from, roster: roster)
             switch envelope.type {
@@ -511,6 +598,9 @@ final class AppModel {
                     let ageMs = Date().timeIntervalSince1970 * 1000 - Double(envelope.timestampMillis)
                     let caughtUp = ageMs > Self.catchUpAge * 1000
                     self.log("\(who)" + (caughtUp ? " · CAUGHT UP" : "") + " · \(preset.label)", urgent: preset.urgent)
+                    self.lockedApply(.received(
+                        from: who, what: .preset(label: preset.label, urgent: preset.urgent, caughtUp: caughtUp), at: Date()
+                    ))
                 }
             case .loopConfig:
                 // Last-writer-wins; the editor must be the authenticated sender.
@@ -529,6 +619,7 @@ final class AppModel {
                     guard let samples else { return self.log("\(who) · CLIP UNREADABLE") }
                     self.playback.enqueueClip(samples)
                     self.log("\(who) · \(seconds) S CLIP")
+                    self.lockedApply(.received(from: who, what: .clip(seconds: clip.durationSeconds), at: Date()))
                 }
             case .loopEnd:
                 receivedEnd(envelope.payload, on: messenger)
@@ -538,9 +629,11 @@ final class AppModel {
         case .rosterChanged(let entries):
             let previous = roster
             roster = entries
+            lockedLink()
             announceRosterChanges(from: previous, to: entries, messenger: messenger)
             noteMembers(entries)
         case .delivery(let msgId, let acked, let expected):
+            lockedApply(.delivery(msgId: msgId, acked: acked, expected: expected))
             if endReport?.msgId == msgId {
                 endReport?.heard = acked
             } else if let sent = sentLines[msgId] {
@@ -623,16 +716,27 @@ final class AppModel {
     ///
     /// The recorder starts as soon as it may (PTT feels instant) and the
     /// beep, if it was still sounding then, is cut from the clip's start.
+    ///
+    /// With MIC STANDBY running there is no recorder: the clip is cut from
+    /// the standby input (300 ms pre-roll), which also works from the
+    /// Lock Screen, where a recorder can't start.
     func pttDown() {
         // No loop on air (an ended loop's grace): nothing to send to.
         guard loop != nil, canTalk, ptt == .idle else { return }
         pttPress += 1
         let press = pttPress
         ptt = .recording(since: Date())
+        lockedApply(.talkBegan(at: Date()))
         let beepAt = ProcessInfo.processInfo.systemUptime
         earcons.play(.listenOpen)
         pttBeepAt = earcons.isPlaying ? beepAt : nil
         pttTrim = 0
+        if standby.beginClip() {
+            standbyPress = true
+            armCap()
+            return
+        }
+        standbyPress = false
         Task {
             await handsFree.pauseForPTT()
             guard press == pttPress, case .recording = ptt else { return }
@@ -646,13 +750,20 @@ final class AppModel {
                 ptt = .idle
                 handsFree.resumeAfterPTT()
                 earcons.play(.error)
+                lockedApply(.talkDiscarded)
+                lockedApply(.refused(.micError, at: Date()))
                 return log("MIC ERROR")
             }
-            capTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(VoiceRecorder.maxSeconds))
-                guard !Task.isCancelled else { return }
-                self?.pttUp()
-            }
+            armCap()
+        }
+    }
+
+    /// The 10 s cap: sends what was said so far.
+    private func armCap() {
+        capTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(VoiceRecorder.maxSeconds))
+            guard !Task.isCancelled else { return }
+            self?.pttUp()
         }
     }
 
@@ -661,13 +772,24 @@ final class AppModel {
         capTask?.cancel()
         ptt = .idle
         pttPress += 1
-        let recorded = recorder.isRecording ? recorder.stop() : []
-        let samples = Array(recorded.dropFirst(pttTrim))
+        let samples: [Float]
+        if standbyPress {
+            standbyPress = false
+            // The whole listen-open beep (and its ring-out) after the tap.
+            let beep = pttBeepAt.map {
+                VoiceRecorder.earconSamples(.listenOpen, playedAt: $0, recordingStartedAt: $0)
+            } ?? 0
+            samples = standby.endClip(skipAfterTap: beep) ?? []
+        } else {
+            let recorded = recorder.isRecording ? recorder.stop() : []
+            samples = Array(recorded.dropFirst(pttTrim))
+        }
         pttTrim = 0
         handsFree.resumeAfterPTT()
         let seconds = Double(samples.count) / OpusCodec.sampleRate
         // No loop on air (it just ended): stop recording, send nothing.
-        guard seconds >= VoiceRecorder.minSeconds, loop != nil else { return }
+        guard seconds >= VoiceRecorder.minSeconds, loop != nil else { return lockedApply(.talkDiscarded) }
+        lockedApply(.talkEnded(at: Date()))
         earcons.play(.roger)
         sendClip(samples)
     }
@@ -676,8 +798,11 @@ final class AppModel {
     /// one LCD line with the delivery note.
     private func sendClip(_ samples: [Float]) {
         let seconds = Double(samples.count) / OpusCodec.sampleRate
-        guard let messenger else { return }
+        guard let messenger else { return lockedApply(.talkDiscarded) }
+        // Locked, the app may be suspended mid-send without this.
+        let work = BackgroundWork("send clip")
         Task {
+            defer { work.end() }
             do {
                 let packets = try await Task.detached { try OpusCodec.encode(samples) }.value
                 let payload = try VoiceClip(packets: packets).encoded()
@@ -685,9 +810,11 @@ final class AppModel {
                 let label = String(format: "YOU · %.1f S CLIP", seconds)
                 log(label + Self.deliveryNote(result))
                 if result.delivered == 0 { earcons.play(.error) }
+                lockedApply(.clipSent(seconds: seconds, delivered: result.delivered, attempted: result.attempted, at: Date()))
             } catch {
                 log("YOU · CLIP NOT DELIVERED")
                 earcons.play(.error)
+                lockedApply(.clipSent(seconds: seconds, delivered: 0, attempted: 0, at: Date()))
             }
         }
     }
@@ -722,12 +849,19 @@ final class AppModel {
         guard loop != nil else { return earcons.play(.error) }
         guard canTalk, let messenger else {
             earcons.play(.error)
+            lockedApply(.refused(.noRiders, at: Date()))
             return log("NO RIDERS")
         }
+        let work = BackgroundWork("send preset")
         Task {
+            defer { work.end() }
             let result = try? await messenger.broadcast(.preset, payload: preset.payload)
             // Transport switched meanwhile: this send's bookkeeping is stale.
             guard self.messenger === messenger else { return }
+            lockedApply(.presetSent(
+                msgId: result?.msgId ?? 0, label: preset.label, urgent: preset.urgent,
+                delivered: result?.delivered ?? 0, attempted: result?.attempted ?? 0, at: Date()
+            ))
             guard let result, result.delivered > 0 else {
                 if let result { pendingDeliveries[result.msgId] = nil }
                 earcons.play(.error)
