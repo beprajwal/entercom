@@ -1,0 +1,23 @@
+Android/core/src/main/java/com/beprajwal/entercom/core/Envelope.kt
+  s_cc7d6cfac4ebeb::t_48d46aa09a6d52 1-198
+Android/core/src/main/java/com/beprajwal/entercom/core/NodeId.kt
+  s_cc7d6cfac4ebeb::t_a072849f1a022e 1-24
+Android/core/src/test/java/com/beprajwal/entercom/core/EnvelopeTest.kt
+  s_cc7d6cfac4ebeb::t_9870dcb6811c7b 1-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3da16d151d54f874d29b0645df357d96a62fa55a",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
