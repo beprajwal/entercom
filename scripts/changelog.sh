@@ -2,7 +2,11 @@
 # Markdown changelog for a release: the commits since the previous v* tag,
 # grouped by their conventional prefix ("app: ...", "core: ...", "ble: ...").
 #
-#   scripts/changelog.sh [<ref>]     # default HEAD; e.g. scripts/changelog.sh v0.2.0
+#   scripts/changelog.sh [<ref>] [<version>]   # default HEAD; e.g. scripts/changelog.sh v0.2.0
+#
+# <version> defaults to <ref> without its "v". A final release (no -suffix)
+# covers everything since the previous final release, skipping its
+# pre-releases; a pre-release covers the changes since the previous tag.
 #
 # A subject with several prefixes ("app, locked: ...") is listed under the
 # first and shows the others. Subjects without a prefix land under "other".
@@ -10,7 +14,10 @@
 set -euo pipefail
 
 ref="${1:-HEAD}"
-prev="$(git describe --tags --abbrev=0 --match 'v*' "${ref}^" 2>/dev/null || true)"
+version="${2:-${ref#v}}"
+exclude=()
+[[ "$version" != *-* ]] && exclude=(--exclude 'v*-*')
+prev="$(git describe --tags --abbrev=0 --match 'v*' "${exclude[@]+"${exclude[@]}"}" "${ref}^" 2>/dev/null || true)"
 range="${prev:+${prev}..}${ref}"
 
 if [[ -n "$prev" ]]; then
