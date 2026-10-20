@@ -9,4 +9,9 @@ public enum EntercomLog {
     public static let messenger = Logger(subsystem: subsystem, category: "messenger")
     public static let ble = Logger(subsystem: subsystem, category: "ble")
     public static let mpc = Logger(subsystem: subsystem, category: "mpc")
+    /// App lifecycle while locked (M4): foreground / background transitions,
+    /// BLE state restoration, headless relaunches, radios paused / resumed.
+    public static let lifecycle = Logger(subsystem: subsystem, category: "lifecycle")
+    /// The standby mic (M4): start, stop, clips cut, interruptions.
+    public static let standby = Logger(subsystem: subsystem, category: "standby")
 }
