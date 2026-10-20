@@ -201,17 +201,27 @@ public struct LoopStarter: Hashable, Sendable {
     public let nodeId: NodeID
     /// The starter's call sign when it started the loop, ≤ 32 UTF-8 bytes.
     public let name: String
-    /// When the loop was started, to the millisecond (what the invite carries).
-    public let startedAt: Date
+    /// When the loop was started, in ms since 1970: exactly what the invite
+    /// carries. Kept as the raw value so any u64 from an invite re-encodes to
+    /// the same bytes (a `Date` round trip loses precision past 2^53 ms and
+    /// traps converting back near `UInt64.max`).
+    public let startedAtMillis: UInt64
+
+    /// `startedAtMillis` as a date, for display.
+    public var startedAt: Date { Date(timeIntervalSince1970: TimeInterval(startedAtMillis) / 1000) }
 
     public init(publicKey: Data, nodeId: NodeID, name: String, startedAt: Date) throws(LoopModelError) {
+        try self.init(publicKey: publicKey, nodeId: nodeId, name: name, startedAtMillis: Self.millis(startedAt))
+    }
+
+    public init(publicKey: Data, nodeId: NodeID, name: String, startedAtMillis: UInt64) throws(LoopModelError) {
         guard publicKey.count == Self.publicKeySize,
               (try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey)) != nil else { throw .badStarterKey }
         guard name.utf8.count <= LoopConfig.maxNameBytes else { throw .nameTooLong }
         self.publicKey = Data(publicKey)
         self.nodeId = nodeId
         self.name = name
-        self.startedAt = Date(timeIntervalSince1970: TimeInterval(Self.millis(startedAt)) / 1000)
+        self.startedAtMillis = startedAtMillis
     }
 
     /// The key that verifies the starter's signatures.
@@ -219,8 +229,6 @@ public struct LoopStarter: Hashable, Sendable {
         // Checked in init.
         try! Curve25519.Signing.PublicKey(rawRepresentation: publicKey)
     }
-
-    var startedAtMillis: UInt64 { Self.millis(startedAt) }
 
     static func millis(_ date: Date) -> UInt64 {
         UInt64(max(0, (date.timeIntervalSince1970 * 1000).rounded()))

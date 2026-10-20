@@ -191,6 +191,10 @@ import Testing
             ("ABCDEFGHIJKLMN👍🏽", false), ("ABCDEFGHIJKLM🇳🇵", false), ("ABCDEFGHIJKLMNOe\u{301}", false),
             ("ABCDEFGH👨\u{200D}👩\u{200D}👧", false), ("ABCDEFGHIJKLMNO\r\n", false), ("straße", false),
             ("ßTRASSE", false), ("İSTANBUL", false), ("ǆEMAL", false), ("e\u{301}TAPE", false),
+            // Word-final sigma: Swift lowercases character by character (σ, not ς).
+            ("ΟΔΟΣ", false), ("ΣΟΣ ΣΟΣ", false),
+            // Recent (Unicode 15.1) ZWJ sequences at the trim boundary.
+            ("ABCDEFGHIJKL🐦\u{200D}🔥", false), ("ABCD🙂\u{200D}↕\u{FE0F}", false), ("ABC🙂\u{200D}↕\u{FE0F}", false),
         ]
         for (i, (label, urgent)) in labels.enumerated() {
             let preset = TextPreset(label: label, urgent: urgent)

@@ -244,6 +244,61 @@
     },
     {
       "expect" : {
+        "label" : "ΟΔΟΣ",
+        "payload" : "00ce9fce94ce9fcea3",
+        "spokenText" : "Οδοσ"
+      },
+      "id" : "textPreset-encode-22",
+      "kind" : "textPreset.encode",
+      "label" : "ΟΔΟΣ",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ΣΟΣ ΣΟΣ",
+        "payload" : "00cea3ce9fcea320cea3ce9fcea3",
+        "spokenText" : "Σοσ σοσ"
+      },
+      "id" : "textPreset-encode-23",
+      "kind" : "textPreset.encode",
+      "label" : "ΣΟΣ ΣΟΣ",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ABCDEFGHIJKL",
+        "payload" : "004142434445464748494a4b4c",
+        "spokenText" : "Abcdefghijkl"
+      },
+      "id" : "textPreset-encode-24",
+      "kind" : "textPreset.encode",
+      "label" : "ABCDEFGHIJKL🐦‍🔥",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ABCD",
+        "payload" : "0041424344",
+        "spokenText" : "Abcd"
+      },
+      "id" : "textPreset-encode-25",
+      "kind" : "textPreset.encode",
+      "label" : "ABCD🙂‍↕️",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ABC🙂‍↕️",
+        "payload" : "00414243f09f9982e2808de28695efb88f",
+        "spokenText" : "Abc🙂‍↕️"
+      },
+      "id" : "textPreset-encode-26",
+      "kind" : "textPreset.encode",
+      "label" : "ABC🙂‍↕️",
+      "urgent" : false
+    },
+    {
+      "expect" : {
         "labelUtf8" : "48454c50",
         "urgent" : true
       },

@@ -57,7 +57,7 @@ class InviteTest {
     @Test
     fun encodeCasesRoundTripEveryWay() {
         val cases = Fixtures.cases("invite", "encode")
-        assertEquals(11, cases.size)
+        assertEquals(14, cases.size)
         for (c in cases) {
             val loop = LoopFixtures.loop(c.obj("loop"))
             val bytes = c.bytes("bytes")

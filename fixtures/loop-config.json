@@ -3439,6 +3439,150 @@
       },
       "kind" : "applying",
       "sentBy" : "0000000000000001"
+    },
+    {
+      "current" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "CAFÉ",
+        "template" : 1,
+        "version" : 4
+      },
+      "expect" : {
+        "result" : null
+      },
+      "id" : "applying-same-stamp-nfd-name",
+      "incoming" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "CAFÉ",
+        "template" : 1,
+        "version" : 4
+      },
+      "kind" : "applying",
+      "sentBy" : "0000000000000005"
+    },
+    {
+      "current" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "CAFÉ",
+        "template" : 1,
+        "version" : 4
+      },
+      "expect" : {
+        "result" : null
+      },
+      "id" : "applying-same-stamp-nfc-name",
+      "incoming" : {
+        "editor" : "0000000000000005",
+        "keys" : [
+          {
+            "label" : "STOPPING",
+            "urgent" : false
+          },
+          {
+            "label" : "HAZARD",
+            "urgent" : true
+          },
+          {
+            "label" : "REGROUP",
+            "urgent" : false
+          },
+          {
+            "label" : "PUNCTURE",
+            "urgent" : false
+          },
+          {
+            "label" : "LEFT",
+            "urgent" : false
+          },
+          {
+            "label" : "RIGHT",
+            "urgent" : false
+          }
+        ],
+        "name" : "CAFÉ",
+        "template" : 1,
+        "version" : 4
+      },
+      "kind" : "applying",
+      "sentBy" : "0000000000000005"
     }
   ],
   "generatedBy" : "swift",

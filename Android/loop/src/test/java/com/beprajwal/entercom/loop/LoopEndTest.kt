@@ -52,7 +52,7 @@ class LoopEndTest {
     @Test
     fun verifyMatchesSwiftForEveryCase() {
         val cases = Fixtures.cases("loop-end", "verify")
-        assertEquals(16, cases.size)
+        assertEquals(18, cases.size)
         for (c in cases) {
             val loop = LoopFixtures.loop(c.obj("loop"))
             val payload = c.bytes("payload")

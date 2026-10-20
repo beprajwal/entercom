@@ -434,7 +434,7 @@ private struct StoredSaved: Codable {
         let starter = try starter.map {
             try LoopStarter(
                 publicKey: $0.publicKey, nodeId: NodeID($0.nodeId), name: $0.name,
-                startedAt: Date(timeIntervalSince1970: TimeInterval($0.startedAtMillis) / 1000)
+                startedAtMillis: $0.startedAtMillis
             )
         }
         var signingKey: Curve25519.Signing.PrivateKey?

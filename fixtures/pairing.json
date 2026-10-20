@@ -714,6 +714,56 @@
     },
     {
       "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "id" : "joiner-inviter-key-zero-top-bit",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "00000000000000000000000000000000000000000000000000000000000000802fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "id" : "joiner-inviter-key-one-top-bit",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "01000000000000000000000000000000000000000000000000000000000000802fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "id" : "joiner-inviter-key-u-equals-p",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f2fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "id" : "joiner-inviter-key-u-equals-p-plus-1",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f2fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "authFailed",
+      "id" : "joiner-inviter-key-seeded-top-bit",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "0efeb38e6132b4398ae224bde5334037fe76a55ff5a678bcf58f5aff3fc001ca2fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
       "expect" : {
         "b" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b615",
         "failedAttempts" : 1,
@@ -954,6 +1004,249 @@
       },
       "nonce" : "0102030405060708",
       "pair1" : "0100000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "failedAttempts" : 0,
+      "id" : "inviter-key-zero-top-bit",
+      "inviterPrivate" : "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "iterations" : 1000,
+      "kind" : "inviter.receivePair1",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "nonce" : "0102030405060708",
+      "pair1" : "0000000000000000000000000000000000000000000000000000000000000080"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "failedAttempts" : 0,
+      "id" : "inviter-key-one-top-bit",
+      "inviterPrivate" : "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "iterations" : 1000,
+      "kind" : "inviter.receivePair1",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "nonce" : "0102030405060708",
+      "pair1" : "0100000000000000000000000000000000000000000000000000000000000080"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "failedAttempts" : 0,
+      "id" : "inviter-key-u-equals-p",
+      "inviterPrivate" : "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "iterations" : 1000,
+      "kind" : "inviter.receivePair1",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "nonce" : "0102030405060708",
+      "pair1" : "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "failedAttempts" : 0,
+      "id" : "inviter-key-u-equals-p-plus-1",
+      "inviterPrivate" : "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "iterations" : 1000,
+      "kind" : "inviter.receivePair1",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "nonce" : "0102030405060708",
+      "pair1" : "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "expect" : {
+        "b" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b615",
+        "failedAttempts" : 1,
+        "pair2Length" : 184
+      },
+      "id" : "inviter-key-seeded-top-bit",
+      "inviterPrivate" : "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "iterations" : 1000,
+      "kind" : "inviter.receivePair1",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "nonce" : "0102030405060708",
+      "pair1" : "0efeb38e6132b4398ae224bde5334037fe76a55ff5a678bcf58f5aff3fc001ca"
     },
     {
       "expect" : {
