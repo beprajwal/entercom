@@ -170,10 +170,16 @@ class EntercomViewModel internal constructor(application: Application,private va
         val draft=LoopTemplate.builtIns.firstOrNull{it.id==choice}?.let(KeyDraft::from)?:customDraft
         mutable.value=mutable.value.copy(choice=choice,draft=draft)
     }
+    private fun isCurrentAction(generation:Long,connected:OnAirService)=!closed&&generation==actionGeneration&&service===connected
     fun startLoop(name:String,template:LoopTemplate)=request { connected->
-        if(connected.coordinator().create(name,template))connected.pairing().openCode(LoopRoute.Talk,connected.roster.value,connected.peers.value)
+        val generation=actionGeneration
+        if(connected.coordinator().create(name,template)&&isCurrentAction(generation,connected))
+            connected.pairing().openCode(LoopRoute.Talk,connected.roster.value,connected.peers.value)
     }
-    fun switchLoop(id:LoopId)=request{connected->if(connected.coordinator().switchTo(id))connected.coordinator().resume()}
+    fun switchLoop(id:LoopId)=request{connected->
+        val generation=actionGeneration
+        if(connected.coordinator().switchTo(id)&&isCurrentAction(generation,connected))connected.coordinator().resume()
+    }
     fun openJoin()=navigation{
         val connected=service?:return@navigation
         connected.pairing().openJoin(origin(connected.coordinator().state.value.route,connected.coordinator().state.value.library))
