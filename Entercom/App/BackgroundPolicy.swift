@@ -44,8 +44,10 @@ extension AppModel {
         inBackground = false
         EntercomLog.lifecycle.notice("foreground: loop on air \(self.loop != nil, privacy: .public)")
         composite?.resume(member: Self.mpcMember)
-        // Missed handsFree window ends while away: let standby run again.
+        // Missed handsFree window ends while away: let standby run again,
+        // and retry one stopped by a call whose `.ended` never came.
         resumeStandbyAfterWindowIfIdle()
+        syncStandby()
         if let messenger { Task { await messenger.tickPresenceIfDue() } }
     }
 
