@@ -111,22 +111,24 @@ class BleTransport(
         if (executor.isCurrentThread) stop() else executor.execute { stop() }
     }
 
-    override suspend fun send(frame: ByteArray, to: LinkId): Unit = suspendCancellableCoroutine { done ->
-        val owned = frame.copyOf()
-        post {
-            val error = when {
-                stopped -> TransportError.STOPPED
-                owned.size > CAPABILITIES.maxFrameBytes -> TransportError.FRAME_TOO_LARGE
-                !links.containsKey(to) -> TransportError.NO_SUCH_LINK
-                else -> null
-            }
-            if (error != null) done.resumeWithException(TransportException(error)) else {
-                val link = links.getValue(to)
-                val chunks = Chunker.split(owned, link.nextFrameKey, link.maxChunk)
-                link.nextFrameKey = (link.nextFrameKey + 1u).toUShort()
-                // Cancellation releases the caller immediately, but never tears an accepted peer frame.
-                link.outbox.addLast(Outgoing(chunks, done))
-                pump(link)
+    override suspend fun send(frame: ByteArray, to: LinkId) {
+        if (frame.size > CAPABILITIES.maxFrameBytes) throw TransportException(TransportError.FRAME_TOO_LARGE)
+        return suspendCancellableCoroutine { done ->
+            val owned = frame.copyOf()
+            post {
+                val error = when {
+                    stopped -> TransportError.STOPPED
+                    !links.containsKey(to) -> TransportError.NO_SUCH_LINK
+                    else -> null
+                }
+                if (error != null) done.resumeWithException(TransportException(error)) else {
+                    val link = links.getValue(to)
+                    val chunks = Chunker.split(owned, link.nextFrameKey, link.maxChunk)
+                    link.nextFrameKey = (link.nextFrameKey + 1u).toUShort()
+                    // Cancellation releases the caller immediately, but never tears an accepted peer frame.
+                    link.outbox.addLast(Outgoing(chunks, done))
+                    pump(link)
+                }
             }
         }
     }
