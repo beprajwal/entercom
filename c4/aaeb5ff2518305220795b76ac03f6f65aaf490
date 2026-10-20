@@ -1,0 +1,54 @@
+Android/ui/src/main/java/com/beprajwal/entercom/ui/Camera.kt
+  s_cc7d6cfac4ebeb::t_0e5fa00b55eb96 16
+  s_cc7d6cfac4ebeb::t_9fe98d240b7eb6 6,46-62
+Android/ui/src/main/java/com/beprajwal/entercom/ui/Focus.kt
+  s_cc7d6cfac4ebeb::t_2887c816795a86 1-35
+Android/catalog/src/main/java/com/beprajwal/entercom/catalog/CatalogActivity.kt
+  s_cc7d6cfac4ebeb::t_e06cf8434e0da2 4,15,29-30,33,35-36,38-47,52,54,59-65,72,74,76-83
+Android/ui/src/main/java/com/beprajwal/entercom/ui/Type.kt
+  s_cc7d6cfac4ebeb::t_89a6872b8bb68c 33-36
+  s_cc7d6cfac4ebeb::t_48204b68c4dda2 37-38,49,57,105-106
+Android/ui/src/main/java/com/beprajwal/entercom/ui/Plates.kt
+  s_cc7d6cfac4ebeb::t_da80cc970b5eaf 56
+  s_cc7d6cfac4ebeb::t_0bd46e4bb10897 9,22,24,26,28,31,35,37,40,42,44-45,50,95,102,112,123-126,131,149-183,187-188,199,204-206,208,212-214,217-220,233-234,238-242,250,252-262,265-271,284-295,298-305,317,329-350,352-353,365-379,384,389-404,409,456,462
+Android/README.md
+  s_cc7d6cfac4ebeb::t_b7d8e74b390d46 41
+Android/catalog/src/main/java/com/beprajwal/entercom/catalog/Pages.kt
+  s_cc7d6cfac4ebeb::t_03c08a112f6065 11-13,167,169,172,263,290,313,377-378,393
+Android/ui/build.gradle.kts
+  s_cc7d6cfac4ebeb::t_e5ce9c1e00fd0f 40-42,44,46
+Android/ui/src/main/java/com/beprajwal/entercom/ui/Headers.kt
+  s_cc7d6cfac4ebeb::t_947b3ba9a287e4 6,12,15,18,22,28,57-60,71-73,76-77,81-90,131-146
+Android/ui/src/main/java/com/beprajwal/entercom/ui/Lcd.kt
+  s_cc7d6cfac4ebeb::t_e8e4497b178b66 27-29,126-127,135,158-169
+Android/ui/src/main/java/com/beprajwal/entercom/ui/QR.kt
+  s_cc7d6cfac4ebeb::t_b6f61af0124b30 78-83,87,121,132
+Android/ui/src/main/java/com/beprajwal/entercom/ui/Rocker.kt
+  s_cc7d6cfac4ebeb::t_44001c7257278f 5,15,18,59-66,94-95,99,107,116,135
+Android/ui/src/main/java/com/beprajwal/entercom/ui/ScreenScaffold.kt
+  s_cc7d6cfac4ebeb::t_d77bd0f6eea63b 28,86-87,89,91-92,123-147
+Android/ui/src/test/java/com/beprajwal/entercom/ui/ComponentBehaviourTest.kt
+  s_cc7d6cfac4ebeb::t_ebf06d30c1370c 7-8,17,138-176,178-179
+Android/ui/src/test/java/com/beprajwal/entercom/ui/ComponentScreenshotTest.kt
+  s_cc7d6cfac4ebeb::t_66c64754aedbbc 66
+Android/ui/src/test/java/com/beprajwal/entercom/ui/LargeFontTest.kt
+  s_cc7d6cfac4ebeb::t_d36de8bd4098c8 1-139
+Android/ui/src/test/java/com/beprajwal/entercom/ui/PttPlateTest.kt
+  s_cc7d6cfac4ebeb::t_b89338faf389ed 1-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c4aaeb5ff2518305220795b76ac03f6f65aaf490",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
