@@ -317,6 +317,267 @@ class BleTransportTest {
         assertTrue(transport.events.isClosedForReceive)
     }
 
+    // Part 2: peripheral role (Swift CBPeripheralManagerDelegate).
+
+    @Test
+    fun aCtrlReadAnswersOurNodeAndTodaysTag() {
+        tags = LoopTags { at -> listOf(if (at == WALL_NOON) TODAY else THEIRS) }
+        started()
+        for (tag in listOf(TODAY, THEIRS)) {
+            val value = BleCtrl.encode(us, tag)
+            for (offset in listOf(0, 5, value.size, value.size + 1, -1)) {
+                listener.onCtrlReadRequest("P", 8, offset)
+                val valid = offset in 0..value.size
+                assertEquals(listOf("respond P 8 ${if (valid) 0 else 7} ${if (valid) Fixtures.hex(value.copyOfRange(offset, value.size)) else "-"}"), radio.take())
+            }
+            wallMillis++
+        }
+    }
+
+    @Test
+    fun aLowerIdCentralOfOurLoopIsAcceptedAndLinksOnSubscribe() {
+        started()
+        listener.onCtrlWriteRequest("P", 1, BleCtrl.encode(NodeId(10u), TODAY), true)
+        assertEquals(listOf("respond P 1 0 -"), radio.take())
+        assertEquals(emptyList<TransportEvent>(), events())
+        listener.onCccdWrite("P", 2, true, true)
+        assertEquals(listOf("respond P 2 0 -"), radio.take())
+        assertEquals(listOf(linkUp("ble-p-P", 10u)), events())
+    }
+
+    @Test
+    fun aSubscribeWithoutACtrlWriteRaisesNoLink() {
+        started()
+        listener.onCccdWrite("P", 2, true, true)
+        assertEquals(listOf("respond P 2 0 -"), radio.take())
+        assertEquals(emptyList<TransportEvent>(), events())
+    }
+
+    @Test
+    fun aForeignCentralIsRefusedWithInsufficientAuthorization() {
+        started()
+        listener.onCtrlWriteRequest("P", 1, BleCtrl.encode(NodeId(10u), THEIRS), true)
+        assertEquals(listOf("respond P 1 8 -"), radio.take())
+        listener.onCccdWrite("P", 2, true, false)
+        assertEquals(emptyList<TransportEvent>(), events())
+    }
+
+    @Test
+    fun aDuplicateFallbackIsRefusedWithUnlikelyError() {
+        started()
+        linkedCentral()
+        events()
+        listener.onCtrlWriteRequest("P", 1, BleCtrl.encode(NodeId(70u), TODAY), true)
+        assertEquals(listOf("respond P 1 14 -"), radio.take())
+        listener.onCccdWrite("P", 2, true, false)
+        assertEquals(emptyList<TransportEvent>(), events())
+    }
+
+    @Test
+    fun aMalformedCtrlWriteIsAnInvalidLength() {
+        started()
+        listener.onCtrlWriteRequest("P", 1, ByteArray(5), true)
+        assertEquals(listOf("respond P 1 13 -"), radio.take())
+        listener.onCtrlWriteRequest("P", 2, ByteArray(5), false)
+        assertEquals(emptyList<String>(), radio.take())
+    }
+
+    @Test
+    fun ctrlWriteDecisionsAreLogged() {
+        val previous = com.beprajwal.entercom.core.EntercomLog.sink
+        val lines = mutableListOf<String>()
+        com.beprajwal.entercom.core.EntercomLog.sink = com.beprajwal.entercom.core.LogSink { category, message ->
+            if (category == "ble") lines += message
+        }
+        try {
+            started()
+            listener.onCtrlWriteRequest("P", 1, ByteArray(5), false)
+            assertEquals(listOf("ctrl write P: Malformed"), lines)
+        } finally {
+            com.beprajwal.entercom.core.EntercomLog.sink = previous
+        }
+    }
+
+    @Test
+    fun aCentralWithOurTagClearsItsForeignMarks() {
+        started()
+        handshakeToCtrl("old", 70u, THEIRS)
+        handshakeToCtrl("other", 80u, THEIRS)
+        handshakeToCtrl("backoff", 10u)
+        listener.onCtrlWriteRequest("new", 1, BleCtrl.encode(NodeId(70u), TODAY), false)
+        listener.onCtrlWriteRequest("backoff", 2, BleCtrl.encode(NodeId(10u), TODAY), false)
+        listener.onScanResult("old", -60)
+        listener.onScanResult("other", -60)
+        listener.onScanResult("backoff", -60)
+        assertEquals(listOf("connect old"), radio.take())
+    }
+
+    @Test
+    fun txWritesAreReassembledIntoFrames() {
+        started()
+        val frame = ByteArray(80) { it.toByte() }
+        val chunks = Chunker.split(frame, 9u, 20)
+        listener.onTxWrite("P", 0, chunks.first(), true)
+        assertEquals(listOf("respond P 0 0 -"), radio.take())
+        assertEquals(emptyList<TransportEvent>(), events())
+        linkedPeripheral("P", 10u)
+        events()
+        for ((i, chunk) in chunks.reversed().withIndex()) listener.onTxWrite("P", i, chunk, i == 0)
+        assertEquals(listOf("respond P 0 0 -"), radio.take())
+        val received = events().single() as TransportEvent.Frame
+        assertEquals(LinkId("ble-p-P"), received.link)
+        assertTrue(frame.contentEquals(received.bytes))
+    }
+
+    @Test
+    fun anUnsubscribeOrDisconnectDownsThePeripheralLink() {
+        started()
+        for (unsubscribe in listOf(true, false)) {
+            linkedPeripheral("P", 10u, 517)
+            events()
+            if (unsubscribe) listener.onCccdWrite("P", 3, false, true) else listener.onCentralDisconnected("P")
+            assertEquals(listOf(linkDown("ble-p-P")), events())
+            radio.take()
+            listener.onCccdWrite("P", 4, true, false)
+            assertEquals(emptyList<TransportEvent>(), events())
+            // Node and negotiated MTU both belong to the retired session.
+            linkedPeripheral("P", 10u)
+            events()
+            val sending = CoroutineScope(Dispatchers.Unconfined).launch { transport.send(ByteArray(30), LinkId("ble-p-P")) }
+            assertEquals(20, radio.chunks.getValue("P").last().size)
+            repeat(3) { listener.onNotificationSent("P", 0) }
+            assertTrue(sending.isCompleted)
+            listener.onCentralDisconnected("P")
+            events()
+            radio.take()
+        }
+    }
+
+    @Test
+    fun aCentralDisconnectForAnAddressWeAreCentralToIsNotAPeripheralEvent() {
+        started()
+        linkedCentral("A")
+        events()
+        listener.onServicePublished(true)
+        radio.take()
+        listener.onCentralConnected("A")
+        listener.onCentralDisconnected("A")
+        assertEquals(emptyList<TransportEvent>(), events())
+        assertEquals(emptyList<String>(), radio.take())
+    }
+
+    @Test
+    fun publishedServiceAndCentralConnectionsRestartLowLatencyAdvertising() {
+        started()
+        listener.onCentralConnected("P")
+        assertEquals(emptyList<String>(), radio.take()) // publication is still pending
+        listener.onServicePublished(false)
+        assertEquals(emptyList<String>(), radio.take())
+        listener.onServicePublished(true)
+        assertEquals(listOf("startAdvertising lowLatency"), radio.take())
+        listener.onCentralConnected("P")
+        listener.onCentralDisconnected("P")
+        assertEquals(listOf("startAdvertising lowLatency", "startAdvertising lowLatency"), radio.take())
+    }
+
+    @Test
+    fun powerOffDropsEveryLinkAndPowerOnRepublishes() {
+        started()
+        listener.onServicePublished(true)
+        linkedCentral("A")
+        linkedPeripheral("P", 10u, 517)
+        events()
+        listener.onPowerChanged(false)
+        assertEquals(listOf(linkDown("ble-c-A"), linkDown("ble-p-P")), events())
+        assertEquals(listOf("stopScan", "stopAdvertising", "removeService"), radio.take())
+        listener.onServicePublished(true)
+        listener.onCentralConnected("late")
+        assertEquals(emptyList<String>(), radio.take())
+        listener.onPowerChanged(true)
+        assertEquals(listOf("publishService", "startScan balanced"), radio.take())
+        listener.onCentralConnected("P")
+        assertEquals(emptyList<String>(), radio.take())
+        listener.onServicePublished(true)
+        assertEquals(listOf("startAdvertising lowLatency"), radio.take())
+        listener.onCccdWrite("P", 2, true, false)
+        assertEquals(emptyList<TransportEvent>(), events())
+    }
+
+    @Test
+    fun latePeripheralCallbacksWhilePoweredOffCannotReviveALink() {
+        started()
+        listener.onPowerChanged(false)
+        radio.take()
+        listener.onCentralConnected("P")
+        listener.onCentralMtu("P", 517)
+        listener.onCtrlWriteRequest("P", 1, BleCtrl.encode(NodeId(10u), TODAY), true)
+        listener.onCccdWrite("P", 2, true, true)
+        listener.onCtrlReadRequest("P", 3, 0)
+        listener.onTxWrite("P", 4, Chunker.split(byteArrayOf(1), 0u, 20).single(), true)
+        assertEquals(emptyList<TransportEvent>(), events())
+        assertEquals(emptyList<String>(), radio.take())
+        listener.onPowerChanged(true)
+        radio.take()
+        listener.onCccdWrite("P", 5, true, false)
+        assertEquals(emptyList<TransportEvent>(), events())
+    }
+
+    @Test
+    fun peripheralChunksUseTheNegotiatedMtuCappedAt512() {
+        started()
+        for ((mtu, chunkSize) in listOf(null to 20, 100 to 97, 517 to 512)) {
+            linkedPeripheral("P", 10u, mtu)
+            events()
+            val job = CoroutineScope(Dispatchers.Unconfined).launch {
+                transport.send(ByteArray(600), LinkId("ble-p-P"))
+            }
+            assertEquals(chunkSize, radio.chunks.getValue("P").last().size)
+            repeat(43) { listener.onNotificationSent("P", 0) }
+            assertTrue(job.isCompleted)
+            listener.onCentralDisconnected("P")
+            radio.take()
+            events()
+        }
+    }
+
+    @Test
+    fun peripheralCallbacksRunOnlyOnTheExecutor() {
+        val queue = ArrayDeque<Runnable>()
+        val queued = object : BleExecutor {
+            override val isCurrentThread = false
+            override fun execute(command: Runnable) { queue += command }
+            override fun executeAfter(delayMillis: Long, task: Runnable) = Unit
+            override fun cancel(task: Runnable) = Unit
+        }
+        val t = BleTransport(us, ours, radio = radio, executor = queued, now = { now })
+        fun drain() { while (queue.isNotEmpty()) queue.removeFirst().run() }
+        t.start()
+        assertEquals(emptyList<String>(), radio.take())
+        drain()
+        radio.take()
+        listener.onServicePublished(true)
+        listener.onCentralConnected("P")
+        listener.onCentralMtu("P", 517)
+        listener.onCtrlReadRequest("P", 1, 0)
+        listener.onCtrlWriteRequest("P", 2, BleCtrl.encode(NodeId(10u), TODAY), true)
+        listener.onCccdWrite("P", 3, true, true)
+        val frame = byteArrayOf(1, 2, 3)
+        listener.onTxWrite("P", 4, Chunker.split(frame, 0u, 20).single(), true)
+        listener.onNotificationSent("P", 0)
+        assertEquals(emptyList<String>(), radio.take())
+        assertTrue(t.events.tryReceive().isFailure)
+        drain()
+        assertEquals(linkUp("ble-p-P", 10u), t.events.tryReceive().getOrNull())
+        assertEquals(TransportEvent.Frame(LinkId("ble-p-P"), frame), t.events.tryReceive().getOrNull())
+        radio.take()
+        listener.onCentralDisconnected("P")
+        listener.onPowerChanged(false)
+        assertEquals(emptyList<String>(), radio.take())
+        assertTrue(t.events.tryReceive().isFailure)
+        drain()
+        assertEquals(linkDown("ble-p-P"), t.events.tryReceive().getOrNull())
+    }
+
     // Helpers shared with the later parts
 
     /** A peripheral-role link: central [address] writes CTRL as node [peer], then subscribes. */
