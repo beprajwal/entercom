@@ -204,7 +204,8 @@ import Testing
         var c = s.content
         #expect(c.mode == .needsUnlock)
         #expect(c.controls == .talkOpensApp)
-        #expect(c.line == LockedLine("UNLOCK TO TALK", tone: .error, at: Self.at(1)))
+        // LA-9: amber, no time stamp (an instruction, not traffic).
+        #expect(c.line == LockedLine("UNLOCK TO TALK · FACE ID OPENS THE APP", at: Self.at(1), stamped: false))
         s.apply(.unlocked)
         #expect(s.content.mode == .idle)
         s.apply(.needsUnlock(at: Self.at(2)))
@@ -297,6 +298,7 @@ import Testing
         s.apply(.onAir(radio: "AUTO", keys: (0..<6).map { LockedKey(index: $0, label: label, urgent: $0 == 5) }, at: Self.t0))
         s.apply(.link(peers: 8, riders: 32, bars: 4))
         s.apply(.mic(.standby))
+        s.apply(.riderNames((0..<32).map { _ in String(repeating: "N", count: 32) }))
         s.apply(.received(from: String(repeating: "Q", count: 32),
                           what: .preset(label: label, urgent: true, caughtUp: true), at: Self.t0))
         s.apply(.talkBegan(at: Self.t0))
@@ -309,6 +311,31 @@ import Testing
         // Round trip.
         let back = try JSONDecoder().decode(OnAirContent.self, from: encoder.encode(s.content))
         #expect(back == s.content)
+    }
+
+    @Test func goingOnAirAnnouncesOnceUntilAnnounced() {
+        var s = Self.onAir()
+        #expect(s.content.announceAt == Self.t0 && s.content.announce)
+        s.apply(.announced)
+        #expect(!s.content.announce)
+        s.apply(.ended(by: nil, at: Self.at(1)))
+        #expect(!s.content.announce)
+    }
+
+    @Test func riderNamesAreFewAndShort() {
+        var s = Self.onAir()
+        s.apply(.riderNames(["MARA", "JO", "DAWA", "PRAJWALRAJBASNET", "EXTRA"]))
+        #expect(s.content.names == ["MARA", "JO", "DAWA", "PRAJWALRAJ"])
+        s.apply(.ended(by: nil, at: Self.at(1)))
+        #expect(s.content.names.isEmpty)
+    }
+
+    @Test func aReceivedPresetCarriesItsKey() {
+        var s = Self.onAir()
+        s.apply(.received(from: "DAWA", what: .preset(label: "HAZARD", urgent: true, caughtUp: false), at: Self.at(1)))
+        #expect(s.content.speakerKey == "HAZARD" && s.content.speakerUrgent)
+        s.apply(.received(from: "MARA", what: .clip(seconds: 2), at: Self.at(2)))
+        #expect(s.content.speakerKey == nil && !s.content.speakerUrgent)
     }
 
     @Test func theActivityGoesStaleBeforeEightHours() {
