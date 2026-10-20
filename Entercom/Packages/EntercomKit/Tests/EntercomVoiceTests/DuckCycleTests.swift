@@ -94,9 +94,14 @@ final class FakeDuckSession: DuckSession {
 @MainActor
 final class FakeDuckEngines: DuckEngines {
     let log: DuckLog
+    var mayDuck = true
     var micBusy = false
     var otherOutputBusy = false
     var paused = false
+    var keepAlive = false
+    var keepAlives = 0
+    var restoreFailures = 0
+    var stoppedOther = 0
     /// Runs inside `pauseMics` after the engines stop (a PTT press racing it).
     var duringPause: (() -> Void)?
 
@@ -113,6 +118,55 @@ final class FakeDuckEngines: DuckEngines {
         paused = false
         log.events.append("mics resumed")
     }
+
+    func stopOtherOutput() {
+        stoppedOther += 1
+        otherOutputBusy = false
+        log.events.append("earcon stopped")
+    }
+
+    func cycleStarted() {
+        keepAlive = true
+        keepAlives += 1
+    }
+
+    func cycleEnded() { keepAlive = false }
+
+    func restoreFailed() {
+        restoreFailures += 1
+        log.events.append("reapply requested")
+    }
+}
+
+/// Holds a chain task until the test opens it.
+@MainActor
+final class Gate {
+    var open = false
+
+    func wait() async {
+        while !open { try? await Task.sleep(for: .milliseconds(2)) }
+    }
+}
+
+/// The earcon player under `RogerAfterClips`: a roger "sounds" (and counts
+/// as another output for the cycle) until the test ends it.
+@MainActor
+final class FakeRogerEarcons: RogerEarcons {
+    let log: DuckLog
+    let engines: FakeDuckEngines
+    var isEnabled = true
+
+    init(log: DuckLog, engines: FakeDuckEngines) {
+        self.log = log
+        self.engines = engines
+    }
+
+    func play(_ earcon: Earcon) {
+        log.events.append("earcon \(earcon)")
+        engines.otherOutputBusy = true
+    }
+
+    func end() { engines.otherOutputBusy = false }
 }
 
 @MainActor
@@ -380,5 +434,180 @@ final class FakeDuckEngines: DuckEngines {
         #expect(log.events.filter { $0.hasPrefix("play") || $0.hasPrefix("say") } == ["say HAZARD"])
         output.finishCurrent()
         #expect(log.events.last == "play clip10@0")
+    }
+
+    // MARK: Review fixes
+
+    @Test func backgroundPlaysUnduckedWithoutTouchingMics() async {
+        engines.mayDuck = false
+        queue.enqueueClip(clip(10))
+        #expect(cycle.phase == .bypass)
+        #expect(log.events == ["play clip10@0"])
+        #expect(!engines.keepAlive && engines.keepAlives == 0)
+        output.finishCurrent()
+        try? await Task.sleep(for: .milliseconds(60))
+        #expect(log.events == ["play clip10@0", "engine stop"])
+        #expect(cycle.phase == .idle)
+    }
+
+    @Test func goingToTheBackgroundBeforeTheDuckRunsBypassesWithoutPausing() async {
+        let gate = Gate()
+        chain.enqueue { await gate.wait() }
+        queue.enqueueClip(clip(10))
+        #expect(cycle.phase == .ducking)
+        engines.mayDuck = false // locked while the duck waited on the chain
+        gate.open = true
+        await until { cycle.phase == .bypass }
+        #expect(log.events == ["play clip10@0"])
+        #expect(!engines.keepAlive)
+    }
+
+    @Test func keepAliveSpansTheWholeCycle() async {
+        queue.enqueueClip(clip(10))
+        #expect(engines.keepAlive)
+        await until { cycle.phase == .ducked }
+        #expect(engines.keepAlive)
+        output.finishCurrent()
+        #expect(engines.keepAlive) // the tail too
+        await until { cycle.phase == .idle }
+        #expect(!engines.keepAlive)
+        #expect(engines.keepAlives == 1)
+    }
+
+    @Test func keepAliveEndsOnAbandon() async {
+        queue.enqueueClip(clip(10))
+        await until { cycle.phase == .ducked }
+        queue.flush()
+        cycle.abandon()
+        #expect(!engines.keepAlive)
+    }
+
+    @Test func windowOpeningBeforeTheDuckRunsBypassesWithoutPausing() async {
+        let gate = Gate()
+        chain.enqueue { await gate.wait() }
+        queue.enqueueClip(clip(10))
+        engines.micBusy = true // a wake-word window started opening
+        gate.open = true
+        await until { cycle.phase == .bypass }
+        #expect(log.events == ["play clip10@0"]) // mics never paused
+    }
+
+    @Test func restoreCategoryFailureAsksForAReapply() async {
+        queue.enqueueClip(clip(10))
+        await until { cycle.phase == .ducked }
+        session.failSetDucking = true
+        output.finishCurrent()
+        await until { cycle.phase == .idle }
+        #expect(engines.restoreFailures == 1)
+        #expect(log.events.suffix(5) == ["category refused", "deactivate notify", "activate", "mics resumed", "reapply requested"])
+        #expect(session.holds == 0)
+    }
+
+    @Test func yieldStopsAnEarconThatOutlastsTheWait() async {
+        cycle.quietWait = .milliseconds(20)
+        queue.enqueueClip(clip(10))
+        await until { cycle.phase == .ducked }
+        engines.otherOutputBusy = true // never ends by itself
+        await cycle.yieldMic()
+        #expect(engines.stoppedOther == 1)
+        #expect(log.events.firstIndex(of: "earcon stopped")! < log.events.lastIndex(of: "category mix")!)
+        #expect(cycle.phase == .bypass)
+    }
+
+    @Test func pttReleasedDuringTheYieldStartsNothingAndTheClipResumes() async {
+        output.pausePosition = 6
+        queue.enqueueClip(clip(10))
+        await until { cycle.phase == .ducked }
+        var held = true
+        var began = false
+        engines.otherOutputBusy = true // the yield waits a moment...
+        let press = Task {
+            await cycle.yieldMic(stillHeld: { held }) { began = true }
+        }
+        try? await Task.sleep(for: .milliseconds(20))
+        held = false // ...and the rider lets go meanwhile
+        engines.otherOutputBusy = false
+        let started = await press.value
+        #expect(!started && !began) // no recording, nothing to send
+        #expect(log.events.last == "play clip10@6") // resumed, unducked
+        #expect(cycle.phase == .bypass && !session.ducking && !engines.paused)
+        output.finishCurrent()
+        #expect(queue.isIdle && cycle.phase == .idle)
+    }
+
+    @Test func pttHeldThroughTheYieldBeginsWithTheMicsBack() async {
+        queue.enqueueClip(clip(10))
+        await until { cycle.phase == .ducked }
+        var micsBackAtBegin = false
+        let started = await cycle.yieldMic(stillHeld: { true }) { micsBackAtBegin = !engines.paused }
+        #expect(started && micsBackAtBegin)
+    }
+
+    @Test func yieldDuringDuckingWaitsForTheDuckThenRestores() async {
+        queue.enqueueClip(clip(10))
+        #expect(cycle.phase == .ducking)
+        await cycle.yieldMic() // queued behind the duck on the chain
+        #expect(cycle.phase == .bypass)
+        #expect(log.events == [
+            "mics paused", "category duck", "deactivate", "activate", "play clip10@0",
+            "pause", "engine stop", "category mix", "deactivate notify", "activate", "mics resumed", "play clip10@0",
+        ])
+        #expect(!engines.paused && session.holds == 0)
+    }
+
+    @Test func pttPressDuringDuckingBypassesAndTheYieldIsANoOp() async {
+        queue.enqueueClip(clip(10))
+        engines.micBusy = true // the press itself (ptt != idle)
+        let started = await cycle.yieldMic(stillHeld: { true }) {}
+        #expect(started)
+        #expect(cycle.phase == .bypass)
+        #expect(log.events == ["play clip10@0"]) // never paused, never ducked
+        #expect(!session.ducking)
+    }
+
+    @Test func abandonRacingAQueuedDuck() async {
+        // A re-apply is running on the chain when a clip arrives: its duck
+        // queues behind it. The re-apply flushes and abandons; the duck
+        // then finds nothing to play.
+        let gate = Gate()
+        chain.enqueue {
+            await gate.wait()
+            queue.flush()
+            cycle.abandon()
+            log.events.append("reapply")
+        }
+        queue.enqueueClip(clip(10))
+        #expect(cycle.phase == .ducking)
+        cycle.abandon() // a ducking queued behind is left to run
+        #expect(cycle.phase == .ducking)
+        gate.open = true
+        await until { log.events.contains("mics resumed") }
+        #expect(cycle.phase == .idle)
+        #expect(log.events == ["engine stop", "reapply", "mics paused", "mics resumed"]) // the flush, then the empty duck
+        #expect(!session.ducking && session.holds == 0 && !engines.keepAlive)
+    }
+
+    @Test func rogerAfterClipsInTheChain() async {
+        let earcons = FakeRogerEarcons(log: log, engines: engines)
+        let roger = RogerAfterClips(inner: cycle, earcons: earcons)
+        roger.rogerDelay = .milliseconds(10)
+        let q = PlaybackQueue(output: roger)
+        q.enqueueClip(clip(10))
+        q.enqueueClip(clip(20))
+        await until { cycle.phase == .ducked }
+        output.finishCurrent()
+        #expect(log.events.last == "earcon roger") // between the clips, still ducked
+        await until { log.events.last == "play clip20@0" }
+        earcons.end()
+        #expect(cycle.phase == .ducked)
+        output.finishCurrent() // the second roger: queue idles after it
+        await until { cycle.phase == .tail || cycle.phase == .restoring }
+        try? await Task.sleep(for: .milliseconds(100)) // tail passes; the roger still sounds
+        #expect(session.ducking && cycle.isActive)
+        earcons.end()
+        await until { cycle.phase == .idle }
+        #expect(log.events.filter { $0 == "category duck" }.count == 1)
+        #expect(log.events.filter { $0 == "earcon roger" }.count == 2)
+        #expect(Array(log.events.suffix(5)) == ["engine stop", "category mix", "deactivate notify", "activate", "mics resumed"])
     }
 }

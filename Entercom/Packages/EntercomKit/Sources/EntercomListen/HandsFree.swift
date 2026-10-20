@@ -128,6 +128,9 @@ public final class HandsFree {
     public var windowRemaining: TimeInterval? {
         backend?.windowDeadline.map { max(0, $0 - ProcessInfo.processInfo.systemUptime) }
     }
+    /// A mic start is in flight (a wake start or a command window opening,
+    /// before its phase shows it): the duck cycle leaves the mic alone.
+    public var hasMicStartInFlight: Bool { !starts.isEmpty }
     /// Whether this holds an audio session hold (tests, diagnostics).
     public var holdsSession: Bool { holdingSession }
 
