@@ -3,7 +3,7 @@ import EntercomVoice
 import SwiftUI
 
 /// S1 Settings, full screen: CALL SIGN, LOOP (→ L5), RADIO, APPEARANCE,
-/// VOICE & SOUND (earbud button, earcons, "Entercom" wake word — beta — and
+/// VOICE & SOUND (earbud press, earcons, "Entercom" wake word — beta — and
 /// the voice model), and the version / node footer with SOUND CREDITS.
 ///
 /// Radio and appearance apply the moment a plate is pressed (radio restarts
@@ -142,23 +142,28 @@ struct SettingsView: View {
 /// VOICE & SOUND: the three rockers and, when hands-free can run here, the
 /// voice model's state with DOWNLOAD VOICE MODEL until it is installed.
 /// The earbud and wake rows are hidden where the OS has no on-device
-/// speech engine (before iOS / macOS 26, or a device it doesn't support).
+/// speech engine (before iOS / macOS 26, or a device it doesn't support);
+/// the earbud row also where the press can't reach the app
+/// (`MuteGestureTrigger.isSupported`).
 struct VoiceSoundRows: View {
     let model: AppModel
     let handsFree: HandsFree
 
     var body: some View {
         VStack(spacing: 10) {
-            if handsFree.isSupported {
+            if handsFree.isSupported && MuteGestureTrigger.isSupported {
                 RockerRow(
                     title: "Earbud button opens voice", beta: true,
-                    caption: "Press once, then say a preset or just talk. Press again to cancel.",
+                    caption: Self.earbudCaption,
                     isOn: Binding(get: { model.earbudVoice }, set: { model.setEarbudVoice($0) })
                 )
+                if model.earbudNeedsLiveMic {
+                    LCDReadout(lines: ["EARBUD · NEEDS \(Self.liveMicSettings)"])
+                }
             }
             RockerRow(
                 title: "Earcons",
-                caption: "Short beeps for listen, sent, roger, error and riders coming and going.",
+                caption: "Short beeps for listen, sent, roger, error and members coming and going.",
                 isOn: Binding(get: { model.earconsOn }, set: { model.setEarcons($0) })
             )
             #if os(iOS)
@@ -181,6 +186,24 @@ struct VoiceSoundRows: View {
 }
 
 extension VoiceSoundRows {
+    /// What keeps the mic live here: the press only reaches Entercom then.
+    static var liveMicSettings: String {
+        #if os(iOS)
+        "WAKE WORD OR MIC STANDBY ON"
+        #else
+        "WAKE WORD ON"
+        #endif
+    }
+
+    static var earbudCaption: String {
+        #if os(iOS)
+        let needs = "Needs the wake word or MIC STANDBY on: the press reaches Entercom only while its mic is on."
+        #else
+        let needs = "Needs the wake word on: the press reaches Entercom only while its mic is on."
+        #endif
+        return "Press an AirPods stem once, then say a preset or just talk. Press again to cancel. " + needs
+    }
+
     /// S1-a: off, it also says what TALK on the Lock Screen does instead.
     static func standbyCaption(on: Bool) -> String {
         let keeps = "Keeps the mic open while a loop is on air so TALK works from the Lock Screen and the loop stays relayed while the phone sleeps. Shows the orange mic dot all ride."
