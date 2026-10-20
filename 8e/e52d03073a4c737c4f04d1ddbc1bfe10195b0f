@@ -1,0 +1,103 @@
+Android/build.gradle.kts
+  s_71473cd8bef31b::t_b5d4f42e663f23 14
+Android/listen/build.gradle.kts
+  s_71473cd8bef31b::t_446b86c389d064 1-26
+Android/listen/src/androidTest/java/com/beprajwal/entercom/listen/RecognizerIntentDeviceTest.kt
+  s_71473cd8bef31b::t_1164a49cfc19c1 1-25
+Android/listen/src/androidTest/java/com/beprajwal/entercom/listen/RecognizerLifecycleDeviceTest.kt
+  s_71473cd8bef31b::t_ec8ed572c07c0a 1-15
+Android/listen/src/androidTest/java/com/beprajwal/entercom/listen/RecognizerPipeProbeTest.kt
+  s_71473cd8bef31b::t_993921ae0b7c01 1-84
+Android/listen/src/main/AndroidManifest.xml
+  s_71473cd8bef31b::t_7a5a18907474b1 1-6
+Android/listen/src/main/java/com/beprajwal/entercom/listen/CommandListener.kt
+  s_71473cd8bef31b::t_3dac3d33b472ae 1-61
+Android/listen/src/main/java/com/beprajwal/entercom/listen/CommandWindow.kt
+  s_71473cd8bef31b::t_1cc1a3ad7c58b3 1-62
+Android/listen/src/main/java/com/beprajwal/entercom/listen/HandsFreeEngine.kt
+  s_71473cd8bef31b::t_a3092f3d8ff73b 1-203
+Android/listen/src/main/java/com/beprajwal/entercom/listen/KeyMatcher.kt
+  s_71473cd8bef31b::t_da1d731c1a64b4 1-124
+Android/listen/src/main/java/com/beprajwal/entercom/listen/ListenPipeline.kt
+  s_71473cd8bef31b::t_d58aa6618b7c7d 1-160
+Android/listen/src/main/java/com/beprajwal/entercom/listen/ListenTypes.kt
+  s_71473cd8bef31b::t_ee56b331b9b6d1 1-15
+Android/listen/src/main/java/com/beprajwal/entercom/listen/LocalRecognitionController.kt
+  s_71473cd8bef31b::t_bfc1b95cb82f2a 1-64
+Android/listen/src/main/java/com/beprajwal/entercom/listen/RecognitionPort.kt
+  s_71473cd8bef31b::t_b65c2097872a95 1-21
+Android/listen/src/main/java/com/beprajwal/entercom/listen/ResultAssembler.kt
+  s_71473cd8bef31b::t_10bc11f6e39177 1-56
+Android/listen/src/main/java/com/beprajwal/entercom/listen/SessionClock.kt
+  s_71473cd8bef31b::t_61a680870255a3 1-32
+Android/listen/src/main/java/com/beprajwal/entercom/listen/SpeechModel.kt
+  s_71473cd8bef31b::t_561f8cb75d6941 1-29
+Android/listen/src/main/java/com/beprajwal/entercom/listen/SpeechModelController.kt
+  s_71473cd8bef31b::t_acd2f230a80ab8 1-58
+Android/listen/src/main/java/com/beprajwal/entercom/listen/WakeWordDetector.kt
+  s_71473cd8bef31b::t_2060c99b04dd66 1-38
+Android/listen/src/main/java/com/beprajwal/entercom/listen/android/AndroidRecognizer.kt
+  s_71473cd8bef31b::t_36c7e91bf5e304 1-64
+Android/listen/src/main/java/com/beprajwal/entercom/listen/android/AndroidSpeechModel.kt
+  s_71473cd8bef31b::t_949dde31fbca5e 1-79
+Android/listen/src/main/java/com/beprajwal/entercom/listen/android/AudioPipe.kt
+  s_71473cd8bef31b::t_5b084b8506d78d 1-31
+Android/listen/src/main/java/com/beprajwal/entercom/listen/android/MainThread.kt
+  s_71473cd8bef31b::t_7cbac166fcec2b 1-7
+Android/listen/src/main/java/com/beprajwal/entercom/listen/android/RecognizerIntents.kt
+  s_71473cd8bef31b::t_8506228352ea44 1-23
+Android/listen/src/test/java/com/beprajwal/entercom/listen/CommandListenerTest.kt
+  s_71473cd8bef31b::t_a8e4dd0783f8ab 1-29
+Android/listen/src/test/java/com/beprajwal/entercom/listen/CommandWindowTest.kt
+  s_71473cd8bef31b::t_9335663ef15b1b 1-30
+Android/listen/src/test/java/com/beprajwal/entercom/listen/HandsFreeEngineTest.kt
+  s_71473cd8bef31b::t_ae4145ba9f2878 1-131
+Android/listen/src/test/java/com/beprajwal/entercom/listen/KeyMatcherTest.kt
+  s_71473cd8bef31b::t_fd0fdaab09754c 1-22
+Android/listen/src/test/java/com/beprajwal/entercom/listen/ListenFixturesTest.kt
+  s_71473cd8bef31b::t_88056cda6ff8da 1-74
+Android/listen/src/test/java/com/beprajwal/entercom/listen/ListenPipelineTest.kt
+  s_71473cd8bef31b::t_b94506438c847a 1-128
+Android/listen/src/test/java/com/beprajwal/entercom/listen/LocalRecognitionControllerTest.kt
+  s_71473cd8bef31b::t_357f3768292e44 1-41
+Android/listen/src/test/java/com/beprajwal/entercom/listen/ResultAssemblerTest.kt
+  s_71473cd8bef31b::t_65907ff2976c9d 1-31
+Android/listen/src/test/java/com/beprajwal/entercom/listen/SessionClockTest.kt
+  s_71473cd8bef31b::t_112f9fc7d29a6e 1-18
+Android/listen/src/test/java/com/beprajwal/entercom/listen/SpeechModelControllerTest.kt
+  s_71473cd8bef31b::t_cec9afd16fddcc 1-74
+Android/listen/src/test/java/com/beprajwal/entercom/listen/SpeechModelTest.kt
+  s_71473cd8bef31b::t_ac4a18a53e3d30 1-18
+Android/listen/src/test/java/com/beprajwal/entercom/listen/WakeWordDetectorTest.kt
+  s_71473cd8bef31b::t_5096e7c31f084d 1-29
+Android/settings.gradle.kts
+  s_71473cd8bef31b::t_603dc111d989d9 27-29
+Entercom/Packages/EntercomKit/Package.swift
+  s_71473cd8bef31b::t_4bb81663855a08 48
+Entercom/Packages/EntercomKit/Tests/EntercomListenTests/FixturesListenTests.swift
+  s_71473cd8bef31b::t_89465de3b0ab88 1-134
+docs/android-wake-probe.md
+  s_71473cd8bef31b::t_ce68b9badfab0e 1-47
+fixtures/listen.json
+  s_71473cd8bef31b::t_ee458471ab3648 1-7505
+scripts/android/test_wake_report.py
+  s_71473cd8bef31b::t_b0638a4a18c5cb 1-34
+scripts/android/wake-report.py
+  s_71473cd8bef31b::t_aa853e5a0772b7 1-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8ee52d03073a4c737c4f04d1ddbc1bfe10195b0f",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
