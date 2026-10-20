@@ -187,4 +187,11 @@ class AndroidPairingPortTest {
         assertEquals(listOf("connected A"),r.listener.events);r.port.stop()
     }
 
+    @Test fun queuedChunkIsDiscardedWhenClientFailsBeforeCallbackExecutorDelivery() {
+        val r=Rig();r.start();r.port.connect("A");val c=r.clients.single();r.ready(c)
+        r.port.subscribe("A");c.listener.onSubscribed(true);r.drain();r.listener.events.clear()
+        c.listener.onChunk(byteArrayOf(1));c.listener.onInvalidated();r.executor.drain()
+        assertEquals(listOf("failed A"),r.listener.events);r.port.stop()
+    }
+
 }
