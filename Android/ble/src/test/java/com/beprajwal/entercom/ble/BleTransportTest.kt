@@ -822,6 +822,14 @@ class BleTransportTest {
         val errors = mutableListOf<TransportError>(); sending(ByteArray(40), "ble-p-P") { errors += it }
         now += 5.1; transport.tick()
         assertEquals(listOf(TransportError.LINK_LOST), errors); assertEquals(listOf(linkDown("ble-p-P")), events())
+        assertTrue(radio.take().contains("disconnectCentral P"))
+        listener.onNotificationSent("P", 0)
+        listener.onCccdWrite("P", 3, true, false)
+        listener.onCentralDisconnected("P")
+        assertTrue(events().isEmpty())
+        assertTrue(radio.take().isEmpty())
+        linkedPeripheral("P", 10u)
+        assertEquals(listOf(linkUp("ble-p-P", 10u)), events())
     }
     @Test fun linkedCentralReadsRssiOnEveryIdleTick() {
         started(); linkedCentral(); linkedPeripheral("P", 10u)

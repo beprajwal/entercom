@@ -110,7 +110,16 @@ class BleTransport(
         for (address in stale + frozen) {
             EntercomLog.ble.notice("connect timed out $address")
             val link = links.values.firstOrNull { it.address == address }
-            if (link != null && !link.central) retire(link) else abandon(address)
+            if (link != null && !link.central) {
+                // A local drop leaves the remote central believing it is still
+                // subscribed. Forget the session before cancelling the server
+                // connection so even an inline callback cannot revive it.
+                centrals.remove(address)
+                centralNodes.remove(address)
+                centralMtus.remove(address)
+                drop(link.id)
+                radio.disconnectCentral(address)
+            } else abandon(address)
         }
         for (link in links.values.toList()) {
             if (link.central && !link.writing && !link.waitingForCallback && link.address !in rssiPending) {

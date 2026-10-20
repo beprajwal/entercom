@@ -70,6 +70,13 @@ interface BleRadio {
 
     // Peripheral role
 
+    /**
+     * Cancels an incoming central on the GATT server, without touching our
+     * client role at the same address. Like [disconnect], suppress subsequent
+     * callbacks for the cancelled session; policy state is already removed.
+     */
+    fun disconnectCentral(address: String)
+
     fun respond(address: String, requestId: Int, status: Int, value: ByteArray?)
 
     /** A notification on RX to one central; status as [writeChunk]. → `onNotificationSent`. */
