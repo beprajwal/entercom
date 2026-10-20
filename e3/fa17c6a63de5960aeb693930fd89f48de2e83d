@@ -1,0 +1,31 @@
+Android/voice/src/androidTest/java/com/beprajwal/entercom/voice/OpusCodecDeviceTest.kt
+  s_71473cd8bef31b::t_fb6e155291c43e 74-77
+Android/voice/src/main/java/com/beprajwal/entercom/voice/Decimate3.kt
+  s_71473cd8bef31b::t_833d8b6c8093e9 17,21
+Android/voice/src/main/java/com/beprajwal/entercom/voice/android/OpusCodec.kt
+  s_71473cd8bef31b::t_bab8f521f66d29 106
+Android/voice/src/test/java/com/beprajwal/entercom/voice/Decimate3Test.kt
+  s_71473cd8bef31b::t_35cff2d0d0ccc8 10,13,18
+docs/superpowers/plans/2026-10-20-android-a3.md
+  s_71473cd8bef31b::t_c696d9542ad450 252,352-363
+docs/superpowers/specs/2026-10-20-android-design.md
+  s_71473cd8bef31b::t_293a0e9fc63028 238,244
+fixtures/opus-android.json
+  s_71473cd8bef31b::t_e6f8ac9d003257 1-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e3fa17c6a63de5960aeb693930fd89f48de2e83d",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
