@@ -1,0 +1,23 @@
+Entercom/Packages/EntercomKit/Sources/EntercomListen/HandsFree.swift
+  s_cc7d6cfac4ebeb::t_7f877a2fd73f7a 13-15,201,305-306
+Entercom/Packages/EntercomKit/Sources/EntercomListen/MuteGestureTrigger.swift
+  s_cc7d6cfac4ebeb::t_11bb8e75393445 15-16,44-46,52-55,69-70,72,85,90-95,98,100,104,108,112-117,176-179,185
+Entercom/Packages/EntercomKit/Tests/EntercomListenTests/MuteGestureTriggerTests.swift
+  s_cc7d6cfac4ebeb::t_995bd96ee8cfdf 14-16,21,28-31,85,92-144,146-159,240-264
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f4688a4acf1f0d9bab3cae572d86133be11dfde0",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
