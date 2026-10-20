@@ -32,9 +32,10 @@ class PairingCoordinatorTest {
     private class Radio : PairingRadio {
         override val events = Channel<PairingRadioEvent>(Channel.UNLIMITED)
         var starts = 0; var stops = 0
+        var failStart = false
         val connects = mutableListOf<PairingPeer>()
         val sends = mutableListOf<ByteArray>()
-        override fun start() { starts++ }
+        override fun start() { starts++; if (failStart) throw SecurityException("revoked") }
         override fun stop() { stops++; events.close() }
         override fun connect(to: PairingPeer) { connects += to }
         override suspend fun send(frame: ByteArray, to: LinkId) { sends += frame }
@@ -55,7 +56,7 @@ class PairingCoordinatorTest {
         val runtime: Runtime, val radios: MutableList<Radio>, val hosts: MutableList<Host>, val guests: MutableList<Guest>)
     private suspend fun TestScope.rig(library: LoopLibrary = LoopLibrary(),
         derive: suspend (PairingCode, ByteArray) -> PairingSecret = { c, n -> PairingSecret(c, n, 1) },
-        realGuest: Boolean = false, cpu: CoroutineDispatcher = StandardTestDispatcher(testScheduler)): Rig {
+        realGuest: Boolean = false, failStart: Boolean = false, failFactory: Boolean = false, cpu: CoroutineDispatcher = StandardTestDispatcher(testScheduler)): Rig {
         val main = StandardTestDispatcher(testScheduler)
         val store = Store(library); val runtime = Runtime(store.order)
         val loops = LoopCoordinator(store, { node }, { "RIDER" }, runtime, main, main, backgroundScope,
@@ -63,7 +64,8 @@ class PairingCoordinatorTest {
         loops.load()
         val radios = mutableListOf<Radio>(); val hosts = mutableListOf<Host>(); val guests = mutableListOf<Guest>()
         var next = 1uL
-        val pairing = PairingCoordinator(loops, { Radio().also { radios += it } }, main, cpu, backgroundScope,
+        val pairing = PairingCoordinator(loops, { if (failFactory) throw SecurityException("revoked")
+            Radio().also { it.failStart = failStart; radios += it } }, main, cpu, backgroundScope,
             wallClockMillis = { base + testScheduler.currentTime }, freshCode = { PairingCode.fromBits(next++) },
             freshNonce = { ByteArray(8) { next.toByte() } }, derive = derive,
             hostFactory = { _, _ -> Host().also { hosts += it } },
@@ -326,6 +328,41 @@ class PairingCoordinatorTest {
         rig.hosts.last().events.send(PairingHost.Event.Joined(1));runCurrent()
         assertEquals(CodeSession.State.USED,rig.pairing.state.value.codeSession!!.state)
         assertEquals(1,rig.radios.last().stops)
+    }
+
+    @Test fun unavailableShortCodeReleasesRadioButPreservesInviteAndAllowsRegeneration() = runTest {
+        val loop=loop();val rig=rig(LoopLibrary().add(loop,base));rig.pairing.openCode();runCurrent()
+        val code=rig.pairing.state.value.codeSession!!.code
+        rig.pairing.reportUnavailable();runCurrent()
+        assertEquals("PAIRING UNAVAILABLE",rig.pairing.state.value.radioError)
+        assertEquals(code,rig.pairing.state.value.codeSession!!.code)
+        assertTrue(rig.pairing.state.value.codeSession!!.isSpent)
+        assertEquals(1,rig.radios.single().stops)
+        assertEquals(LoopRoute.Invite,rig.loops.state.value.route)
+        assertEquals(loop.loopId,LoopInvite.decodeText(LoopInvite.url(rig.loops.state.value.library.active!!.loop)).loopId)
+        rig.pairing.newCode();runCurrent();assertNull(rig.pairing.state.value.radioError)
+        assertEquals(CodeSession.State.OPEN,rig.pairing.state.value.codeSession!!.state)
+    }
+    @Test fun unavailableGuestShowsRecoverableFailureAndPastedInviteStillWorks() = runTest {
+        val rig=rig();rig.pairing.openJoin(LoopRoute.NoLoop);rig.pairing.join("K7QM4XRDP2AB");runCurrent()
+        rig.pairing.reportUnavailable();runCurrent()
+        assertEquals(JoinPhase.Failed("PAIRING UNAVAILABLE"),rig.pairing.state.value.joinPhase)
+        assertEquals(1,rig.radios.single().stops)
+        val loop=loop();rig.pairing.join(LoopInvite.url(loop))
+        assertNull(rig.pairing.state.value.radioError)
+        assertEquals(JoinPhase.Confirm(loop.preview),rig.pairing.state.value.joinPhase)
+    }
+    @Test fun radioFactoryAndStartExceptionsArePresentationFailuresNeverUiCrashes() = runTest {
+        for (factory in listOf(false,true)) {
+            val rig=rig(LoopLibrary().add(loop(),base),failFactory=factory,failStart=!factory)
+            rig.pairing.openCode();runCurrent()
+            assertEquals("PAIRING UNAVAILABLE",rig.pairing.state.value.radioError)
+            if(!factory)assertEquals(1,rig.radios.single().stops)
+            rig.pairing.openJoin(LoopRoute.Talk);rig.pairing.join("K7QM4XRDP2AB");runCurrent()
+            assertEquals(JoinPhase.Failed("PAIRING UNAVAILABLE"),rig.pairing.state.value.joinPhase)
+            assertEquals(1,rig.runtime.starts.size)
+            if(!factory)assertEquals(1,rig.radios.last().stops)
+        }
     }
 
 }

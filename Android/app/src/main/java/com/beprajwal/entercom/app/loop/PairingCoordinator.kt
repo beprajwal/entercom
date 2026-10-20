@@ -34,6 +34,7 @@ data class PairingState(
     val joinPhase: JoinPhase = JoinPhase.Idle,
     val joinedThisVisitByCode: Int = 0,
     val visitJoiners: List<VisitJoiner> = emptyList(),
+    val radioError: String? = null,
 ) {
     val joinedCount: Int get() = maxOf(joinedThisVisitByCode, visitJoiners.size)
 }
@@ -127,29 +128,43 @@ class PairingCoordinator(
         val code = freshCode()
         val nonce = freshNonce().copyOf()
         val issued = wallClockMillis()
-        mutable.value = mutable.value.copy(codeSession = CodeSession(code, issued, CodeSession.State.PREPARING))
+        mutable.value = mutable.value.copy(codeSession = CodeSession(code, issued, CodeSession.State.PREPARING), radioError = null)
         preparing = work.launch {
-            val secret = withContext(cpu) { derive(code, nonce) }
+            val secret = try { withContext(cpu) { derive(code, nonce) } }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) {
+                command { if (generation == codeGeneration) { preparing = null; availabilityFailure() } }
+                return@launch
+            }
             command {
                 if (generation != codeGeneration || loops.state.value.route != LoopRoute.Invite ||
                     loops.state.value.library.activeId != loop.loopId) return@command
                 preparing = null
-                val inviter = PairingInviter(loop, secret, issued)
-                val radio = radioFactory(PairingRole.Inviter(inviter.advertisement))
-                val session = hostFactory?.invoke(inviter, radio) ?: realHost(inviter, radio)
-                val lease = HostLease(radio, session)
-                host = lease
-                mutable.value = mutable.value.copy(codeSession = CodeSession(code, issued, CodeSession.State.OPEN))
-                lease.events = work.launch { for (event in session.events) command { if (host === lease) hostEvent(event, lease) } }
-                lease.run = work.launch { session.run() }
-                radio.start()
-                lease.expiry = work.launch {
-                    delay((issued + PairingInviter.VALIDITY_MILLIS - wallClockMillis()).coerceAtLeast(0))
-                    command {
-                        if (host === lease && mutable.value.codeSession?.state == CodeSession.State.OPEN) {
-                            setCodeState(CodeSession.State.EXPIRED); grace(lease)
+                var allocated: PairingRadio? = null
+                try {
+                    val inviter = PairingInviter(loop, secret, issued)
+                    val radio = radioFactory(PairingRole.Inviter(inviter.advertisement)).also { allocated = it }
+                    val session = hostFactory?.invoke(inviter, radio) ?: realHost(inviter, radio)
+                    val lease = HostLease(radio, session)
+                    host = lease
+                    mutable.value = mutable.value.copy(codeSession = CodeSession(code, issued, CodeSession.State.OPEN))
+                    lease.events = work.launch { for (event in session.events) command { if (host === lease) hostEvent(event, lease) } }
+                    lease.run = work.launch { session.run() }
+                    radio.start()
+                    lease.expiry = work.launch {
+                        delay((issued + PairingInviter.VALIDITY_MILLIS - wallClockMillis()).coerceAtLeast(0))
+                        command {
+                            if (host === lease && mutable.value.codeSession?.state == CodeSession.State.OPEN) {
+                                setCodeState(CodeSession.State.EXPIRED); grace(lease)
+                            }
                         }
                     }
+                } catch (cancelled: CancellationException) {
+                    if (host == null) allocated?.stop() else stopHost()
+                    throw cancelled
+                } catch (_: Exception) {
+                    if (host == null) allocated?.stop()
+                    availabilityFailure()
                 }
             }
         }
@@ -201,11 +216,13 @@ class PairingCoordinator(
     suspend fun openJoin(origin: LoopRoute = loops.state.value.route) = command {
         clearCode(); clearJoin()
         if (origin != LoopRoute.Join && origin != LoopRoute.Start) joinOrigin = origin
+        mutable.value = mutable.value.copy(radioError = null)
         loops.navigate(LoopRoute.Join)
     }
     suspend fun join(typed: String) = command {
         if (loops.state.value.route != LoopRoute.Join) return@command
         clearJoin()
+        mutable.value = mutable.value.copy(radioError = null)
         val code = PairingCode.parse(typed)
         if (code != null) startGuest(code) else {
             val loop = decode(typed)
@@ -221,35 +238,45 @@ class PairingCoordinator(
     private fun decode(text: String): Loop? = try { LoopInvite.decodeText(text) } catch (_: LoopDecodeException) { null }
 
     private fun startGuest(code: PairingCode) {
-        val generation = ++joinGeneration
-        val radio = TappedRadio(radioFactory(PairingRole.Joiner), work) {
-            command {
-                if (generation == joinGeneration && mutable.value.joinPhase == JoinPhase.Found) {
-                    mutable.value = mutable.value.copy(joinPhase = JoinPhase.Busy)
-                }
-            }
-        }
-        val session = guestFactory?.invoke(code, radio) ?: realGuest(code, radio)
-        val lease = GuestLease(radio, session)
-        guest = lease
-        mutable.value = mutable.value.copy(joinPhase = JoinPhase.Searching)
-        lease.events = work.launch {
-            for (event in session.events) command {
-                if (guest !== lease) return@command
-                when (event) {
-                    is PairingGuest.Event.Found -> {
-                        mutable.value = mutable.value.copy(joinPhase = JoinPhase.Found)
-                        armDeadline(45_000, Strings.NO_ANSWER, lease)
+        var allocated: PairingRadio? = null
+        try {
+            val generation = ++joinGeneration
+            val radio = TappedRadio(radioFactory(PairingRole.Joiner), work) {
+                command {
+                    if (generation == joinGeneration && mutable.value.joinPhase == JoinPhase.Found) {
+                        mutable.value = mutable.value.copy(joinPhase = JoinPhase.Busy)
                     }
-                    is PairingGuest.Event.Invite -> offer(event.loop, true)
-                    is PairingGuest.Event.Failed -> { stopGuest(); fail(Strings.pairingError(event.error)) }
-                    PairingGuest.Event.Joined -> Unit
                 }
             }
+            allocated = radio
+            val session = guestFactory?.invoke(code, radio) ?: realGuest(code, radio)
+            val lease = GuestLease(radio, session)
+            guest = lease
+            mutable.value = mutable.value.copy(joinPhase = JoinPhase.Searching)
+            lease.events = work.launch {
+                for (event in session.events) command {
+                    if (guest !== lease) return@command
+                    when (event) {
+                        is PairingGuest.Event.Found -> {
+                            mutable.value = mutable.value.copy(joinPhase = JoinPhase.Found)
+                            armDeadline(45_000, Strings.NO_ANSWER, lease)
+                        }
+                        is PairingGuest.Event.Invite -> offer(event.loop, true)
+                        is PairingGuest.Event.Failed -> { stopGuest(); fail(Strings.pairingError(event.error)) }
+                        PairingGuest.Event.Joined -> Unit
+                    }
+                }
+            }
+            lease.run = work.launch { session.run() }
+            radio.start()
+            armDeadline(30_000, Strings.NOT_FOUND, lease)
+        } catch (cancelled: CancellationException) {
+            if (guest == null) allocated?.stop() else stopGuest()
+            throw cancelled
+        } catch (_: Exception) {
+            if (guest == null) allocated?.stop()
+            availabilityFailure()
         }
-        lease.run = work.launch { session.run() }
-        radio.start()
-        armDeadline(30_000, Strings.NOT_FOUND, lease)
     }
     private fun armDeadline(millis: Long, message: String, lease: GuestLease) {
         deadline?.cancel()
@@ -297,6 +324,19 @@ class PairingCoordinator(
     }
     suspend fun cancelJoin() = command { clearJoin() }
     suspend fun closeJoin() = command { clearJoin(); if (loops.state.value.route == LoopRoute.Join) loops.navigate(joinOrigin) }
+
+    /** Platform availability is presentation state, never a protocol refusal or a reason to hide QR/COPY. */
+    suspend fun reportUnavailable() = withContext(main) {
+        gate.withLock { if (!closed) availabilityFailure() }
+    }
+    private fun availabilityFailure() {
+        codeGeneration++; preparing?.cancel(); preparing = null; stopHost()
+        val joining = loops.state.value.route == LoopRoute.Join
+        if (joining) clearJoin()
+        mutable.value = mutable.value.copy(radioError = "PAIRING UNAVAILABLE",
+            codeSession = mutable.value.codeSession?.copy(state = CodeSession.State.EXPIRED),
+            joinPhase = if (joining) JoinPhase.Failed("PAIRING UNAVAILABLE") else mutable.value.joinPhase)
+    }
 
     /** Main-lane runtime replacement hook. Confirmed PAIR3 leases keep their bounded flush time. */
     @MainThread
