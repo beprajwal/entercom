@@ -13,11 +13,12 @@ sealed interface LockedAction {
     data object Urgent : LockedAction
 }
 data class ActionRequest(val session: SessionRef, val action: LockedAction, val source: ActionSource)
-enum class ActionResult { Talking, Sending, Sent, NoLoop, NoMembers, NeedsForeground, MicUnavailable, NotReady, Stale, NoSuchKey, Busy }
+enum class ActionResult { Starting, Talking, Sending, Sent, NoLoop, NoMembers, NeedsForeground, MicUnavailable, NotReady, Stale, NoSuchKey, Busy }
 
 /** Adapter to the single A5 recorder; this port never creates an input owner or a second cap timer. */
 interface LockedVoicePort {
     val recording: Boolean
+    val activeTalk: Boolean get() = recording
     val encoding: Boolean
     val micRunning: Boolean
     fun start(epoch: Long): Boolean
