@@ -7,6 +7,10 @@ options:
 packages:
   EntercomKit:
     path: Packages/EntercomKit
+# Versions: MARKETING_VERSION / CURRENT_PROJECT_VERSION below are the local
+# defaults. Release builds override both on the xcodebuild command line
+# (marketing version from the v* tag, build number from the CI run number);
+# every Info.plist reads them, so the app and the widget always match.
 settingGroups:
   common:
     CODE_SIGN_STYLE: Automatic
@@ -51,6 +55,8 @@ targets:
       path: Config/Info-iOS.plist
       properties:
         CFBundleDisplayName: Entercom
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: LaunchBackground
           UIImageName: LaunchMark
@@ -93,6 +99,8 @@ targets:
       path: Config/Info-Widgets.plist
       properties:
         CFBundleDisplayName: Entercom
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
         UIAppFonts: [ChakraPetch-SemiBold.ttf, ChakraPetch-Bold.ttf, FragmentMono-Regular.ttf]
@@ -132,6 +140,8 @@ targets:
       path: Config/Info-macOS.plist
       properties:
         CFBundleDisplayName: Entercom
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ATSApplicationFontsPath: .
         NSBluetoothAlwaysUsageDescription: Entercom talks to nearby riders over Bluetooth.
         NSMicrophoneUsageDescription: Entercom records your voice while you hold the talk button or give it a voice command.
