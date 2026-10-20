@@ -49,16 +49,16 @@ kotlin {
 }
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     // The mesh simulator seals with the real LoopCipher (`:loop` depends on
     // `:core`'s main sources only, so there is no cycle).
     testImplementation(project(":loop"))
     // The loop-mesh suite forges a loop end with a stranger's Ed25519 key.
-    testImplementation("com.google.crypto.tink:tink-android:1.17.0")
+    testImplementation("com.google.crypto.tink:tink-android:1.24.0")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("com.google.code.gson:gson:2.11.0")
-    testImplementation("com.google.code.gson:gson:2.11.0")
+    androidTestImplementation("com.google.code.gson:gson:2.14.0")
+    testImplementation("com.google.code.gson:gson:2.14.0")
 }

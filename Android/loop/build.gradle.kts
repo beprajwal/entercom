@@ -41,7 +41,7 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     // X25519 and Ed25519 on raw 32-byte keys (android spec §4).
-    implementation("com.google.crypto.tink:tink-android:1.17.0")
+    implementation("com.google.crypto.tink:tink-android:1.24.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("com.google.code.gson:gson:2.11.0")
+    testImplementation("com.google.code.gson:gson:2.14.0")
 }
