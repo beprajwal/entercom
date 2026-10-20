@@ -106,7 +106,9 @@ install-android: ## adb install + launch (ANDROID_MODULE=app, ANDROID_VARIANT=de
 	    echo "INSTALL_FAILED_UPDATE_INCOMPATIBLE (signature differs, debug vs release): on the selected device, adb uninstall $(ANDROID_APP_ID), then retry"; \
 	    echo "INSTALL_FAILED_VERSION_DOWNGRADE (lower versionCode than installed): on the selected device, adb install -r -d \"$$apk\""; \
 	    exit 1; }
-	$(ADB) shell monkey -p $(ANDROID_APP_ID) -c android.intent.category.LAUNCHER 1 >/dev/null
+	@component="$$( $(ADB) shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p $(ANDROID_APP_ID) | tr -d '\r' | tail -n 1 )"; \
+	  [[ "$$component" == "$(ANDROID_APP_ID)/"* ]] || { echo "no launcher activity for $(ANDROID_APP_ID)"; exit 1; }; \
+	  $(ADB) shell am start -n "$$component"
 
 release: ## Tag vVERSION and push it (runs checks first); CI builds the release
 	scripts/release.sh "$(VERSION)"
