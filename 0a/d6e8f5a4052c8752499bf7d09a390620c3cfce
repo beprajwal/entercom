@@ -1,0 +1,21 @@
+Android/app/src/main/java/com/beprajwal/entercom/locked/LockedSurfaceStore.kt
+  s_71473cd8bef31b::t_9f4ac97d60d67b 16-17,22,62-77,89
+Android/app/src/test/java/com/beprajwal/entercom/locked/LockedSurfaceStoreTest.kt
+  s_71473cd8bef31b::t_9c4a3aecdfc3a1 52-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0ad6e8f5a4052c8752499bf7d09a390620c3cfce",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
