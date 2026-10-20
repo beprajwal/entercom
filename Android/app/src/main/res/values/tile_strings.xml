@@ -1,0 +1,4 @@
+<resources>
+    <string name="talk_tile_label">TALK</string>
+    <string name="urgent_tile_label">URGENT KEY</string>
+</resources>

@@ -61,6 +61,8 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 
+    testImplementation(project(":voice"))
+
     testImplementation(platform("androidx.compose:compose-bom:2025.06.01"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.46.1")
