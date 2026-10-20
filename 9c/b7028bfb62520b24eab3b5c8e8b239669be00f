@@ -1,0 +1,21 @@
+Android/core/build.gradle.kts
+  s_cc7d6cfac4ebeb::t_3baccdbf9e81b2 12-18,60-62
+Android/core/src/androidTest/java/com/beprajwal/entercom/core/PayloadVectorsDeviceTest.kt
+  s_cc7d6cfac4ebeb::t_ea0ce9f1a1a6c3 1-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9cb7028bfb62520b24eab3b5c8e8b239669be00f",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
