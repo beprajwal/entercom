@@ -1,0 +1,229 @@
+{
+  "cases" : [
+    {
+      "expect" : {
+        "ackJitterMaxMs" : 300,
+        "ackMaxIds" : 32,
+        "ackWindowMs" : 300,
+        "arrivalsCapacity" : 500,
+        "arrivalsMaxAgeS" : 900,
+        "clockSkewAllowanceS" : 30,
+        "dedupCapacity" : 16384,
+        "dedupRetentionS" : 1020,
+        "defaultTTL" : 8,
+        "expectedMinSegments" : 2,
+        "helloAnswerIntervalS" : 2,
+        "helloAttempts" : 10,
+        "helloBackoffCapMs" : 30000,
+        "helloGiveUpMs" : 120000,
+        "helloQuietIntervalMs" : 2500,
+        "helloRetryIntervalMs" : 1000,
+        "linkUpPresenceDelayMs" : 1500,
+        "liveMaxOriginAgeS" : 120,
+        "lowTTLCapacity" : 256,
+        "lowTTLMaxAgeS" : 60,
+        "presenceIntervalMs" : 10000,
+        "relayDelayMaxMs" : 150,
+        "relayDelayMinMs" : 20,
+        "reliableCapacity" : 200,
+        "reliableDedupCapacity" : 2048,
+        "reliableDedupRetentionS" : 1020,
+        "reliableMaxOriginAgeS" : 630,
+        "reliableRetentionS" : 600,
+        "replayPacingMs" : 10
+      },
+      "id" : "constants",
+      "kind" : "constants"
+    },
+    {
+      "expect" : {
+        "hops" : 8
+      },
+      "id" : "hops-0",
+      "kind" : "hops",
+      "ttl" : 0
+    },
+    {
+      "expect" : {
+        "hops" : 8
+      },
+      "id" : "hops-1",
+      "kind" : "hops",
+      "ttl" : 1
+    },
+    {
+      "expect" : {
+        "hops" : 7
+      },
+      "id" : "hops-2",
+      "kind" : "hops",
+      "ttl" : 2
+    },
+    {
+      "expect" : {
+        "hops" : 6
+      },
+      "id" : "hops-3",
+      "kind" : "hops",
+      "ttl" : 3
+    },
+    {
+      "expect" : {
+        "hops" : 5
+      },
+      "id" : "hops-4",
+      "kind" : "hops",
+      "ttl" : 4
+    },
+    {
+      "expect" : {
+        "hops" : 4
+      },
+      "id" : "hops-5",
+      "kind" : "hops",
+      "ttl" : 5
+    },
+    {
+      "expect" : {
+        "hops" : 3
+      },
+      "id" : "hops-6",
+      "kind" : "hops",
+      "ttl" : 6
+    },
+    {
+      "expect" : {
+        "hops" : 2
+      },
+      "id" : "hops-7",
+      "kind" : "hops",
+      "ttl" : 7
+    },
+    {
+      "expect" : {
+        "hops" : 1
+      },
+      "id" : "hops-8",
+      "kind" : "hops",
+      "ttl" : 8
+    },
+    {
+      "expect" : {
+        "hops" : 1
+      },
+      "id" : "hops-9",
+      "kind" : "hops",
+      "ttl" : 9
+    },
+    {
+      "expect" : {
+        "hops" : 1
+      },
+      "id" : "hops-200",
+      "kind" : "hops",
+      "ttl" : 200
+    },
+    {
+      "expect" : {
+        "hops" : 1
+      },
+      "id" : "hops-255",
+      "kind" : "hops",
+      "ttl" : 255
+    },
+    {
+      "expect" : {
+        "totalMs" : 99000,
+        "waitsMs" : [
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          2000,
+          4000,
+          8000,
+          16000,
+          30000,
+          30000
+        ]
+      },
+      "id" : "helloRetryWaits-1000",
+      "intervalMs" : 1000,
+      "kind" : "helloRetryWaits"
+    },
+    {
+      "expect" : {
+        "totalMs" : 101100,
+        "waitsMs" : [
+          20,
+          20,
+          20,
+          20,
+          20,
+          20,
+          20,
+          20,
+          20,
+          40,
+          80,
+          160,
+          320,
+          640,
+          1280,
+          2560,
+          5120,
+          10240,
+          20480,
+          30000,
+          30000
+        ]
+      },
+      "id" : "helloRetryWaits-20",
+      "intervalMs" : 20,
+      "kind" : "helloRetryWaits"
+    },
+    {
+      "expect" : {
+        "totalMs" : 105000,
+        "waitsMs" : [
+          5000,
+          5000,
+          5000,
+          5000,
+          5000,
+          5000,
+          5000,
+          5000,
+          5000,
+          10000,
+          20000,
+          30000
+        ]
+      },
+      "id" : "helloRetryWaits-5000",
+      "intervalMs" : 5000,
+      "kind" : "helloRetryWaits"
+    },
+    {
+      "expect" : {
+        "cappedFrom200" : "0102070001020304050607080000000000000002000001a1532cb07b0027f3dafbddbde06707e8333343cb0f32dcac7c2a5ca032262d73306b2eedeccd2e00a6c5921ee82dcbdf",
+        "plaintext" : "0148415a415244",
+        "relayed" : "0102070001020304050607080000000000000002000001a1532cb07b0027f3dafbddbde06707e8333343cb0f32dcac7c2a5ca032262d73306b2eedeccd2e00a6c5921ee82dcbdf",
+        "replayed" : "0102070101020304050607080000000000000002000001a1532cb07b0027e6bcfbddbde06707e8333343cb0f32dcac7c2a5ca032262d73306b2eedeccd2e00a6c5921ee82dcbdf"
+      },
+      "frame" : "0102080001020304050607080000000000000002000001a1532cb07b002738b7fbddbde06707e8333343cb0f32dcac7c2a5ca032262d73306b2eedeccd2e00a6c5921ee82dcbdf",
+      "frame200" : "0102c80001020304050607080000000000000002000001a1532cb07b0027f4edfbddbde06707e8333343cb0f32dcac7c2a5ca032262d73306b2eedeccd2e00a6c5921ee82dcbdf",
+      "id" : "relay-sealed-preset",
+      "key" : "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "kind" : "relay",
+      "nowMillis" : "000001a1532cb657"
+    }
+  ],
+  "generatedBy" : "swift",
+  "name" : "messenger"
+}
