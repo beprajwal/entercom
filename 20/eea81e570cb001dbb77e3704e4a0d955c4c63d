@@ -1,0 +1,41 @@
+Android/core/build.gradle.kts
+  s_777274bdcfec4c::t_9ffc139903335c 19-24
+Android/core/src/main/java/com/beprajwal/entercom/core/Text.kt
+  s_cc7d6cfac4ebeb::t_3d9ae1864c271c 47,58-59
+Android/core/src/test/java/com/beprajwal/entercom/core/PayloadsTest.kt
+  s_cc7d6cfac4ebeb::t_2e7a97e1f3bc76 179,181,183
+Android/loop/build.gradle.kts
+  s_777274bdcfec4c::t_ebaf801fda7b09 19-24
+Android/loop/src/main/java/com/beprajwal/entercom/loop/PairingCode.kt
+  s_777274bdcfec4c::t_cf6337065c4041 31
+Android/loop/src/test/java/com/beprajwal/entercom/loop/InviteTest.kt
+  s_cc7d6cfac4ebeb::t_85316916a7afcb 135
+Android/loop/src/test/java/com/beprajwal/entercom/loop/LoopModelTest.kt
+  s_cc7d6cfac4ebeb::t_3c86b70bae04f7 64
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/FixturesCoreTests.swift
+  s_777274bdcfec4c::t_d4e9ee6c14f164 192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "20eea81e570cb001dbb77e3704e4a0d955c4c63d",
+  "prompts": {},
+  "sessions": {
+    "s_777274bdcfec4c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1581b-5a72-7dc2-86f9-1e82c227074d",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    },
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
