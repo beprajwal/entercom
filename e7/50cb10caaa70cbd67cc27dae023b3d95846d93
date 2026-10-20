@@ -1,0 +1,23 @@
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_b3ec8925ef559b 265-270,273-276,323-324,422,443-458,489-491,502,826-845,1063-1081
+Entercom/App/LockedTalk.swift
+  s_cc7d6cfac4ebeb::t_04520ce91b5332 85-88,159
+Entercom/App/RogerAfterClips.swift
+  s_cc7d6cfac4ebeb::t_faaa36e7d555be 9,14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e750cb10caaa70cbd67cc27dae023b3d95846d93",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
