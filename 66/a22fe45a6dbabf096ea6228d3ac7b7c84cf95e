@@ -1,0 +1,21 @@
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Messenger.swift
+  s_cc7d6cfac4ebeb::t_9891afdb8a075b 172-176,401-402,613,657,1051,1244-1261,1285,1297-1306
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/HelloRetryTests.swift
+  s_cc7d6cfac4ebeb::t_acca179cc834e2 235-258,262-263,284-291
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "66a22fe45a6dbabf096ea6228d3ac7b7c84cf95e",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
