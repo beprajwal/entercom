@@ -1,0 +1,35 @@
+Android/app/src/main/java/com/beprajwal/entercom/app/loop/PairingCoordinator.kt
+  s_71473cd8bef31b::t_5cf25ebffe1fe9 37,131,133-138,143-159,162-167,219,225,241-248,251-266,270-278,328-340
+Android/app/src/test/java/com/beprajwal/entercom/app/loop/PairingCoordinatorTest.kt
+  s_71473cd8bef31b::t_6d3d458b490cb3 35,38,59,67-68,333-367
+Android/ble/src/main/java/com/beprajwal/entercom/ble/BlePairingRadio.kt
+  s_71473cd8bef31b::t_3b0c851f4fbb65 1-219
+Android/ble/src/main/java/com/beprajwal/entercom/ble/PairingGatt.kt
+  s_71473cd8bef31b::t_a5f2414664219c 1-11
+Android/ble/src/main/java/com/beprajwal/entercom/ble/PairingPort.kt
+  s_71473cd8bef31b::t_ba6c2412f23657 1-37
+Android/ble/src/main/java/com/beprajwal/entercom/ble/android/AndroidPairingPort.kt
+  s_71473cd8bef31b::t_a2be9e792e529a 1-329
+Android/ble/src/test/java/com/beprajwal/entercom/ble/BlePairingRadioTest.kt
+  s_71473cd8bef31b::t_3ded05b74c94c0 1-212
+Android/ble/src/test/java/com/beprajwal/entercom/ble/FakePairingPort.kt
+  s_71473cd8bef31b::t_9b10c279492852 1-32
+Android/ble/src/test/java/com/beprajwal/entercom/ble/android/AndroidPairingPortTest.kt
+  s_71473cd8bef31b::t_828f7f09cd2a44 1-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "98df5b25aaf3f42bc5312114c0fadff1aa1e5cd7",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
