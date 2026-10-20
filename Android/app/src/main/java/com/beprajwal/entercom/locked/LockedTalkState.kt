@@ -106,7 +106,7 @@ class LockedTalkState {
             LockedEvent.Unlocked -> needsUnlock = false
             is LockedEvent.Refused -> {
                 linePreset = null
-                val text = when(event.reason) { LockedRefusal.NoMembers -> "NO MEMBERS"; LockedRefusal.MicError -> "MIC ERROR"; LockedRefusal.LoopNotReady -> "LOOP NOT READY · OPEN ENTERCOM" }
+                val text = when(event.reason) { LockedRefusal.NoMembers -> "NO MEMBERS"; LockedRefusal.MicError -> "MIC ERROR"; LockedRefusal.LoopNotReady -> "LOOP NOT READY · OPEN ENTERCOM"; LockedRefusal.CodecUnavailable -> "VOICE SEND UNSUPPORTED" }
                 line = LockedLine(text,LockedTone.Error,event.atMillis)
             }
             is LockedEvent.Ended -> {

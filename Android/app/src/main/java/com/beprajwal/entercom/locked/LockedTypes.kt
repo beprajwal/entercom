@@ -30,7 +30,7 @@ data class OnAirContent(
 ) {
     val announce: Boolean get() = announceAtMillis != null
 }
-enum class LockedRefusal { NoMembers, MicError, LoopNotReady }
+enum class LockedRefusal { NoMembers, MicError, LoopNotReady, CodecUnavailable }
 sealed interface LockedEvent {
     data class OnAir(val radio: String, val keys: List<LockedKey>, val atMillis: Long) : LockedEvent
     data object Announced : LockedEvent

@@ -36,6 +36,8 @@ class VoiceRecorder(
     val lastError:StateFlow<String?> = mutableError.asStateFlow()
     private var sequence=0L
     private var active:Token?=null
+    /** Includes accepted capture startup; callers must be able to cancel before native input is active. */
+    val hasActiveTalk:Boolean get()=active!=null
     private var cap:Job?=null
     private var encoding:Job?=null
     private var closed=false
