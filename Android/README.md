@@ -7,6 +7,8 @@ The Android port of EntercomKit, module for module (spec: `docs/superpowers/spec
 | Module | Mirrors | What |
 |---|---|---|
 | `core` | EntercomCore | Bytes and CRC-16, the 32-byte envelope, payload codecs (text preset, hello, presence, ack, voice clip), dedup cache, roster, loop tags, the `PayloadSealer` interface |
+| `ui` | `Theme.swift`, `LoopUI.swift`, `ScreenScaffold.swift` | The Field Radio design system in Compose (spec §10): colour tokens (System / Light / Dark), Chakra Petch and Fragment Mono, spacing, and the shared components (plates, LCD, headers, scaffold, rockers, key grid, member plates, QR, camera overlays) |
+| `catalog` | — | Debug-only app showing every `ui` component in every state, light and dark, plus a static T1 Talk screen for comparing against the A6 boards |
 | `loop` | EntercomLoop | HKDF and AES-GCM helpers, `LoopCipher`, the loop model, invites v1/v2, loop config and loop end messages, pairing code, PBKDF2 secret, X25519 handshake and frames |
 
 Both are pure JVM code: no `android.*` imports (`./gradlew check` enforces it), so the host-JVM unit tests exercise exactly what ships. Crypto is JCA plus Tink for X25519 and Ed25519 (spec §4). The `ble`, `voice`, `listen` and `app` modules come in later milestones.
@@ -33,3 +35,13 @@ git diff ../../../fixtures                              # review what moved
 ```
 
 Without `ENTERCOM_WRITE_FIXTURES` the same Swift tests fail on any drift, so a change that moves bytes can't land unnoticed. `../scripts/check-fixtures.sh` regenerates, fails on a diff, then runs these suites.
+
+## UI kit screenshots
+
+`./gradlew :ui:check` compares every component sheet against the goldens in `ui/src/test/screenshots` (Robolectric + Roborazzi, light and dark). After an intended visual change, rewrite them and review the diff:
+
+```bash
+./gradlew :ui:testDebugUnitTest -Proborazzi.record=true
+```
+
+`./gradlew :catalog:testDebugUnitTest` renders catalog pages at the boards' 412 × 915 dp phone into `catalog/build/board-shots` for side-by-side review. On a device, `adb shell am start -n com.beprajwal.entercom.catalog/.CatalogActivity --es page talk --es appearance dark` opens a page directly (`page`: plates, lcd, rows, roster, qr, camera, form, talk; `state` for talk: hold, receiving, empty).

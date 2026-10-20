@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Entercom"
 include(":core", ":loop")
+// The Field Radio design system and its debug-only component catalog (A6).
+include(":ui", ":catalog")

@@ -1,0 +1,71 @@
+// The Field Radio design system (android spec §10): theme tokens, type,
+// spacing and the shared components, in Compose. Foundation only: no
+// Material visuals anywhere in the product.
+// AGP 9 compiles Kotlin itself (built-in Kotlin), so no kotlin-android plugin.
+plugins {
+    id("com.android.library")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "com.beprajwal.entercom.ui"
+    compileSdk = 35
+
+    defaultConfig {
+        minSdk = 33
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    lint {
+        // Versions are pinned by the spec (SDK 35, the fixture toolchain), not by "newest".
+        disable += setOf("GradleDependency", "NewerVersionAvailable")
+        warningsAsErrors = true
+        checkTestSources = true
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                // Screenshot goldens live in src/test/screenshots. `./gradlew :ui:check`
+                // compares against them; -Proborazzi.record=true rewrites them.
+                val record = providers.gradleProperty("roborazzi.record").orNull == "true"
+                it.systemProperty("roborazzi.test.record", record.toString())
+                it.systemProperty("roborazzi.test.verify", (!record).toString())
+                it.inputs.dir("src/test/screenshots")
+            }
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors.set(true)
+    }
+}
+
+dependencies {
+    val compose = platform("androidx.compose:compose-bom:2025.06.01")
+    api(compose)
+    api("androidx.compose.foundation:foundation")
+    api("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+
+    testImplementation(compose)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.15.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.46.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.46.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.46.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
