@@ -54,10 +54,10 @@ public enum LoopInvite {
         if v == version {
             let publicKey = try r.bytes(LoopStarter.publicKeySize)
             let node = NodeID(try r.u64())
-            let startedAt = Date(timeIntervalSince1970: TimeInterval(try r.u64()) / 1000)
+            let startedAtMillis = try r.u64()
             let name = try r.shortString()
             do throws(LoopModelError) {
-                starter = try LoopStarter(publicKey: publicKey, nodeId: node, name: name, startedAt: startedAt)
+                starter = try LoopStarter(publicKey: publicKey, nodeId: node, name: name, startedAtMillis: startedAtMillis)
             } catch {
                 throw .invalidConfig(error)
             }

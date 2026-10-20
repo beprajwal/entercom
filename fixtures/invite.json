@@ -515,6 +515,153 @@
       "url" : "entercom://join/AtaWckj75ozDJ7D24mxYzx03BpcLBS8WsaPvvM4uBE-EZFwhQhL5IJrE9XhlLU2wTCVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAAEAAAAGhUyywewAAAAAB__________8AAwAGRElOTkVSAQRIRUxQAAlDT01FIEhFUkUACU9OIE1ZIFdBWQAHQ0FMTCBNRQAERE9PUg"
     },
     {
+      "base64url" : "AgABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vyVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAAAkAIAAAAAAAAQNBTkEAAAABAQIDBAUGBwgLU1VOREFZIFJJREUBAAhTVE9QUElORwEGSEFaQVJEAAdSRUdST1VQAAhQVU5DVFVSRQAETEVGVAAFUklHSFQ",
+      "bytes" : "02000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d0000000000000009002000000000000103414e410000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "id" : "v2-started-at-2^53+1",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : {
+          "name" : "ANA",
+          "nodeId" : "0000000000000009",
+          "publicKey" : "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "startedAtMillis" : "0020000000000001"
+        }
+      },
+      "url" : "entercom://join/AgABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vyVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAAAkAIAAAAAAAAQNBTkEAAAABAQIDBAUGBwgLU1VOREFZIFJJREUBAAhTVE9QUElORwEGSEFaQVJEAAdSRUdST1VQAAhQVU5DVFVSRQAETEVGVAAFUklHSFQ"
+    },
+    {
+      "base64url" : "AgABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vyVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAAAn__________wNBTkEAAAABAQIDBAUGBwgLU1VOREFZIFJJREUBAAhTVE9QUElORwEGSEFaQVJEAAdSRUdST1VQAAhQVU5DVFVSRQAETEVGVAAFUklHSFQ",
+      "bytes" : "02000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d0000000000000009ffffffffffffffff03414e410000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "id" : "v2-started-at-u64-max",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : {
+          "name" : "ANA",
+          "nodeId" : "0000000000000009",
+          "publicKey" : "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "startedAtMillis" : "ffffffffffffffff"
+        }
+      },
+      "url" : "entercom://join/AgABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vyVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAAAn__________wNBTkEAAAABAQIDBAUGBwgLU1VOREFZIFJJREUBAAhTVE9QUElORwEGSEFaQVJEAAdSRUdST1VQAAhQVU5DVFVSRQAETEVGVAAFUklHSFQ"
+    },
+    {
+      "base64url" : "AgABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vyVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAAAkAAAAAAAAAAANBTkEAAAABAQIDBAUGBwgLU1VOREFZIFJJREUBAAhTVE9QUElORwEGSEFaQVJEAAdSRUdST1VQAAhQVU5DVFVSRQAETEVGVAAFUklHSFQ",
+      "bytes" : "02000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d0000000000000009000000000000000003414e410000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "id" : "v2-started-at-zero",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : {
+          "name" : "ANA",
+          "nodeId" : "0000000000000009",
+          "publicKey" : "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "startedAtMillis" : "0000000000000000"
+        }
+      },
+      "url" : "entercom://join/AgABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vyVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAAAkAAAAAAAAAAANBTkEAAAABAQIDBAUGBwgLU1VOREFZIFJJREUBAAhTVE9QUElORwEGSEFaQVJEAAdSRUdST1VQAAhQVU5DVFVSRQAETEVGVAAFUklHSFQ"
+    },
+    {
       "bytes" : "03000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
       "error" : "unsupportedVersion",
       "id" : "v1-version-3",

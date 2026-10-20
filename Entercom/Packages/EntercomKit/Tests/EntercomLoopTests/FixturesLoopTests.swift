@@ -301,6 +301,11 @@ import Testing
             seed: 62, name: "日本語", template: Self.customTemplate, version: 0, editor: NodeID(0),
             starterName: String(repeating: "🚲", count: 8)))
         try encodeCase("v2-empty-names", Self.loop(seed: 64, name: "", template: .home, starterName: ""))
+        // startedAt is carried as raw u64 milliseconds, whatever its size.
+        for (id, millis) in [("2^53+1", UInt64(1) << 53 + 1), ("u64-max", UInt64.max), ("zero", UInt64(0))] {
+            let starter = try LoopStarter(publicKey: StarterFixtures.publicKey, nodeId: NodeID(9), name: "ANA", startedAtMillis: millis)
+            try encodeCase("v2-started-at-\(id)", Loop(loopId: Fixtures.loopId, key: Fixtures.key, config: Fixtures.config(), starter: starter))
+        }
 
         func decodeCase(_ id: String, _ bytes: Data) {
             var c: [String: Any] = ["id": id, "kind": "decode", "bytes": Self.hex(bytes)]
@@ -452,6 +457,11 @@ import Testing
             ("version-jump-1001", current, Fixtures.config(name: "NO", version: 1005, editor: NodeID(1)), NodeID(1)),
             ("version-jump-max", current, Fixtures.config(name: "MAX", version: .max, editor: NodeID(1)), NodeID(1)),
             ("accept-max-near-top", high, Fixtures.config(name: "MAX", version: .max, editor: NodeID(1)), NodeID(1)),
+            // Same stamp, names canonically equal (NFC vs NFD): Swift's == sees no change.
+            ("same-stamp-nfd-name", Fixtures.config(name: "CAF\u{C9}", version: 4, editor: NodeID(5)),
+             Fixtures.config(name: "CAFE\u{301}", version: 4, editor: NodeID(5)), NodeID(5)),
+            ("same-stamp-nfc-name", Fixtures.config(name: "CAFE\u{301}", version: 4, editor: NodeID(5)),
+             Fixtures.config(name: "CAF\u{C9}", version: 4, editor: NodeID(5)), NodeID(5)),
         ]
         for (id, cur, incoming, sender) in applying {
             var cs: [String: Any] = [
@@ -592,6 +602,11 @@ import Testing
         verify("unsigned", payload.prefix(24) + Data(count: 64))
         verify("no-starter", payload, loop: Fixtures.loop)
         verify("no-starter-and-malformed", Data([1]), loop: Fixtures.loop)
+        // Starter keys CryptoKit accepts at decode time but that aren't curve points.
+        for (id, key) in [("all-ff", Data(repeating: 0xFF, count: 32)), ("all-zero", Data(count: 32))] {
+            let junk = try LoopStarter(publicKey: key, nodeId: StarterFixtures.node, name: "ANA", startedAtMillis: 0)
+            verify("starter-key-\(id)", payload, loop: Loop(loopId: Fixtures.loopId, key: Fixtures.key, config: Fixtures.config(), starter: junk))
+        }
         try Fixture(name: "loop-end", cases: cases).check()
     }
 
@@ -753,10 +768,15 @@ import Testing
         try joinerCase("not-an-invite", garbageInvite)
         try joinerCase("zero-inviter-key", Data(count: 32) + goodPair2.dropFirst(32))
         try joinerCase("low-order-inviter-key", Data([1] + [UInt8](repeating: 0, count: 31)) + goodPair2.dropFirst(32))
+        for (id, key) in Self.nonCanonicalKeys {
+            try joinerCase("inviter-key-\(id)", key + goodPair2.dropFirst(32))
+        }
 
         // The inviter's view of PAIR1s (inviter = fixed key).
-        for (id, pair1) in [("ok", a.publicKey.rawRepresentation), ("length-31", Data(count: 31)), ("length-33", Data(count: 33)),
-                            ("zero-key", Data(count: 32)), ("low-order-key", Data([1] + [UInt8](repeating: 0, count: 31)))] {
+        let pair1s: [(String, Data)] = [("ok", a.publicKey.rawRepresentation), ("length-31", Data(count: 31)), ("length-33", Data(count: 33)),
+                            ("zero-key", Data(count: 32)), ("low-order-key", Data([1] + [UInt8](repeating: 0, count: 31)))]
+            + Self.nonCanonicalKeys.map { ("key-\($0.0)", $0.1) }
+        for (id, pair1) in pair1s {
             var inviter = PairingInviter(loop: Fixtures.loop, secret: secret, issuedAt: Date(timeIntervalSince1970: 0))
             var c: [String: Any] = [
                 "id": "inviter-\(id)", "kind": "inviter.receivePair1", "code": Self.codeText, "nonce": Self.hex(Self.nonce),
@@ -798,6 +818,16 @@ import Testing
         }
         try Fixture(name: "pairing", cases: cases).check()
     }
+
+    /// X25519 u-coordinates that are non-canonical or low order: the top
+    /// bit set, u = p and u = p + 1 (both platforms must agree on each).
+    static let nonCanonicalKeys: [(String, Data)] = [
+        ("zero-top-bit", Data(count: 31) + Data([0x80])),
+        ("one-top-bit", Data([1]) + Data(count: 30) + Data([0x80])),
+        ("u-equals-p", Data([0xED]) + Data(repeating: 0xFF, count: 30) + Data([0x7F])),
+        ("u-equals-p-plus-1", Data([0xEE]) + Data(repeating: 0xFF, count: 30) + Data([0x7F])),
+        ("seeded-top-bit", { var d = Fixture.seededBytes(seed: 500, count: 32); d[31] |= 0x80; return d }()),
+    ]
 
     static func frameJSON(_ frame: PairingFrame) -> [String: Any] {
         switch frame {

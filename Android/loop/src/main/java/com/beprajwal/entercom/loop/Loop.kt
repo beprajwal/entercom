@@ -71,6 +71,12 @@ enum class TemplateId(val raw: UByte, val displayName: String) {
 data class PresetKey(val label: String, val urgent: Boolean = false) {
     fun toTextPreset(): TextPreset = TextPreset(label, urgent)
 
+    /** Labels compare as Swift strings do: canonically equivalent ones are equal. */
+    override fun equals(other: Any?) =
+        other is PresetKey && urgent == other.urgent && Text.canonical(label) == Text.canonical(other.label)
+
+    override fun hashCode() = Text.canonical(label).hashCode() * 31 + urgent.hashCode()
+
     companion object {
         const val MAX_LABEL_BYTES = TextPreset.MAX_LABEL_BYTES
     }
@@ -165,9 +171,10 @@ class LoopConfig(val name: String, val template: LoopTemplate, val version: UInt
         LoopConfig(name ?: this.name, template ?: this.template, if (version == UInt.MAX_VALUE) version else version + 1u, by)
 
     override fun equals(other: Any?) =
-        other is LoopConfig && name == other.name && template == other.template && version == other.version && editor == other.editor
+        other is LoopConfig && Text.canonical(name) == Text.canonical(other.name) && template == other.template &&
+            version == other.version && editor == other.editor
 
-    override fun hashCode() = listOf(name, template, version, editor).hashCode()
+    override fun hashCode() = listOf(Text.canonical(name), template, version, editor).hashCode()
     override fun toString() = "LoopConfig($name, ${template.id}, v$version, $editor)"
 
     companion object {

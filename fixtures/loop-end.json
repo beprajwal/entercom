@@ -866,6 +866,102 @@
         "starter" : null
       },
       "payload" : "01"
+    },
+    {
+      "error" : "badSignature",
+      "id" : "verify-starter-key-all-ff",
+      "kind" : "verify",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : {
+          "name" : "ANA",
+          "nodeId" : "1111222233334444",
+          "publicKey" : "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "startedAtMillis" : "0000000000000000"
+        }
+      },
+      "payload" : "000102030405060708090a0b0c0d0e0f000001a1535d85f4e27e8898bd1ba7168d3c8dc340d14ce944312c0142dceb3c82984f10c8249eabf935ccd56b5952f8827bc37fdad2684a572e4508b0b9b1195658577a9838380e"
+    },
+    {
+      "error" : "badSignature",
+      "id" : "verify-starter-key-all-zero",
+      "kind" : "verify",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : {
+          "name" : "ANA",
+          "nodeId" : "1111222233334444",
+          "publicKey" : "0000000000000000000000000000000000000000000000000000000000000000",
+          "startedAtMillis" : "0000000000000000"
+        }
+      },
+      "payload" : "000102030405060708090a0b0c0d0e0f000001a1535d85f4e27e8898bd1ba7168d3c8dc340d14ce944312c0142dceb3c82984f10c8249eabf935ccd56b5952f8827bc37fdad2684a572e4508b0b9b1195658577a9838380e"
     }
   ],
   "generatedBy" : "swift",

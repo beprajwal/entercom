@@ -1,6 +1,7 @@
 package com.beprajwal.entercom.core
 
 import java.nio.ByteBuffer
+import java.text.Normalizer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.util.Locale
@@ -47,8 +48,21 @@ object Text {
         return if (s.startsWith('\uFEFF')) s.substring(1) else s
     }
 
-    /** Swift's `String.lowercased()` (locale-independent). */
-    fun lowercased(s: String): String = s.lowercase(Locale.ROOT)
+    /**
+     * Swift's `String.lowercased()`: each code point mapped on its own, with no
+     * context rules (so a word-final Σ becomes σ, not Java's ς).
+     */
+    fun lowercased(s: String): String = buildString(s.length) {
+        var i = 0
+        while (i < s.length) {
+            val cp = s.codePointAt(i)
+            append(String(Character.toChars(cp)).lowercase(Locale.ROOT))
+            i += Character.charCount(cp)
+        }
+    }
+
+    /** NFC, for Swift's `String ==` (canonically equivalent strings are equal). */
+    fun canonical(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFC)
 
     /** Swift's `String.uppercased()` (locale-independent). */
     fun uppercased(s: String): String = s.uppercase(Locale.ROOT)

@@ -82,7 +82,8 @@ fun Loop.verifyEnd(payload: ByteArray): LoopEnd {
         Ed25519Verify(starter.publicKey).verify(signature, LoopEndMessage.signedBytes(loopId, millis))
     } catch (_: GeneralSecurityException) {
         reject(LoopEndRejection.BAD_SIGNATURE)
-    } catch (_: IllegalArgumentException) {
+    } catch (_: RuntimeException) {
+        // A starter key that isn't a curve point: whatever Tink throws, it doesn't verify.
         reject(LoopEndRejection.BAD_SIGNATURE)
     }
     return LoopEnd(loopId, millis, starter.name)
