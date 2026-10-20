@@ -119,6 +119,9 @@ interface BleRadioListener {
 
     fun onDisconnected(address: String)
 
+    /** The outgoing peer changed its GATT database; cached services are no longer valid. */
+    fun onServicesInvalidated(address: String)
+
     fun onMtuChanged(address: String, mtu: Int)
 
     fun onServicesDiscovered(address: String, found: Boolean)

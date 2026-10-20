@@ -389,6 +389,11 @@ class BleTransport(
     }
     override fun onConnectFailed(address: String) = callback { clearCentral(address) }
     override fun onDisconnected(address: String) = callback { clearCentral(address) }
+    override fun onServicesInvalidated(address: String) = callback {
+        // Android reports the whole database changed, without affected service UUIDs.
+        // Close this outgoing session so discovery and CTRL validation start afresh.
+        if (address in connecting || links.containsKey(centralLinkId(address))) abandon(address)
+    }
     override fun onMtuChanged(address: String, mtu: Int) = handshake(address, Stage.MTU) {
         if (mtu - 3 <= Chunker.HEADER_SIZE) abandon(address) else {
             maxChunks[address] = minOf(mtu - 3, 512)

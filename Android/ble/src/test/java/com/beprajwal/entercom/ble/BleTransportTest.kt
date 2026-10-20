@@ -652,6 +652,86 @@ class BleTransportTest {
         assertEquals(TransportError.STOPPED, errors.last()); assertTrue(radio.take().isEmpty())
     }
 
+    @Test fun invalidatedServicesDropCentralAndQueuedSendsWithoutDroppingIncomingRole() {
+        started()
+        linkedCentral(mtu = 103)
+        linkedPeripheral("A", 10u, 103)
+        events()
+        val errors = mutableListOf<TransportError>()
+        val first = sending(ByteArray(188)) { errors += it }
+        val second = sending(byteArrayOf(1)) { errors += it }
+        radio.take()
+
+        listener.onServicesInvalidated("A")
+        listener.onServicesInvalidated("A")
+        assertEquals(listOf("disconnect A"), radio.take())
+        assertEquals(listOf(linkDown("ble-c-A")), events())
+        assertEquals(listOf(TransportError.LINK_LOST, TransportError.LINK_LOST), errors)
+        assertTrue(first.isCompleted)
+        assertTrue(second.isCompleted)
+        listener.onChunkWritten("A", 0)
+        assertTrue(radio.take().isEmpty())
+        assertTrue(events().isEmpty())
+
+        // The same address may also have an incoming connection, which remains usable.
+        assertTrue(sending(byteArrayOf(2), "ble-p-A").isCompleted)
+        assertEquals(1, radio.calls("notifyChunk A").size)
+        assertTrue(radio.calls("disconnectCentral").isEmpty())
+    }
+
+    @Test fun invalidatedServicesDuringHandshakeFreeSlotAndIgnoreLateCompletions() {
+        selector = LinkSelector(maxLinks = 1)
+        started()
+        handshakeToCtrl("A", 70u)
+        listener.onServicesInvalidated("A")
+        assertEquals(listOf("disconnect A"), radio.take())
+        listener.onConnected("A")
+        listener.onMtuChanged("A", 517)
+        listener.onServicesDiscovered("A", true)
+        listener.onCtrlRead("A", BleCtrl.encode(NodeId(70u), TODAY), 0)
+        listener.onCtrlWritten("A", 0)
+        listener.onSubscribed("A", true)
+        assertTrue(radio.take().isEmpty())
+        assertTrue(events().isEmpty())
+        listener.onScanResult("B", -60)
+        assertEquals(listOf("connect B"), radio.take())
+    }
+
+    @Test fun invalidatedServicesReconnectThroughFreshCtrlHandshake() {
+        started()
+        linkedCentral()
+        events()
+        listener.onServicesInvalidated("A")
+        assertEquals(listOf("disconnect A"), radio.take())
+        assertEquals(listOf(linkDown("ble-c-A")), events())
+        assertEquals(handshakeCalls("A") + "writeCtrl A ${Fixtures.hex(BleCtrl.encode(us, TODAY))}",
+            handshakeToCtrl("A", 80u))
+        assertTrue(events().isEmpty())
+        listener.onCtrlWritten("A", 0)
+        assertEquals(listOf("subscribe A"), radio.take())
+        listener.onSubscribed("A", true)
+        assertEquals(listOf(linkUp("ble-c-A", 80u)), events())
+    }
+
+    @Test fun invalidatedServicesIgnoreUnknownIncomingOnlyAndStoppedConnections() {
+        started()
+        linkedPeripheral("P", 10u, 103)
+        events()
+        listener.onServicesInvalidated("unknown")
+        listener.onServicesInvalidated("P")
+        assertTrue(radio.take().isEmpty())
+        assertTrue(events().isEmpty())
+        assertTrue(sending(byteArrayOf(1), "ble-p-P").isCompleted)
+        linkedCentral()
+        events()
+        transport.stop()
+        radio.take()
+        listener.onServicesInvalidated("A")
+        assertTrue(radio.take().isEmpty())
+        assertTrue(events().isEmpty())
+        assertTrue(transport.events.isClosedForReceive)
+    }
+
     @Test fun powerCyclesKeepRadioAliveAndFinalStopClosesItOnce() {
         started()
         radio.take()

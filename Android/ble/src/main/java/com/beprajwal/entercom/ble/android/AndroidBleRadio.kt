@@ -291,6 +291,9 @@ class AndroidBleRadio(context: Context, private val handler: Handler) : BleRadio
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) = client(gatt) { address, client ->
             tuneAndReport(address, client, if (status == BluetoothGatt.GATT_SUCCESS && mtu >= 23) mtu else client.mtu)
         }
+        override fun onServiceChanged(gatt: BluetoothGatt) = client(gatt) { address, _ ->
+            emit { onServicesInvalidated(address) }
+        }
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) = client(gatt) { address, _ ->
             val found = status == BluetoothGatt.GATT_SUCCESS && characteristic(address, EntercomGatt.TX) != null &&
                 characteristic(address, EntercomGatt.CTRL) != null && characteristic(address, EntercomGatt.RX)?.getDescriptor(EntercomGatt.CCCD) != null
