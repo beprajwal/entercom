@@ -14,4 +14,7 @@ public enum EntercomLog {
     public static let lifecycle = Logger(subsystem: subsystem, category: "lifecycle")
     /// The standby mic (M4): start, stop, clips cut, interruptions.
     public static let standby = Logger(subsystem: subsystem, category: "standby")
+    /// The audio session (M4): the duck cycle around received clips in mix
+    /// mode (mics paused, category to `.duckOthers`, restored after).
+    public static let audio = Logger(subsystem: subsystem, category: "audio")
 }
