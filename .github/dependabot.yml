@@ -1,0 +1,28 @@
+# Weekly update PRs for the pinned actions and the Gradle builds.
+# Actions are pinned to commit SHAs; Dependabot bumps the SHA and the
+# version comment together.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+
+  # The Android app (Android/) is picked up once it lands; until then the
+  # entry for it finds nothing to update.
+  - package-ecosystem: gradle
+    directories:
+      - /Android
+      - /spikes/BLEProbeAndroid
+    schedule:
+      interval: weekly
+    groups:
+      gradle:
+        patterns: ["*"]
+    commit-message:
+      prefix: android
