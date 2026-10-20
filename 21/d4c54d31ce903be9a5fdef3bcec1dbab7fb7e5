@@ -1,0 +1,29 @@
+Android/loop/src/main/java/com/beprajwal/entercom/loop/LoopIndex.kt
+  s_71473cd8bef31b::t_8e57d76a7d81fd 1-166
+Android/loop/src/main/java/com/beprajwal/entercom/loop/LoopStore.kt
+  s_71473cd8bef31b::t_e4c836980d6ee9 1-147
+Android/loop/src/test/java/com/beprajwal/entercom/loop/LoopIndexTest.kt
+  s_71473cd8bef31b::t_fbcb5534bfb4ba 1-103
+Android/loop/src/test/java/com/beprajwal/entercom/loop/LoopStoreTest.kt
+  s_71473cd8bef31b::t_152d98f8b36ea3 1-333
+Android/loop/src/test/resources/loop-index-swift.json
+  s_71473cd8bef31b::t_c21317200b4053 1
+Android/loop/src/test/resources/loop-index-swift.swift
+  s_71473cd8bef31b::t_b2b9cc9447ddc5 1-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "21d4c54d31ce903be9a5fdef3bcec1dbab7fb7e5",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
