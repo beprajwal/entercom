@@ -61,7 +61,7 @@ class LoopModelTest {
         assertEquals(2, LoopTemplate.firstDuplicate(listOf("A", "B", "b")))
         assertNull(LoopTemplate.firstDuplicate(listOf("A", "B", "C")))
         // Canonically equivalent labels are the same label, as in Swift.
-        assertEquals(1, LoopTemplate.firstDuplicate(listOf("CAFÉ", "café")))
+        assertEquals(1, LoopTemplate.firstDuplicate(listOf("CAFÉ", "cafe\u0301")))
         for (t in LoopTemplate.builtIns) assertNull(LoopTemplate.firstDuplicate(t.keys.map { it.label }))
     }
 

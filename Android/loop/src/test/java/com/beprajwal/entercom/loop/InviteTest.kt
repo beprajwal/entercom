@@ -132,7 +132,7 @@ class InviteTest {
     fun pastedTextMayCarryWhitespaceAndThePrefix() {
         val url = LoopInvite.url(LoopFixtures.loop)
         assertEquals(LoopFixtures.loop, LoopInvite.decodeText("  $url\n"))
-        assertEquals(LoopFixtures.loop, LoopInvite.decodeText(" ${url.removePrefix(LoopInvite.URL_PREFIX)}　"))
+        assertEquals(LoopFixtures.loop, LoopInvite.decodeText("\u00A0${url.removePrefix(LoopInvite.URL_PREFIX)}\u3000"))
         val e = assertThrows(LoopDecodeException::class.java) { LoopInvite.decodeUrl("not a url at all") }
         assertEquals(LoopDecodeError.NotAnInvite, e.error)
     }

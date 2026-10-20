@@ -28,7 +28,7 @@ class PairingCode private constructor(
         const val LENGTH = 12
         const val ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
         private const val MASK: ULong = 0x0FFF_FFFF_FFFF_FFFFuL
-        private val DASHES = setOf("-", "–", "—")
+        private val DASHES = setOf("-", "\u2013", "\u2014")
         private val rng = SecureRandom()
 
         /** Spells the low 60 bits of [bits]. */

@@ -44,7 +44,7 @@ object Text {
         } catch (_: CharacterCodingException) {
             return null
         }
-        return if (s.startsWith('﻿')) s.substring(1) else s
+        return if (s.startsWith('\uFEFF')) s.substring(1) else s
     }
 
     /** Swift's `String.lowercased()` (locale-independent). */
@@ -55,8 +55,8 @@ object Text {
 
     /** Swift's `Character.isWhitespace`: the Unicode White_Space property. */
     fun isWhitespace(c: Char): Boolean = when (c) {
-        '\u0009', '\u000A', '\u000B', '\u000C', '\u000D', ' ', '\u0085', ' ', ' ',
-        in ' '..' ', ' ', ' ', ' ', ' ', '　',
+        '\u0009', '\u000A', '\u000B', '\u000C', '\u000D', ' ', '\u0085', '\u00A0', '\u1680',
+        in '\u2000'..'\u200A', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000',
         -> true
         else -> false
     }
