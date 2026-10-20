@@ -158,7 +158,9 @@ struct VoiceSoundRows: View {
                     isOn: Binding(get: { model.earbudVoice }, set: { model.setEarbudVoice($0) })
                 )
                 if model.earbudNeedsLiveMic {
-                    LCDReadout(lines: ["EARBUD · NEEDS \(Self.liveMicSettings)"])
+                    LCDReadout(lines: [model.wakeMode || model.standbyMode
+                        ? "EARBUD · NEEDS MICROPHONE ACCESS"
+                        : "EARBUD · NEEDS \(Self.liveMicSettings)"])
                 }
             }
             RockerRow(
@@ -199,7 +201,7 @@ extension VoiceSoundRows {
         #if os(iOS)
         let needs = "Needs the wake word or MIC STANDBY on: the press reaches Entercom only while its mic is on."
         #else
-        let needs = "Needs the wake word on: the press reaches Entercom only while its mic is on."
+        let needs = "Needs the wake word on and the AirPods as the Mac's microphone: the press reaches Entercom only while it records from them."
         #endif
         return "Press an AirPods stem once, then say a preset or just talk. Press again to cancel. " + needs
     }
