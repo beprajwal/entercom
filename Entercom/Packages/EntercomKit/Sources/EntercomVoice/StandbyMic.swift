@@ -120,6 +120,10 @@ public final class StandbyMic {
     private var pauses: Set<PauseReason> = []
     private var paused: Bool { !pauses.isEmpty }
     private var interrupted = false
+    /// A restart is in progress: re-activating the session runs
+    /// `AudioSetup.onActivated`, which may call `recover()` again — that
+    /// nested call is skipped, so one restart starts one engine.
+    private var restarting = false
 
     /// Set once in `init`, read in `deinit`.
     nonisolated(unsafe) private var interruptionObserver: (any NSObjectProtocol)?
@@ -188,7 +192,9 @@ public final class StandbyMic {
     /// now — the app is in the foreground, or the session was just
     /// re-activated, so any interruption is over. Pauses still hold it.
     public func recover() {
-        guard wanted, !paused, Self.isFailed(state) || state == .interrupted else { return }
+        guard !restarting, wanted, !paused, Self.isFailed(state) || state == .interrupted else { return }
+        restarting = true
+        defer { restarting = false }
         EntercomLog.standby.notice("standby recovering from \(String(describing: self.state), privacy: .public)")
         if interrupted {
             interrupted = false
@@ -232,7 +238,9 @@ public final class StandbyMic {
     public func interruptionEnded() {
         guard interrupted else { return }
         interrupted = false
-        guard wanted, !paused else { return }
+        guard wanted, !paused, !restarting else { return }
+        restarting = true
+        defer { restarting = false }
         holds.reactivate()
         EntercomLog.standby.notice("standby interruption ended")
         startIfAllowed()
