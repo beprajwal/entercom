@@ -27,7 +27,7 @@ Download \`entercom-android-${version}.apk\`, then with the phone in USB or wire
 adb install -r entercom-android-${version}.apk
 \`\`\`
 
-Or open the APK on the phone and allow "Install unknown apps" for the browser or file manager. A debug build installed from source has a different signature: uninstall it first (\`adb uninstall com.beprajwal.entercom\`).
+Or open the APK on the phone and allow "Install unknown apps" for the browser or file manager. A debug build installed from source has a different signature: uninstall it first (\`adb uninstall com.beprajwal.entercom\`). Going back to an older release needs \`adb install -r -d\`.
 
 EOF2
 else
@@ -64,4 +64,4 @@ Set your own team with \`TEAM=<team id>\` (Xcode → Settings → Accounts). Fre
 
 EOF2
 
-"$here/changelog.sh" "$ref"
+"$here/changelog.sh" "$ref" "$version"
