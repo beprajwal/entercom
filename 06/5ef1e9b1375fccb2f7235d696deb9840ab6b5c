@@ -1,0 +1,23 @@
+scripts/changelog.sh
+  s_cc7d6cfac4ebeb::t_088761c37f168e 5-9,17-20
+scripts/release-notes.sh
+  s_cc7d6cfac4ebeb::t_4ad5e0259175e1 30,67
+scripts/release.sh
+  s_cc7d6cfac4ebeb::t_80feeb147ac282 8,28-36,41,53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "065ef1e9b1375fccb2f7235d696deb9840ab6b5c",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
