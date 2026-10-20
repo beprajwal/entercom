@@ -56,10 +56,17 @@ extension AppModel: LockedTalkActions {
         }
     }
 
-    var isTalking: Bool {
-        if case .recording = ptt { return true }
-        return false
+    var isTalking: Bool { talkSince != nil }
+
+    var talkSince: Date? {
+        if case .recording(let since) = ptt { return since }
+        return nil
     }
+
+    /// The loop on air's card key.
+    var activityKey: String? { loop.map(lockedActivityKey(for:)) }
+
+    var loopKeys: [LockedKey] { lockedKeys }
 
     func tapTalk() -> LockedTalkOutcome {
         guard loop != nil else { return .noLoop }
@@ -83,7 +90,7 @@ extension AppModel: LockedTalkActions {
             return .needsUnlock
         }
         pttDown()
-        return isTalking ? .talking : .noRiders
+        return isTalking ? .talking : .micUnavailable
     }
 
     /// Stop and send the clip being cut (the card's STOP).
@@ -92,6 +99,7 @@ extension AppModel: LockedTalkActions {
     func sendKey(_ index: Int) async -> LockedTalkOutcome {
         guard loop != nil else { return .noLoop }
         guard presetKeys.indices.contains(index) else { return .noSuchKey }
+        await waitForFirstLinkAfterHeadlessLaunch()
         let key = presetKeys[index]
         let reachable = canTalk
         // Error earcon and NO RIDERS on the LCD and the card when nobody is linked.
@@ -99,6 +107,23 @@ extension AppModel: LockedTalkActions {
         notePressed(index: index, label: key.label)
         return reachable ? .sent : .noRiders
     }
+
+    /// The intent launched the app in the background: its radios have only
+    /// just started, so give the first link up to 2 s before a key goes out
+    /// to nobody.
+    private func waitForFirstLinkAfterHeadlessLaunch() async {
+        guard !canTalk, let launched = headlessLaunchAt,
+              Date().timeIntervalSince(launched) < Self.headlessLinkWindow else { return }
+        var waited: TimeInterval = 0
+        while !canTalk, waited < 2 {
+            try? await Task.sleep(for: .milliseconds(100))
+            waited += 0.1
+        }
+        EntercomLog.lifecycle.notice("locked key after a headless launch: link \(self.canTalk ? "up" : "still down", privacy: .public) after \(waited, privacy: .public) s")
+    }
+
+    /// How long after a headless launch a key waits for the first link.
+    static var headlessLinkWindow: TimeInterval { 15 }
 
     func lockedIntentWillAct() {
         lockedCard.renewIfNeeded()

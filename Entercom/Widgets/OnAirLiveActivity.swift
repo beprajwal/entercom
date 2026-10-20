@@ -51,11 +51,13 @@ struct LockScreenCard: View {
                 if stale {
                     LCDStrip(text: LockedCardText.asleep, color: p.amber, palette: p)
                     Spacer(minLength: 8)
-                    CardButtons(row: [.openApp(label: "OPEN ENTERCOM")], palette: p, dim: false)
+                    CardButtons(row: [.openApp(label: "OPEN ENTERCOM")], palette: p, dim: false,
+                                activityKey: info.activityKey)
                 } else {
                     if content.mode == .talking { TalkBand(content: content) } else { lcd(p) }
                     Spacer(minLength: 8)
-                    CardButtons(row: CardButtons.row(for: content), palette: p, dim: content.controls == .dimmed)
+                    CardButtons(row: CardButtons.row(for: content), palette: p, dim: content.controls == .dimmed,
+                                activityKey: info.activityKey)
                 }
             }
         }
@@ -238,6 +240,9 @@ struct CardButtons: View {
     let row: [Item]
     let palette: LockedPalette
     let dim: Bool
+    /// The card's activity key, sent with every tap (a tap from an older
+    /// card or another loop's is refused).
+    let activityKey: String
     var height: CGFloat = 44
     var fontSize: CGFloat = 13
 
@@ -295,16 +300,18 @@ struct CardButtons: View {
     private func live(_ item: Item) -> some View {
         switch item {
         case .talk:
-            Button(intent: TalkIntent()) { plate("TALK", palette.talk, glyph: .mic) }
+            Button(intent: TalkIntent(start: true, activityKey: activityKey)) { plate("TALK", palette.talk, glyph: .mic) }
                 .buttonStyle(.plain)
         case .unlockToTalk:
             Button(intent: OpenEntercomIntent()) { plate("UNLOCK TO TALK", palette.talk, glyph: .lock) }
                 .buttonStyle(.plain)
         case .stop:
-            Button(intent: TalkIntent()) { plate("STOP", palette.stop, glyph: .mic, filled: true) }
+            Button(intent: TalkIntent(start: false, activityKey: activityKey)) {
+                plate("STOP", palette.stop, glyph: .mic, filled: true)
+            }
                 .buttonStyle(.plain)
         case .key(let key):
-            Button(intent: SendKeyIntent(keyIndex: key.index)) {
+            Button(intent: SendKeyIntent(label: key.label, fallback: false, activityKey: activityKey)) {
                 plate(key.label, key.urgent ? palette.urgent : palette.key)
             }
             .buttonStyle(.plain)
@@ -517,7 +524,7 @@ struct IslandExpandedBottom: View {
                              palette: islandDark, glyph: content.mode == .receiving ? .speaker : nil, height: 28)
                 }
                 CardButtons(row: CardButtons.row(for: content), palette: islandDark,
-                            dim: content.controls == .dimmed, height: 40, fontSize: 12)
+                            dim: content.controls == .dimmed, activityKey: info.activityKey, height: 40, fontSize: 12)
             }
         }
         .padding(.horizontal, 6)
