@@ -1,0 +1,21 @@
+Android/core/src/main/java/com/beprajwal/entercom/core/Messenger.kt
+  s_71473cd8bef31b::t_8c805e8ee9d97b 160,405-412
+Android/core/src/test/java/com/beprajwal/entercom/core/MessengerTest.kt
+  s_71473cd8bef31b::t_8d97eb7c342663 782-796
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4997fbbf7f85125003ceccbd1b91f2420f68bb92",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
