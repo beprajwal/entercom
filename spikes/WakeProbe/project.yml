@@ -1,6 +1,6 @@
 name: WakeProbe
 options:
-  bundleIdPrefix: tech.krane
+  bundleIdPrefix: com.beprajwal
   deploymentTarget:
     # SpeechAnalyzer / SpeechTranscriber / AssetInventory are iOS 26.0+.
     iOS: "26.0"
@@ -23,7 +23,7 @@ targets:
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: GY9DN5AY64
         SWIFT_VERSION: "6.0"
-        PRODUCT_BUNDLE_IDENTIFIER: tech.krane.wakeprobe
+        PRODUCT_BUNDLE_IDENTIFIER: com.beprajwal.wakeprobe
         TARGETED_DEVICE_FAMILY: "1"
     scheme:
       testTargets: []

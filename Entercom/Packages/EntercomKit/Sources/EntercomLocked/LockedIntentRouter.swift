@@ -76,7 +76,7 @@ public enum LockedIntentRouter {
     /// The same key again this soon is a repeat tap.
     public static let keyDebounce: TimeInterval = 0.5
 
-    private static let logger = Logger(subsystem: "tech.krane.entercom", category: "locked")
+    private static let logger = Logger(subsystem: "com.beprajwal.entercom", category: "locked")
     private static var lastKeyAt: [String: Date] = [:]
 
     /// TALK (`on`) / STOP (`!on`) from the card, and the TALK control.

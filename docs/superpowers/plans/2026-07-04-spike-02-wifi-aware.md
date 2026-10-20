@@ -17,7 +17,7 @@
 ### Task 1: Project scaffold + capability declarations
 
 **Files:**
-- Create: `spikes/AwareProbe/` (Xcode project, iOS App template, SwiftUI, bundle id `tech.krane.awareprobe`)
+- Create: `spikes/AwareProbe/` (Xcode project, iOS App template, SwiftUI, bundle id `com.beprajwal.awareprobe`)
 - Modify: `spikes/AwareProbe/AwareProbe/Info.plist`
 - Modify: `spikes/AwareProbe/AwareProbe.xcodeproj` (signing + entitlement)
 

@@ -324,7 +324,7 @@ W=$(mktemp -d)/OpusCheck && mkdir -p $W/App && cd $W
 cat > project.yml <<EOF
 name: OpusCheck
 options:
-  bundleIdPrefix: tech.krane
+  bundleIdPrefix: com.beprajwal
   deploymentTarget:
     iOS: "17.0"
 packages:
@@ -347,7 +347,7 @@ targets:
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: GY9DN5AY64
         SWIFT_VERSION: "6.0"
-        PRODUCT_BUNDLE_IDENTIFIER: tech.krane.opuscheck
+        PRODUCT_BUNDLE_IDENTIFIER: com.beprajwal.opuscheck
 EOF
 cat > App/OpusCheckApp.swift <<'EOF'
 import EntercomVoice
@@ -380,7 +380,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -project Opu
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun devicectl device install app \
   --device 9705445C-ACC2-5AF4-9593-BF3342EDF640 build/Build/Products/Debug-iphoneos/OpusCheck.app
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun devicectl device process launch --console \
-  --terminate-existing --device 9705445C-ACC2-5AF4-9593-BF3342EDF640 tech.krane.opuscheck
+  --terminate-existing --device 9705445C-ACC2-5AF4-9593-BF3342EDF640 com.beprajwal.opuscheck
 ```
 
 Expected console line (Ctrl-C after it prints): `OPUSCHECK OK packets=51 bytes=1045 decoded=16280 rms=0.2147…` — exactly what the 14 Pro Max printed during planning on 2026-10-19 (macOS gives the same numbers).
@@ -2812,7 +2812,7 @@ Expected: the five files. PostScript names (used in `Theme.swift`): `ChakraPetch
 ```yaml
 name: Entercom
 options:
-  bundleIdPrefix: tech.krane
+  bundleIdPrefix: com.beprajwal
   deploymentTarget:
     iOS: "17.0"
     macOS: "14.0"
@@ -2824,7 +2824,7 @@ settingGroups:
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: GY9DN5AY64
     SWIFT_VERSION: "6.0"
-    PRODUCT_BUNDLE_IDENTIFIER: tech.krane.entercom
+    PRODUCT_BUNDLE_IDENTIFIER: com.beprajwal.entercom
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
 targets:
@@ -3540,7 +3540,7 @@ cd Entercom
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun devicectl device install app \
   --device 9705445C-ACC2-5AF4-9593-BF3342EDF640 build/Build/Products/Debug-iphoneos/Entercom.app
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun devicectl device process launch \
-  --terminate-existing --device 9705445C-ACC2-5AF4-9593-BF3342EDF640 tech.krane.entercom
+  --terminate-existing --device 9705445C-ACC2-5AF4-9593-BF3342EDF640 com.beprajwal.entercom
 open build/Build/Products/Debug/Entercom.app
 ```
 

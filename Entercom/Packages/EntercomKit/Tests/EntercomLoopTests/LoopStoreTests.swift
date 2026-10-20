@@ -528,7 +528,7 @@ final class MemoryKeyStorage: LoopKeyStorage, @unchecked Sendable {
     @Test func keychainItemIsThisDeviceOnlyAfterFirstUnlock() {
         let query = KeychainKeyStorage.addQuery(Data([1, 2, 3]), account: "abc")
         #expect(query[kSecClass as String] as? String == kSecClassGenericPassword as String)
-        #expect(query[kSecAttrService as String] as? String == "tech.krane.entercom.loop")
+        #expect(query[kSecAttrService as String] as? String == "com.beprajwal.entercom.loop")
         #expect(query[kSecAttrService as String] as? String == KeychainKeyStorage.service)
         #expect(query[kSecAttrAccount as String] as? String == "abc")
         #expect(query[kSecAttrAccessible as String] as? String == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)

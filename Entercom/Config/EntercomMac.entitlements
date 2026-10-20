@@ -14,7 +14,7 @@
 	<true/>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>$(AppIdentifierPrefix)tech.krane.entercom</string>
+		<string>$(AppIdentifierPrefix)com.beprajwal.entercom</string>
 	</array>
 </dict>
 </plist>

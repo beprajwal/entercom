@@ -554,7 +554,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = tech.krane.entercom.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = com.beprajwal.entercom.widgets;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 6.0;
@@ -577,7 +577,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = tech.krane.entercom;
+				PRODUCT_BUNDLE_IDENTIFIER = com.beprajwal.entercom;
 				PRODUCT_NAME = Entercom;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
@@ -662,7 +662,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = tech.krane.entercom;
+				PRODUCT_BUNDLE_IDENTIFIER = com.beprajwal.entercom;
 				PRODUCT_NAME = Entercom;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
@@ -684,7 +684,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = tech.krane.entercom;
+				PRODUCT_BUNDLE_IDENTIFIER = com.beprajwal.entercom;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -706,7 +706,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = tech.krane.entercom.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = com.beprajwal.entercom.widgets;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 6.0;
@@ -729,7 +729,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = tech.krane.entercom;
+				PRODUCT_BUNDLE_IDENTIFIER = com.beprajwal.entercom;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;

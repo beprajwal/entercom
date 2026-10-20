@@ -92,7 +92,7 @@ public enum LoopStoreError: Error, Equatable, Sendable {
 /// gets `errSecMissingEntitlement` (-34018) from every call. The app target
 /// must be signed for macOS runs; tests use an in-memory `LoopKeyStorage`.
 public struct KeychainKeyStorage: LoopKeyStorage {
-    public static let service = "tech.krane.entercom.loop"
+    public static let service = "com.beprajwal.entercom.loop"
 
     public init() {}
 

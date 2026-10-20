@@ -28,8 +28,8 @@ import Testing
 
     @Test func restoreIdentifiersAreStableAndDistinct() {
         // Changing them strands whatever the system preserved under the old ones.
-        #expect(BLERestoration.centralIdentifier == "tech.krane.entercom.central")
-        #expect(BLERestoration.peripheralIdentifier == "tech.krane.entercom.peripheral")
+        #expect(BLERestoration.centralIdentifier == "com.beprajwal.entercom.central")
+        #expect(BLERestoration.peripheralIdentifier == "com.beprajwal.entercom.peripheral")
     }
 
     @Test func onlyStuckOrRestoredConnectsTimeOut() {

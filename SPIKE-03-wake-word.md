@@ -43,7 +43,7 @@ Read from `iPhoneOS.sdk/System/Library/Frameworks/Speech.framework/Modules/Speec
 
 ## The probe — `spikes/WakeProbe/`
 
-One screen, Field Radio colours. `xcodegen generate` in `spikes/WakeProbe`, then build/run on device (bundle `tech.krane.wakeprobe`, team `GY9DN5AY64`).
+One screen, Field Radio colours. `xcodegen generate` in `spikes/WakeProbe`, then build/run on device (bundle `com.beprajwal.wakeprobe`, team `GY9DN5AY64`).
 
 - Mic → `AVAudioEngine` input tap → `AVAudioConverter` to the analyzer's format → `SpeechAnalyzer`. Audio session `.playAndRecord` / `.default`, options `.mixWithOthers`, `.allowBluetoothA2DP`, `.defaultToSpeaker`; `UIBackgroundModes: audio` keeps it running when locked.
 - **Wake**: normalized transcript (volatile + final) matched as whole words against `Vocab.wakeVariants` in `App/Audio.swift` — `entercom, enter com, enter calm, inter com, intercom, enter come`. Edit that one array as you find new mis-hearings in the CSV. Debounce 2 s, plus de-duplication by audio time so a refined/final re-report of the same utterance doesn't double-fire.

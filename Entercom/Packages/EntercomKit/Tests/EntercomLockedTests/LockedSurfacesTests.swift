@@ -241,7 +241,7 @@ import Testing
     ]
 
     @Test func roundTripsThroughAnAppGroupSuite() {
-        let suite = "tech.krane.entercom.tests.\(UUID().uuidString)"
+        let suite = "com.beprajwal.entercom.tests.\(UUID().uuidString)"
         defer { UserDefaults().removePersistentDomain(forName: suite) }
         let store = ControlStateStore(suiteName: suite)
         #expect(store.load() == .noLoop)

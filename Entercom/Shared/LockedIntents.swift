@@ -113,8 +113,8 @@ struct OpenEntercomIntent: AppIntent {
 }
 
 enum LockedControls {
-    static let talkKind = "tech.krane.entercom.talk"
-    static let keyKind = "tech.krane.entercom.key"
+    static let talkKind = "com.beprajwal.entercom.talk"
+    static let keyKind = "com.beprajwal.entercom.key"
 
     /// The controls read `ControlState` again.
     static func reload() {

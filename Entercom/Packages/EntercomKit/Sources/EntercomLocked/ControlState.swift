@@ -89,7 +89,7 @@ public struct ControlState: Codable, Hashable, Sendable {
 
 /// `ControlState` in the App Group's defaults.
 public struct ControlStateStore: Sendable {
-    public static let appGroup = "group.tech.krane.entercom"
+    public static let appGroup = "group.com.beprajwal.entercom"
     static let key = "controlState"
 
     public let suiteName: String

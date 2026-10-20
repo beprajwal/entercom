@@ -24,8 +24,8 @@ import Foundation
 public enum BLERestoration {
     /// Restore identifiers. One manager per identifier per process: a
     /// stopped transport releases its managers before the next is built.
-    public static let centralIdentifier = "tech.krane.entercom.central"
-    public static let peripheralIdentifier = "tech.krane.entercom.peripheral"
+    public static let centralIdentifier = "com.beprajwal.entercom.central"
+    public static let peripheralIdentifier = "com.beprajwal.entercom.peripheral"
 
     /// A restored peripheral's connection state (`CBPeripheralState`,
     /// mirrored so the mapping is testable without CoreBluetooth objects).
