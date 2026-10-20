@@ -40,10 +40,16 @@ import Foundation
 /// once a minute and restarts advertising with the new tag when the UTC day
 /// changes (peers still accept yesterday's tag meanwhile).
 ///
+/// Background (M4): "Multipeer Connectivity was never meant to be used in
+/// the background" (Apple DTS). `pause()` stops advertising and browsing and
+/// tears every session down with a `linkDown` each, so the app's traffic is
+/// on BLE at once instead of after MPC's late `.notConnected`; `resume()`
+/// advertises and browses again (peers are re-invited as they're found).
+///
 /// Concurrency: MPC calls delegates on its own private queues; every
 /// callback and public entry point hops onto `queue`, which owns all
 /// mutable state — the safety argument for `@unchecked Sendable`.
-public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
+public final class MPCTransport: NSObject, SuspendableTransport, @unchecked Sendable {
     public static let serviceType = "entercom"
     public static let capabilities = LinkCapabilities(
         maxFrameBytes: Envelope.headerSize + Envelope.maxPayload, approxKbps: 2_000, reliable: true
@@ -86,6 +92,9 @@ public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
     private var lost: Set<LinkID> = []
     private var browseRestartPending = false
     private var stopped = false
+    private var started = false
+    /// `pause()`d: no advertising, browsing, invitations or sessions.
+    private var paused = false
 
     /// - Parameter loopTags: the loop's tags (`LoopTags(sealer:)`); nil
     ///   links only to untagged (M2 / no-loop) peers.
@@ -106,10 +115,35 @@ public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
 
     public func start() {
         queue.async { [self] in
-            guard !stopped else { return }
+            guard !stopped, !started else { return }
+            started = true
+            startTagTimer()
+            guard !paused else { return }
             advertiser.startAdvertisingPeer()
             browser.startBrowsingForPeers()
-            startTagTimer()
+        }
+    }
+
+    public func pause() {
+        queue.async { [self] in
+            guard !stopped, !paused else { return }
+            paused = true
+            EntercomLog.mpc.notice("paused: \(self.links.count) session(s) torn down")
+            advertiser.stopAdvertisingPeer()
+            browser.stopBrowsingForPeers()
+            for id in Array(links.keys) { tearDown(id) }
+            lost.removeAll()
+        }
+    }
+
+    public func resume() {
+        queue.async { [self] in
+            guard !stopped, paused else { return }
+            paused = false
+            EntercomLog.mpc.notice("resumed")
+            guard started else { return }
+            advertiser.startAdvertisingPeer()
+            browser.startBrowsingForPeers()
         }
     }
 
@@ -132,7 +166,7 @@ public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
             peer: me, discoveryInfo: MPCDiscovery.info(node: nodeId, tag: tag), serviceType: Self.serviceType
         )
         advertiser.delegate = self
-        advertiser.startAdvertisingPeer()
+        if !paused { advertiser.startAdvertisingPeer() }
     }
 
     public func stop() {
@@ -200,7 +234,7 @@ public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
         browseRestartPending = true
         queue.asyncAfter(deadline: .now() + 1) { [self] in
             browseRestartPending = false
-            guard !stopped else { return }
+            guard !stopped, !paused else { return }
             browser.stopBrowsingForPeers()
             browser.startBrowsingForPeers()
         }
@@ -217,7 +251,7 @@ public final class MPCTransport: NSObject, Transport, @unchecked Sendable {
 extension MPCTransport: MCNearbyServiceBrowserDelegate {
     public func browser(_ browser: MCNearbyServiceBrowser, foundPeer peer: MCPeerID, withDiscoveryInfo info: [String: String]?) {
         queue.async { [self] in
-            guard !stopped, MPCDiscovery.invitee(us: nodeId, info: info, tags: loopTags) != nil else { return }
+            guard !stopped, !paused, MPCDiscovery.invitee(us: nodeId, info: info, tags: loopTags) != nil else { return }
             let id = Self.linkID(peer)
             // Same instance, not lost since: the attempt is in flight or the
             // link is healthy (a browse restart re-reports every visible peer,
@@ -256,7 +290,7 @@ extension MPCTransport: MCNearbyServiceAdvertiserDelegate {
         // invitation supersedes whatever session this side still holds.
         let session: MCSession? = queue.sync {
             // Another loop's invitation (or an untagged one while we have a loop).
-            guard !stopped, MPCDiscovery.acceptsInvitation(context: context, tags: loopTags) else {
+            guard !stopped, !paused, MPCDiscovery.acceptsInvitation(context: context, tags: loopTags) else {
                 return nil
             }
             let id = Self.linkID(peer)

@@ -68,3 +68,14 @@ public protocol Transport: AnyObject, Sendable {
     /// transport has handed every byte to the radio (not an end-to-end ack).
     func send(_ frame: Data, to link: LinkID) async throws
 }
+
+/// A radio that can go quiet without being torn down (M4 locked phone):
+/// `pause()` drops every link it holds (with `linkDown`s) and stops looking
+/// for peers; `resume()` looks again. Unlike `stop()` both may be called any
+/// number of times, in any order, before or after `start()`. MPC is one:
+/// it "was never meant to be used in the background", so the app pauses it
+/// when the scene goes to the background and resumes it on the way back.
+public protocol SuspendableTransport: Transport {
+    func pause()
+    func resume()
+}
