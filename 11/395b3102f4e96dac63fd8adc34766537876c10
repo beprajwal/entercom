@@ -1,0 +1,25 @@
+Android/voice/src/main/java/com/beprajwal/entercom/voice/InputRing.kt
+  s_71473cd8bef31b::t_373efbffc6dbd5 1-55
+Android/voice/src/main/java/com/beprajwal/entercom/voice/SampleRing.kt
+  s_71473cd8bef31b::t_a4a9c97c775a5b 1-22
+Android/voice/src/test/java/com/beprajwal/entercom/voice/InputRingTest.kt
+  s_71473cd8bef31b::t_9d88fcdcdd7d6c 1-73
+Android/voice/src/test/java/com/beprajwal/entercom/voice/SampleRingTest.kt
+  s_71473cd8bef31b::t_2d8b30d04f31a2 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "11395b3102f4e96dac63fd8adc34766537876c10",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
