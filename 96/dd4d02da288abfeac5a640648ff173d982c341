@@ -1,0 +1,45 @@
+Android/app/src/main/java/com/beprajwal/entercom/background/BackgroundStatus.kt
+  s_71473cd8bef31b::t_37b4346d9e81d7 1-11
+Android/app/src/main/java/com/beprajwal/entercom/background/MicEligibility.kt
+  s_71473cd8bef31b::t_7aedf2a327ba8f 1-22
+Android/app/src/main/java/com/beprajwal/entercom/background/OnAirLifecycle.kt
+  s_71473cd8bef31b::t_d87832e1aa7ca3 1-80
+Android/app/src/main/java/com/beprajwal/entercom/locked/LockedAction.kt
+  s_71473cd8bef31b::t_c6cb393342e532 16,21
+Android/app/src/main/java/com/beprajwal/entercom/locked/LockedActionRouter.kt
+  s_71473cd8bef31b::t_d49863ac4e476c 1-99
+Android/app/src/main/java/com/beprajwal/entercom/locked/LockedSurfaceStore.kt
+  s_71473cd8bef31b::t_dc90111bed709c 1-73
+Android/app/src/main/java/com/beprajwal/entercom/locked/LockedTalkState.kt
+  s_71473cd8bef31b::t_8ae5a13973590f 109
+Android/app/src/main/java/com/beprajwal/entercom/locked/LockedTypes.kt
+  s_71473cd8bef31b::t_d4052d4cb1f55a 33
+Android/app/src/test/java/com/beprajwal/entercom/background/MicEligibilityTest.kt
+  s_71473cd8bef31b::t_167b41c2313a74 1-33
+Android/app/src/test/java/com/beprajwal/entercom/background/OnAirLifecycleTest.kt
+  s_71473cd8bef31b::t_d6eb8135dadfc7 1-64
+Android/app/src/test/java/com/beprajwal/entercom/locked/LockedActionRouterTest.kt
+  s_71473cd8bef31b::t_fd825ca63b349d 1-153
+Android/app/src/test/java/com/beprajwal/entercom/locked/LockedNativeArmingTest.kt
+  s_71473cd8bef31b::t_99f68eb0cf4237 1-58
+Android/app/src/test/java/com/beprajwal/entercom/locked/LockedSurfaceStoreTest.kt
+  s_71473cd8bef31b::t_fb60055f3fd834 1-52
+Android/voice/src/main/java/com/beprajwal/entercom/voice/VoiceRecorder.kt
+  s_71473cd8bef31b::t_8a50369a8b7a1f 39-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "96dd4d02da288abfeac5a640648ff173d982c341",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
