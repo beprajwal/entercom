@@ -78,7 +78,7 @@ jobs:
           if touched "^spikes/BLEProbeAndroid/|^scripts/android/|$ci"; then
             projects+=("spikes/BLEProbeAndroid")
           fi
-          json="$(printf '%s\n' "${projects[@]}" | jq -Rnc '[inputs | select(length > 0)]')"
+          json="$(printf '%s\n' "${projects[@]+"${projects[@]}"}" | jq -Rnc '[inputs | select(length > 0)]')"
           android=false; [[ "$json" != "[]" ]] && android=true
 
           {
