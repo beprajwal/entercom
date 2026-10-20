@@ -209,32 +209,54 @@ import EntercomLoop
         func bump() { lock.withLock { _value += 1 } }
     }
 
-    @Test func aOneWayLinkDoesNotRestartARunningCatchUp() async throws {
+    @Test func aCatchUpDroppedBeforeThePeerVerifiedUsIsRunAgain() async throws {
+        // 1 holds 20 presets. Its first hello to 2 is lost, so 2 drops the
+        // start of the paced catch-up (unverified link). 2's retry hello
+        // arrives mid-catch-up; once 2 verifies, every preset must still get
+        // there — the newest, sent first, included.
+        let count = 20
+        let sim = MeshSim(count: 2, replayPacing: .milliseconds(100))
+        var ids: Set<UInt64> = []
+        for i in 0 ..< count {
+            ids.insert(try await sim[1].messenger.broadcast(.preset, payload: Data("P\(i)".utf8)).msgId)
+        }
+        let dropper = HelloDropper(1)
+        sim.radio.dropFrames { from, to, frame in from == 1 && to == 2 && dropper.drop(frame) }
+        sim.connect(1, 2)
+        #expect(await sim.settle())
+        let got = await sim[2].events.wait { events in
+            Set(MessengerTests.received(events).map(\.msgId)).isSuperset(of: ids)
+        }
+        #expect(got)
+        #expect(await sim[2].messenger.unverifiedFrames > 0) // the start of the first catch-up was dropped
+        #expect(await sim.idle())
+    }
+
+    @Test func aOneWayLinkRunsABoundedNumberOfCatchUps() async throws {
         // 1 holds 20 presets and replays them 1 s apart to 2, but nothing 1
-        // sends reaches 2 (one-way). 2 keeps saying hello and 1 answers every
-        // 2 s; those answers must not restart the catch-up while it runs.
+        // sends reaches 2 (one-way). 2 keeps saying hello and 1 keeps
+        // answering; the catch-up is re-run, but only a few times.
         let count = 20
         let sim = MeshSim(count: 2, replayPacing: .seconds(1))
         for i in 0 ..< count {
             _ = try await sim[1].messenger.broadcast(.preset, payload: Data("P\(i)".utf8))
         }
-        let scheduler = sim.scheduler
         let replayed = Counter()
         sim.radio.dropFrames { from, to, frame in
             guard from == 1, to == 2 else { return false }
-            if (try? Envelope.decodeHeader(frame))?.isReplayed == true, scheduler.now < .seconds(count) { replayed.bump() }
+            if (try? Envelope.decodeHeader(frame))?.isReplayed == true { replayed.bump() }
             return true
         }
         // The messengers' clock (hello answer rate limit) follows virtual time.
-        let clock = sim.clock
-        sim.scheduler.hold()
-        for tick in 1 ... 2 * count { scheduler.schedule(at: .milliseconds(500 * tick), tag: 98) { clock.advance(by: 0.5) } }
+        let clock = sim.clock, scheduler = sim.scheduler
+        scheduler.hold()
+        for tick in 1 ... 300 { scheduler.schedule(at: .milliseconds(500 * tick), tag: 98) { clock.advance(by: 0.5) } }
         sim.connect(1, 2)
-        sim.scheduler.release()
-        #expect(await eventually { scheduler.now >= .seconds(count) })
+        scheduler.release()
+        #expect(await sim.idle())
         #expect(await sim[1].messenger.helloAnswersSent >= 3)
-        #expect(replayed.value == count) // each once, by the one catch-up
-        sim.shutdown()
+        #expect(replayed.value > count) // run again after answers…
+        #expect(replayed.value <= count * Messenger.maxCatchUps) // …but bounded
     }
 
     @Test func replayClaimsStayBoundedOnALinkThatNeverConfirms() async throws {
