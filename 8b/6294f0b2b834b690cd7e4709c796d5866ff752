@@ -1,0 +1,24 @@
+Entercom/Packages/EntercomKit/Tests/EntercomBLETests/BLERestorationTests.swift
+  s_cc7d6cfac4ebeb::t_6884814176c177 1-34
+Entercom/Packages/EntercomKit/Sources/EntercomBLE/BLETransport.swift
+  s_cc7d6cfac4ebeb::t_88752357cbc01a 63-68,89-93,148-156,168-177,221-222,224-230,459,463-512,706-720
+  s_cc7d6cfac4ebeb::t_65d6985fe0b665 721
+Entercom/Packages/EntercomKit/Sources/EntercomBLE/BLERestoration.swift
+  s_cc7d6cfac4ebeb::t_8e8aa0b3c14ebf 1-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8b6294f0b2b834b690cd7e4709c796d5866ff752",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
