@@ -37,7 +37,7 @@ App (SwiftUI, iOS + macOS)        Ride screen: roster, traffic LCD, presets, PTT
 | `docs/brand/` | Logo (diagonal relay mark, SVG), README banner, social card, app icon master, and `render.swift` that regenerates every raster |
 | `DESIGN.md` | Transport landscape and why BLE is the backbone |
 | `SPIKE-0*.md`, `spikes/` | Feasibility spikes and their probe apps |
-| `Android/` | The Android port (Gradle, Kotlin): pure-JVM `core` and `loop` modules so far, mirroring EntercomCore and EntercomLoop |
+| `Android/` | The Android port (Gradle, Kotlin): pure rules in `core` and `loop`, BLE transport in `ble`, MediaCodec Opus spike in `voice`, the `ui` kit and `catalog`, and the `app` foreground service/debug Talk screen |
 | `fixtures/` | Golden vectors (JSON) written by the Swift tests and checked by both the Swift and the Kotlin suites, so both platforms pin the same wire bytes |
 | `scripts/check-fixtures.sh` | Regenerates `fixtures/` from Swift, fails on drift, then runs the Kotlin suites |
 
@@ -55,7 +55,7 @@ make install-android ADB_CONNECT=192.168.1.20:5555   # adb install + launch (wir
 
 Signing uses a free personal team (`DEVELOPMENT_TEAM` in `Entercom/project.yml`, or `TEAM=<id>` on the `make` line). Free-team installs expire after 7 days; install again to renew. `xcrun devicectl list devices` shows the connected phones. Two devices on the same transport find each other automatically; each shows the other's call sign in the roster. Hold the big plate to talk.
 
-Until `Android/` lands, the Android targets work on the spike: `make install-android ANDROID_DIR=spikes/BLEProbeAndroid ANDROID_APP_ID=com.beprajwal.bleprobe`. `ANDROID_VARIANT=release` builds a release-signed APK with the local keystore (below); a phone that has the debug build must uninstall it first (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). To go back to a lower `versionCode` (`INSTALL_FAILED_VERSION_DOWNGRADE`), use `adb install -r -d`.
+The default Android target installs `Android/app`. For the catalog use `make install-android ANDROID_MODULE=catalog ANDROID_APP_ID=com.beprajwal.entercom.catalog`; for the spike use `make install-android ANDROID_DIR=spikes/BLEProbeAndroid ANDROID_MODULE=app ANDROID_APP_ID=com.beprajwal.bleprobe`. Run `adb devices -l` first and use the current wireless debugging port; it changes between sessions. The [A3 Environment block](docs/superpowers/plans/2026-10-20-android-a3.md#environment) documents pairing and device selection. `ANDROID_VARIANT=release` builds a release-signed APK with the local keystore (below); a phone that has the debug build must uninstall it first (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). To go back to a lower `versionCode` (`INSTALL_FAILED_VERSION_DOWNGRADE`), use `adb install -r -d`.
 
 ### CI
 
@@ -67,7 +67,7 @@ Until `Android/` lands, the Android targets work on the spike: `make install-and
 |---|---|---|---|
 | Changes | Linux | always | classifies the changed paths; docs-only changes stop here |
 | Apple | macOS 26, Xcode 26.6 | `Entercom/` changed | `swift test`, then `xcodegen` (and a check that the committed project matches `project.yml`), unsigned iOS app + widget and Mac app builds |
-| Android | Linux, JDK 17 | `Android/` (once it exists) or `fixtures/` changed; `spikes/BLEProbeAndroid/` changed | `./gradlew assembleDebug testDebugUnitTest` per project |
+| Android | Linux, JDK 17 | `Android/` or `fixtures/` changed; `spikes/BLEProbeAndroid/` changed | `./gradlew assembleDebug testDebugUnitTest` per project |
 | CI status | Linux | always | fails if any job that ran failed; the one check to require |
 
 A newer push to the same PR cancels the run in progress. Dependabot opens weekly PRs for the pinned actions and the Gradle dependencies.
