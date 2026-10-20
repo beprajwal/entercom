@@ -578,6 +578,128 @@ class BleTransportTest {
         assertEquals(linkDown("ble-p-P"), t.events.tryReceive().getOrNull())
     }
 
+    private fun sending(frame: ByteArray, id: String = "ble-c-A", failure: (TransportError) -> Unit = {}) =
+        CoroutineScope(Dispatchers.Unconfined).launch {
+            try { transport.send(frame, LinkId(id)) } catch (e: TransportException) { failure(e.error) }
+        }
+
+    @Test fun centralSendPacesElevenChunksAndCompletesOnLastAcceptance() {
+        started(); linkedCentral(mtu = 103)
+        val job = sending(ByteArray(1000))
+        assertEquals(1, radio.chunks.getValue("A").size)
+        repeat(9) { listener.onChunkWritten("A", 0); assertFalse(job.isCompleted) }
+        listener.onChunkWritten("A", 0)
+        assertEquals(11, radio.chunks.getValue("A").size); assertTrue(job.isCompleted)
+        val next = sending(byteArrayOf(9)); assertFalse(next.isCompleted)
+        listener.onChunkWritten("A", 0); assertTrue(next.isCompleted)
+        assertEquals("1/0/1", FakeBleRadio.chunkLabel(radio.chunks.getValue("A").last()))
+    }
+
+    @Test fun busyWaitsForCallbackAndRetriesSameChunkBeforeNextFrame() {
+        started(); linkedCentral(mtu = 103); radio.results += BleRadio.STATUS_BUSY
+        val first = sending(ByteArray(100)); val second = sending(byteArrayOf(1))
+        assertEquals(1, radio.calls("writeChunk").size)
+        listener.onChunkWritten("other", 0); assertEquals(1, radio.calls("writeChunk").size)
+        listener.onChunkWritten("A", 0)
+        assertEquals("0/0/2", FakeBleRadio.chunkLabel(radio.chunks.getValue("A").single()))
+        listener.onChunkWritten("A", 0); assertTrue(first.isCompleted); assertFalse(second.isCompleted)
+        listener.onChunkWritten("A", 0); assertTrue(second.isCompleted)
+        assertEquals(listOf("0/0/2", "0/1/2", "1/0/1"), radio.chunks.getValue("A").map(FakeBleRadio::chunkLabel))
+    }
+
+    @Test fun cancellationCompletesImmediatelyButAcceptedFrameStaysWhole() {
+        started(); linkedCentral(mtu = 103)
+        val job = sending(ByteArray(470)); listener.onChunkWritten("A", 0)
+        job.cancel(); assertTrue(job.isCompleted)
+        val next = sending(byteArrayOf(1))
+        repeat(3) { listener.onChunkWritten("A", 0) }; assertFalse(next.isCompleted)
+        listener.onChunkWritten("A", 0); assertTrue(next.isCompleted)
+        assertEquals(listOf("0/0/5", "0/1/5", "0/2/5", "0/3/5", "0/4/5", "1/0/1"), radio.chunks.getValue("A").map(FakeBleRadio::chunkLabel))
+    }
+
+    @Test fun repeatPeripheralSubscribePreservesOutboxAndFrameKeys() {
+        started(); linkedPeripheral("P", 10u, 103); events()
+        val first = sending(ByteArray(188), "ble-p-P")
+        listener.onCccdWrite("P", 3, true, true)
+        assertTrue(events().isEmpty()); assertFalse(first.isCompleted)
+        listener.onNotificationSent("P", 0); assertTrue(first.isCompleted)
+        val next = sending(byteArrayOf(1), "ble-p-P"); assertFalse(next.isCompleted)
+        listener.onNotificationSent("P", 0); assertTrue(next.isCompleted)
+        assertEquals(listOf("0/0/2", "0/1/2", "1/0/1"), radio.chunks.getValue("P").map(FakeBleRadio::chunkLabel))
+    }
+
+    @Test fun validationAndLinkLossFailOnlyPendingSends() {
+        started(); linkedCentral(mtu = 103)
+        val errors = mutableListOf<TransportError>()
+        sending(ByteArray(BleTransport.CAPABILITIES.maxFrameBytes + 1)) { errors += it }
+        sending(byteArrayOf(1), "missing") { errors += it }
+        assertTrue(radio.calls("writeChunk").isEmpty())
+        sending(ByteArray(188)) { errors += it }; sending(byteArrayOf(2)) { errors += it }
+        listener.onDisconnected("A"); listener.onChunkWritten("A", 0)
+        assertEquals(listOf(TransportError.FRAME_TOO_LARGE, TransportError.NO_SUCH_LINK, TransportError.LINK_LOST, TransportError.LINK_LOST), errors)
+    }
+
+    @Test fun stopFailsQueuedSendsReleasesRadioAndIgnoresLateCallbacks() {
+        started(); linkedCentral(mtu = 103); events()
+        listener.onScanResult("pending", -50); radio.take()
+        val errors = mutableListOf<TransportError>()
+        sending(ByteArray(188)) { errors += it }; sending(byteArrayOf(1)) { errors += it }
+        radio.take(); transport.stop()
+        assertEquals(listOf("stopScan", "stopAdvertising", "removeService", "disconnect pending", "disconnect A"), radio.take())
+        assertEquals(listOf(TransportError.STOPPED, TransportError.STOPPED), errors)
+        assertTrue(transport.events.isClosedForReceive)
+        listener.onChunkWritten("A", 0); transport.start(); sending(byteArrayOf(1)) { errors += it }
+        assertEquals(TransportError.STOPPED, errors.last()); assertTrue(radio.take().isEmpty())
+    }
+
+    @Test fun stopOffExecutorReturnsBeforeExecutorDrains() {
+        val queue = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
+        val queued = object : BleExecutor {
+            override val isCurrentThread = false
+            override fun execute(command: Runnable) { queue.add(command) }
+            override fun executeAfter(delayMillis: Long, task: Runnable) = Unit
+            override fun cancel(task: Runnable) = Unit
+        }
+        val t = BleTransport(us, ours, radio = radio, executor = queued, now = { now })
+        t.start(); queue.remove().run(); radio.take()
+        val returned = java.util.concurrent.CountDownLatch(1)
+        val worker = Thread { t.stop(); returned.countDown() }.also { it.start() }
+        try {
+            assertTrue("stop must only post", returned.await(1, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(radio.take().isEmpty())
+        } finally {
+            while (queue.isNotEmpty()) queue.remove().run()
+            worker.join(1000)
+        }
+        assertTrue(t.events.isClosedForReceive)
+    }
+
+    @Test fun sendOwnsInputAndImmediateCallbacksDoNotReenterPump() {
+        started(); linkedCentral(mtu = 103)
+        val frame = ByteArray(188) { it.toByte() }; val original = frame.copyOf()
+        val first = sending(frame); frame.fill(0); listener.onChunkWritten("A", 0)
+        val rebuilt = Reassembler(); var received: ByteArray? = null
+        radio.chunks.getValue("A").forEach { rebuilt.ingest(it, now)?.let { bytes -> received = bytes } }
+        assertTrue(original.contentEquals(received)); assertTrue(first.isCompleted)
+        listener.onChunkWritten("A", 0)
+        radio.onChunk = { address -> listener.onChunkWritten(address, 0) }
+        val immediate = sending(ByteArray(1000)); assertTrue(immediate.isCompleted)
+        listener.onChunkWritten("A", 0); listener.onChunkWritten("A", 0)
+        assertEquals(13, radio.chunks.getValue("A").size)
+    }
+
+    @Test fun fatalAcceptanceOrCompletionDropsQueueAndDisconnects() {
+        started(); linkedCentral(mtu = 103); events()
+        val errors = mutableListOf<TransportError>()
+        sending(ByteArray(188)) { errors += it }; sending(byteArrayOf(1)) { errors += it }
+        listener.onChunkWritten("A", BleRadio.STATUS_FAILED)
+        assertEquals(listOf(TransportError.LINK_LOST, TransportError.LINK_LOST), errors)
+        assertEquals(listOf(linkDown("ble-c-A")), events()); assertTrue(radio.take().contains("disconnect A"))
+        linkedCentral(); radio.results += BleRadio.STATUS_FAILED
+        sending(byteArrayOf(1)) { errors += it }
+        assertEquals(3, errors.size); assertTrue(radio.take().contains("disconnect A"))
+    }
+
     // Helpers shared with the later parts
 
     /** A peripheral-role link: central [address] writes CTRL as node [peer], then subscribes. */
