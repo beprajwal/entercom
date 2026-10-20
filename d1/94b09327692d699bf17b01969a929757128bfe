@@ -1,0 +1,29 @@
+Android/listen/src/androidTest/java/com/beprajwal/entercom/listen/RecognizerLifecycleDeviceTest.kt
+  s_71473cd8bef31b::t_18f646c6b2a92a 7,10-19
+Android/listen/src/androidTest/java/com/beprajwal/entercom/listen/RecognizerPipeProbeTest.kt
+  s_71473cd8bef31b::t_aaaaf2957e93b7 52,63-64,71,76-79
+Android/listen/src/main/java/com/beprajwal/entercom/listen/ProbeDiscrimination.kt
+  s_71473cd8bef31b::t_5ab5fe2b5330ab 1-37
+Android/listen/src/main/java/com/beprajwal/entercom/listen/android/AudioPipe.kt
+  s_71473cd8bef31b::t_2fd6e7410ff704 17,22,26-30,35
+Android/listen/src/test/java/com/beprajwal/entercom/listen/ProbeDiscriminationTest.kt
+  s_71473cd8bef31b::t_e753ed33d169f7 1-27
+docs/android-wake-probe.md
+  s_71473cd8bef31b::t_66fcaedc4cf9fe 20,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d194b09327692d699bf17b01969a929757128bfe",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
