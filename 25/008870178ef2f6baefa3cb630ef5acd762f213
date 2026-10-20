@@ -1,0 +1,21 @@
+Android/ble/src/main/java/com/beprajwal/entercom/ble/android/AndroidPairingPort.kt
+  s_70e8bddad951a5::t_d0571324d3e7d1 58-59
+Android/ble/src/test/java/com/beprajwal/entercom/ble/android/AndroidPairingPortTest.kt
+  s_70e8bddad951a5::t_bc998b5f411939 190-196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "25008870178ef2f6baefa3cb630ef5acd762f213",
+  "prompts": {},
+  "sessions": {
+    "s_70e8bddad951a5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a159b9-5c79-77c0-a610-daa5a166c04e",
+        "model": "unknown"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
