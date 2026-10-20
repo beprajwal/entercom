@@ -35,6 +35,9 @@ App (SwiftUI, iOS + macOS)        Ride screen: roster, traffic LCD, presets, PTT
 | `docs/brand/` | Logo (diagonal relay mark, SVG), README banner, social card, app icon master, and `render.swift` that regenerates every raster |
 | `DESIGN.md` | Transport landscape and why BLE is the backbone |
 | `SPIKE-0*.md`, `spikes/` | Feasibility spikes and their probe apps |
+| `Android/` | The Android port (Gradle, Kotlin): pure-JVM `core` and `loop` modules so far, mirroring EntercomCore and EntercomLoop |
+| `fixtures/` | Golden vectors (JSON) written by the Swift tests and checked by both the Swift and the Kotlin suites, so both platforms pin the same wire bytes |
+| `scripts/check-fixtures.sh` | Regenerates `fixtures/` from Swift, fails on drift, then runs the Kotlin suites |
 
 ## Build and run
 
@@ -57,6 +60,19 @@ xcodebuild -project Entercom.xcodeproj -scheme Entercom \
 If `xcode-select` points at the Command Line Tools, prefix commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. Signing uses `DEVELOPMENT_TEAM` in `Entercom/project.yml` — change it to your own team.
 
 Two devices on the same transport find each other automatically; each shows the other's call sign in the roster. Hold the big plate to talk.
+
+### Android
+
+Requirements: JDK 17 and the Android SDK command-line tools (platform 35); no Android Studio, no NDK.
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
+cd Android && ./gradlew test     # JVM unit tests, every module, against fixtures/
+./gradlew check                  # also fails if core or loop imports android.*
+```
+
+After a change to a Swift wire format, regenerate the golden vectors and review the diff: `ENTERCOM_WRITE_FIXTURES=1 swift test --filter Fixtures` in `Entercom/Packages/EntercomKit`, or `scripts/check-fixtures.sh` to regenerate, check and run both suites.
 
 ## Spike results so far
 
