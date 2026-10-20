@@ -48,5 +48,7 @@ dependencies {
     // The mesh simulator seals with the real LoopCipher (`:loop` depends on
     // `:core`'s main sources only, so there is no cycle).
     testImplementation(project(":loop"))
+    // The loop-mesh suite forges a loop end with a stranger's Ed25519 key.
+    testImplementation("com.google.crypto.tink:tink-android:1.17.0")
     testImplementation("com.google.code.gson:gson:2.11.0")
 }
