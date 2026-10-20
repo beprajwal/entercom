@@ -10,6 +10,7 @@ class VoiceSession(
     private val broadcastVoice:suspend(List<ByteArray>)->BroadcastResult,
     private val onSent:(Int,BroadcastResult)->Unit={_,_->}, private val onError:(String)->Unit={},
     private val cancelRecording:()->Unit={}, private val maxPayload:Int=Envelope.MAX_PAYLOAD-28,
+    private val onPlaybackIdle:()->Unit={},
 ):AutoCloseable {
     private sealed interface Arrival {
         class Clip(val packets:List<ByteArray>,val bytes:Int):Arrival
@@ -26,6 +27,7 @@ class VoiceSession(
     private var closed=false
     private var members=emptySet<NodeId>()
     val pendingCount:Int get()=pending.size
+    val isPlaybackIdle:Boolean get()=pending.isEmpty()&&queue.isIdle
     init {require(maxPayload in 4..Envelope.MAX_PAYLOAD)}
     fun startLoop(epoch:Long,node:NodeId) {
         if(closed)return
@@ -53,7 +55,7 @@ class VoiceSession(
                 }
                 else->return
             }
-        }catch(error:Exception){onError(error.message?:"INVALID VOICE MESSAGE");return}
+        }catch(error:Exception){onError(error.message?:"INVALID VOICE MESSAGE");notifyIdle(token);return}
         var dropped=false
         while(pending.size>MAX_PENDING||pendingBytes>MAX_PENDING.toLong()*maxPayload) {
             remove(pending.first());dropped=true
@@ -88,9 +90,12 @@ class VoiceSession(
                         }
                     }
                 }
-            }finally{if(generation==token)worker=null}
+            }finally{if(generation==token){worker=null;notifyIdle(token)}}
         }
         worker=next;next.start()
+    }
+    private fun notifyIdle(token:Long) {
+        if(!closed&&generation==token&&loopEpoch!=null&&isPlaybackIdle)onPlaybackIdle()
     }
     private fun remove(item:Arrival){if(pending.remove(item)&&item is Arrival.Clip)pendingBytes-=item.bytes}
     suspend fun sendRecorded(epoch:Long,packets:List<ByteArray>) {

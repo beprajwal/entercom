@@ -16,6 +16,7 @@ class SystemAudioOutput(
     writerDispatcher: CoroutineDispatcher,
     private val onFocusChange: (FocusChange) -> Unit = {},
     onDiagnostic: (PlaybackOutcome) -> Unit = {},
+    private val onPlaybackIdle:()->Unit = {},
 ) : AudioOutput, AutoCloseable {
     private var closed = false
     private var stopping = false
@@ -73,10 +74,13 @@ class SystemAudioOutput(
     }
     override fun stopSpeaking() = speech.stop()
     override fun playbackDidBecomeIdle() {
-        leaseGeneration++
+        val lifecycle=lifecycleGeneration
+        val token=++leaseGeneration
         val old = queueLease; queueLease = null
         clips.playbackDidBecomeIdle()
         old?.close() // A sounding observer may have acquired a newer lease during the pause.
+        // Cleanup can synchronously start a replacement through a sounding/focus observer.
+        if(!closed&&!stopping&&lifecycleGeneration==lifecycle&&leaseGeneration==token)onPlaybackIdle()
     }
     fun refreshVoices() = speech.refreshVoices()
 

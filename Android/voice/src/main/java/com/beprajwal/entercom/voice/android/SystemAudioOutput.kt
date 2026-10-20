@@ -17,11 +17,12 @@ object AndroidSystemAudioOutput {
         onFocusChange: (FocusChange) -> Unit = {},
         onDiagnostic: (PlaybackOutcome) -> Unit = {},
         languageTag: String = Locale.getDefault().toLanguageTag(),
+        onPlaybackIdle:()->Unit = {},
     ): SystemAudioOutput {
         val application = context.applicationContext
         val attributes = VoiceAudioAttributes.create()
         val speech = try { AndroidSpeech(application, attributes) } catch (_: Exception) { null }
         return SystemAudioOutput(AndroidAudioFocus(application, attributes), { AndroidAudioTrack(it) }, speech,
-            languageTag, ownerScope, writerDispatcher, onFocusChange, onDiagnostic)
+            languageTag, ownerScope, writerDispatcher, onFocusChange, onDiagnostic, onPlaybackIdle)
     }
 }
