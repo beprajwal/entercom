@@ -60,6 +60,12 @@ enum EntercomGATT {
 /// (lower node IDs connecting to us) aren't capped here: the other side's
 /// own manager caps them.
 ///
+/// Background (M4): the scan names our service explicitly (iOS only reports
+/// a backgrounded peripheral's overflow-area UUID to such scans), and with
+/// `restoresState` (iOS app) both managers carry restore identifiers so the
+/// system keeps the radio state across a memory termination and relaunches
+/// us into the background — see `BLERestoration` for what is reused.
+///
 /// Concurrency: both managers deliver delegate callbacks on `queue`, and
 /// every public entry point hops onto `queue`, so all mutable state is
 /// confined to it. That confinement is the safety argument for
@@ -80,6 +86,11 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     private var peripheral: CBPeripheralManager?
     private var rxCharacteristic: CBMutableCharacteristic?
     private var stopped = false
+    /// Managers get restore identifiers (iOS, `bluetooth-central` /
+    /// `-peripheral` background modes required).
+    private let restoresState: Bool
+    /// Restored connected peripherals, handshaken again once powered on.
+    private var restoredForHandshake: [CBPeripheral] = []
 
     // Central-role state
     private var connecting: [UUID: CBPeripheral] = [:]
@@ -134,7 +145,15 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     ///     to untagged (M2 / no-loop) peers.
     ///   - selector: the central-link policy; injectable so its numbers can
     ///     change without touching CoreBluetooth code.
-    public init(nodeId: NodeID, loopTags: LoopTags? = nil, selector: LinkSelector<UUID> = LinkSelector()) {
+    ///   - restoresState: give both managers `BLERestoration`'s restore
+    ///     identifiers (iOS only; ignored on macOS). Only one transport
+    ///     at a time may use them, and the app must have the Bluetooth
+    ///     background modes.
+    public init(
+        nodeId: NodeID, loopTags: LoopTags? = nil, selector: LinkSelector<UUID> = LinkSelector(),
+        restoresState: Bool = false
+    ) {
+        self.restoresState = restoresState
         self.nodeId = nodeId
         self.loopTags = loopTags
         self.selector = selector
@@ -146,8 +165,16 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     public func start() {
         queue.async { [self] in
             guard central == nil, !stopped else { return }
-            central = CBCentralManager(delegate: self, queue: queue)
-            peripheral = CBPeripheralManager(delegate: self, queue: queue)
+            var centralOptions: [String: Any]?
+            var peripheralOptions: [String: Any]?
+            #if os(iOS)
+            if restoresState {
+                centralOptions = [CBCentralManagerOptionRestoreIdentifierKey: BLERestoration.centralIdentifier]
+                peripheralOptions = [CBPeripheralManagerOptionRestoreIdentifierKey: BLERestoration.peripheralIdentifier]
+            }
+            #endif
+            central = CBCentralManager(delegate: self, queue: queue, options: centralOptions)
+            peripheral = CBPeripheralManager(delegate: self, queue: queue, options: peripheralOptions)
             startEvaluationTimer()
         }
     }
@@ -191,7 +218,16 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
             peripheral?.removeAllServices()
             links.removeAll()
             connecting.removeAll()
+            discovered.removeAll()
+            restoredForHandshake.removeAll()
             continuation.finish()
+            // Let the managers go now: the next transport (a loop switch)
+            // creates its own under the same restore identifiers, and two
+            // live managers sharing one is undefined.
+            central?.delegate = nil
+            peripheral?.delegate = nil
+            central = nil
+            peripheral = nil
         }
     }
 
@@ -420,7 +456,58 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
             for id in ids { linkDown(id) }
             return
         }
+        rehandshakeRestored()
         restartScan()
+    }
+
+    /// Restored connected peripherals: the handshake again on the kept
+    /// connection (see `BLERestoration`). Runs once powered on.
+    private func rehandshakeRestored() {
+        let restored = restoredForHandshake
+        restoredForHandshake = []
+        for p in restored where p.state == .connected && !stopped {
+            EntercomLog.lifecycle.notice("ble restore: handshake again \(p.identifier.uuidString, privacy: .public)")
+            connecting[p.identifier] = p
+            p.discoverServices([EntercomGATT.service])
+        }
+    }
+
+    #if os(iOS)
+    /// Relaunched by the system (or created while it still kept state for
+    /// our identifier): adopt what it preserved. Called before
+    /// `centralManagerDidUpdateState`.
+    public func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+        let scanning = (dict[CBCentralManagerRestoredStateScanServicesKey] as? [CBUUID])?.map(\.uuidString) ?? []
+        EntercomLog.lifecycle.notice(
+            "ble restore central: \(restored.count) peripheral(s), scan \(scanning, privacy: .public)"
+        )
+        guard !stopped else { return }
+        let byId = Dictionary(restored.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
+        let plan = BLERestoration.plan(restored.map { (id: $0.identifier, state: Self.restorationState($0.state)) })
+        let now = Self.now()
+        for id in plan.rehandshake + plan.awaitConnect {
+            guard let p = byId[id] else { continue }
+            p.delegate = self
+            discovered[id] = (p, now)
+        }
+        for id in plan.awaitConnect { connecting[id] = byId[id] }
+        restoredForHandshake = plan.rehandshake.compactMap { byId[$0] }
+        for id in plan.forget { if let p = byId[id] { central.cancelPeripheralConnection(p) } }
+        EntercomLog.lifecycle.notice(
+            "ble restore plan: \(plan.rehandshake.count) handshake, \(plan.awaitConnect.count) pending, \(plan.forget.count) forgotten"
+        )
+    }
+    #endif
+
+    static func restorationState(_ state: CBPeripheralState) -> BLERestoration.PeripheralState {
+        switch state {
+        case .connected: .connected
+        case .connecting: .connecting
+        case .disconnecting: .disconnecting
+        case .disconnected: .disconnected
+        @unknown default: .disconnected
+        }
     }
 
     public func centralManager(
@@ -615,6 +702,22 @@ extension BLETransport: CBPeripheralManagerDelegate {
         pm.removeAllServices()
         pm.add(service)
     }
+
+    #if os(iOS)
+    /// Relaunched by the system: the published service and its subscribers
+    /// were kept, but not the node IDs their CTRL writes told the old
+    /// process. Nothing is adopted: `peripheralManagerDidUpdateState`
+    /// (called next) replaces the service with a fresh one, so the far
+    /// ends' centrals drop their stale links and handshake again.
+    public func peripheralManager(_ pm: CBPeripheralManager, willRestoreState dict: [String: Any]) {
+        let services = dict[CBPeripheralManagerRestoredStateServicesKey] as? [CBMutableService] ?? []
+        let subscribers = services.flatMap { $0.characteristics ?? [] }
+            .compactMap { ($0 as? CBMutableCharacteristic)?.subscribedCentrals?.count }.reduce(0, +)
+        EntercomLog.lifecycle.notice(
+            "ble restore peripheral: \(services.count) service(s), \(subscribers) subscriber(s); republishing"
+        )
+    }
+    #endif
 
     public func peripheralManager(_ pm: CBPeripheralManager, didAdd service: CBService, error: Error?) {
         guard error == nil, !stopped else { return }
