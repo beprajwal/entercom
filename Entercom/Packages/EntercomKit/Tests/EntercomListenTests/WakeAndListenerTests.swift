@@ -1,4 +1,5 @@
 import EntercomLoop
+import EntercomVoice
 import Foundation
 import Testing
 @testable import EntercomListen
