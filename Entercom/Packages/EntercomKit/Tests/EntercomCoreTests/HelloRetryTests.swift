@@ -145,16 +145,96 @@ import EntercomLoop
     }
 
     @Test func aVerifiedButUnconfirmedLinkKeepsSayingHello() async {
-        // 2's hellos reach 1 (1 verifies 2 at once), but everything 1 sends
-        // 2 is lost for 15 s, so 2 never verifies 1 in the 1 s round. 2's
-        // back-off retries are answered by 1 once the path is clear.
+        // 2's first hello reaches 1 (1 verifies 2 at once); its later ones
+        // are all lost, so 1 never answers them. Everything 1 sends 2 is lost
+        // for 15 s. Only 1's own back-off resend — verified, not confirmed —
+        // can then verify the link at 2.
         let sim = MeshSim(count: 2)
         let scheduler = sim.scheduler
-        sim.radio.dropFrames { from, to, _ in from == 1 && to == 2 && scheduler.now <= .seconds(15) }
+        let seenFromTwo = MsgIdBox()
+        sim.radio.dropFrames { from, to, frame in
+            if from == 1 && to == 2 { return scheduler.now <= .seconds(15) }
+            guard from == 2, to == 1, Self.isHello(frame) else { return false }
+            if seenFromTwo.value == nil { seenFromTwo.value = 1; return false }
+            return true
+        }
         sim.connect(1, 2)
         #expect(await sim.settle())
+        #expect(sim[1].messenger.isVerified(NodeID(2)))
         #expect(sim[2].messenger.isVerified(NodeID(1)))
+        // 1 resent its hello on back-off (none in the 1 s round: it was verified).
+        #expect(await sim[1].messenger.helloRetries >= 1)
+        #expect(await sim[1].messenger.helloAnswersSent == 0)
+        #expect(sim.scheduler.now > .seconds(15))
+        #expect(sim.scheduler.now <= .seconds(45))
         #expect(await sim.idle())
+        let lateHellosFromOne = sim.radio.transmissions.filter { $0.from == 1 && Self.isHello($0.frame) }
+        #expect(!lateHellosFromOne.isEmpty) // delivered only after 15 s, so past the 9 s round
+    }
+
+    @Test func linkDownStopsTheBackOffMidway() async {
+        // All hellos are lost: the link stays unverified into the back-off.
+        // At 12 s (after the first back-off resend, at 11 s) it goes down.
+        let sim = MeshSim(count: 2)
+        sim.radio.dropFrames { _, _, frame in Self.isHello(frame) }
+        let radio = sim.radio, one = sim[1].messenger
+        let atDown = MsgIdBox()
+        sim.scheduler.spawn(at: .seconds(12), tag: 99) {
+            radio.disconnect(1, 2)
+            atDown.value = UInt64(await one.helloRetries)
+        }
+        sim.connect(1, 2)
+        #expect(await sim.idle())
+        #expect(atDown.value == UInt64(Messenger.helloAttempts)) // the 1 s round and one back-off resend
+        #expect(await sim[1].messenger.helloRetries == Messenger.helloAttempts)
+        #expect(sim.scheduler.now < .seconds(30)) // nowhere near `helloGiveUp`
+    }
+
+    @Test func linkDownCancelsTheRetryTaskAtOnce() async throws {
+        // Real-time sleeps: a cancelled retry wakes at once, so the task is
+        // gone long before its 5 s wait would have ended.
+        let (t, m, _) = SealingTests.scripted(helloRetry: .seconds(5))
+        t.emit(.linkUp(LinkInfo(id: VerificationTests.l1, capabilities: VerificationTests.caps, peer: NodeID(9))))
+        #expect(await eventually { await m.pendingTasks == 1 }) // the retry loop, asleep
+        t.emit(.linkDown(VerificationTests.l1))
+        #expect(await eventually { await m.pendingTasks == 0 })
+        #expect(await m.helloRetries == 0)
+        t.stop()
+    }
+
+    final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _value = 0
+        var value: Int { lock.withLock { _value } }
+        func bump() { lock.withLock { _value += 1 } }
+    }
+
+    @Test func aOneWayLinkDoesNotRestartARunningCatchUp() async throws {
+        // 1 holds 20 presets and replays them 1 s apart to 2, but nothing 1
+        // sends reaches 2 (one-way). 2 keeps saying hello and 1 answers every
+        // 2 s; those answers must not restart the catch-up while it runs.
+        let count = 20
+        let sim = MeshSim(count: 2, replayPacing: .seconds(1))
+        for i in 0 ..< count {
+            _ = try await sim[1].messenger.broadcast(.preset, payload: Data("P\(i)".utf8))
+        }
+        let scheduler = sim.scheduler
+        let replayed = Counter()
+        sim.radio.dropFrames { from, to, frame in
+            guard from == 1, to == 2 else { return false }
+            if (try? Envelope.decodeHeader(frame))?.isReplayed == true, scheduler.now < .seconds(count) { replayed.bump() }
+            return true
+        }
+        // The messengers' clock (hello answer rate limit) follows virtual time.
+        let clock = sim.clock
+        sim.scheduler.hold()
+        for tick in 1 ... 2 * count { scheduler.schedule(at: .milliseconds(500 * tick), tag: 98) { clock.advance(by: 0.5) } }
+        sim.connect(1, 2)
+        sim.scheduler.release()
+        #expect(await eventually { scheduler.now >= .seconds(count) })
+        #expect(await sim[1].messenger.helloAnswersSent >= 3)
+        #expect(replayed.value == count) // each once, by the one catch-up
+        sim.shutdown()
     }
 
     @Test func replayClaimsStayBoundedOnALinkThatNeverConfirms() async throws {
