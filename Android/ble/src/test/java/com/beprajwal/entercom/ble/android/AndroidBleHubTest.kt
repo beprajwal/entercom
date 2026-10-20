@@ -8,6 +8,10 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanRecord
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import org.robolectric.util.ReflectionHelpers
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -77,6 +81,7 @@ class AndroidBleHubTest {
         override fun onPowerChanged(on: Boolean) { events += "power $on" }
         override fun onAdvertisingFailed(error: Int) { events += "advertise $error" }
         override fun onScanFailed(attemptId: Long) { events += "scan $attemptId" }
+        override fun onScanResult(address: String, rssi: Int) { events += "found $address" }
         override fun onRead(address: String, requestId: Int, offset: Int) { events += "read $requestId" }
         override fun onWrite(address: String, requestId: Int, characteristic: UUID, value: ByteArray, responseNeeded: Boolean) { events += "write $requestId ${value.single()}" }
         override fun onSubscription(address: String, requestId: Int, enabled: Boolean, responseNeeded: Boolean) { events += "subscription $requestId $enabled" }
@@ -208,6 +213,33 @@ class AndroidBleHubTest {
         loop.stopScan(); pair.stopScan()
         platform.scanCallbacks.last().onScanFailed(3); drain()
         assertEquals(2, loopListener.events.size)
+        pair.close(); loop.close(); drain()
+    }
+
+    @Suppress("DEPRECATION") // Synthetic platform records, not camera/radio hardware evidence.
+    @Test fun deferredPairingFilterDoesNotReceivePhysicalLoopScanResults() {
+        val pair = hub.acquire(BleServiceOwner.PAIRING, pairDefinition, pairingListener)
+        loop.startScan(false, 1); loop.startScan(true, 2); loop.startScan(false, 3); loop.startScan(true, 4)
+        pair.startScan(false, 5)
+        assertEquals(4, platform.scanStarts)
+        assertEquals(setOf(EntercomGatt.SERVICE), platform.scanFilters.last())
+        val device = context.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice("02:00:00:00:00:04")
+        fun record(vararg uuids: UUID): ScanRecord {
+            val bytes = byteArrayOf((1 + 16 * uuids.size).toByte(), 7) + uuids.flatMap { uuid ->
+                ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN).putLong(uuid.leastSignificantBits).putLong(uuid.mostSignificantBits).array().toList()
+            }.toByteArray()
+            return ReflectionHelpers.callStaticMethod(ScanRecord::class.java, "parseFromBytes", ReflectionHelpers.ClassParameter.from(ByteArray::class.java, bytes))
+        }
+        val callback = platform.scanCallbacks.last()
+        callback.onScanResult(0, ScanResult(device, record(EntercomGatt.SERVICE), -60, 0)); drain()
+        assertEquals(listOf("found ${device.address}"), loopListener.events)
+        assertTrue(pairingListener.events.isEmpty())
+        callback.onScanResult(0, ScanResult(device, null, -60, 1)); drain()
+        assertEquals(2, loopListener.events.size)
+        assertTrue(pairingListener.events.isEmpty())
+        callback.onScanResult(0, ScanResult(device, record(EntercomGatt.SERVICE, pairDefinition.service), -60, 2)); drain()
+        assertEquals(3, loopListener.events.size)
+        assertEquals(listOf("found ${device.address}"), pairingListener.events)
         pair.close(); loop.close(); drain()
     }
 
