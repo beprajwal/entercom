@@ -306,4 +306,23 @@ final class FakeHolds {
         #expect(input.starts == 3)
         #expect(holds.reactivations == 2)
     }
+
+    /// A duck cycle pauses standby for a clip; a PTT press during it (the
+    /// recorder) lifts only its own pause, and a loop ending meanwhile
+    /// leaves nothing to restart.
+    @Test func duckPauseOutlastsAPTTPress() {
+        mic.setWanted(true)
+        mic.pause(.duck)
+        #expect(mic.state == .paused && !input.running)
+        #expect(mic.holdsSession) // the hold stays: restart works from the background
+        mic.pause(.ptt)
+        mic.resume(.ptt)
+        #expect(mic.state == .paused && !input.running)
+        mic.resume(.duck)
+        #expect(mic.state == .running && input.running)
+        mic.pause(.duck)
+        mic.setWanted(false) // the loop ended mid-cycle
+        mic.resume(.duck)
+        #expect(mic.state == .off && !input.running && holds.holds == 0)
+    }
 }
