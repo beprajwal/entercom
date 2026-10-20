@@ -159,7 +159,12 @@ public struct BroadcastResult: Sendable, Equatable {
 /// `helloAnswerInterval` per link. Such a hello also proves the peer
 /// dropped whatever we replayed to it meanwhile (unverified link), so the
 /// holder claims that replay made for it are undone and the catch-up runs
-/// again behind our answer.
+/// again behind our answer. If that whole round is lost while the link
+/// stays up, the retries carry on with back-off (2 s, 4 s … capped at
+/// `helloBackoffCap`) until `helloGiveUp` after link-up — while the link
+/// is unverified, or verified but its peer hasn't yet sent anything but
+/// hellos (it may still be waiting for ours). Claims are kept only for
+/// stored messages, at most as many as the store holds.
 ///
 /// **Freshness.** A sealer rejects authentic frames older than its window
 /// (`LoopCipher`: 14 min, or 2 min ahead), so dedup must remember a msgId at
@@ -190,6 +195,10 @@ public actor Messenger {
     public static let helloRetryInterval: Duration = .seconds(1)
     /// Hellos sent on an unverified link in all, the first included.
     public static let helloAttempts = 10
+    /// Longest back-off between hello resends once the 1 s round is over.
+    public static let helloBackoffCap: Duration = .seconds(30)
+    /// No hello resends on a link this long after it came up.
+    public static let helloGiveUp: Duration = .seconds(120)
     /// Least time between answers to hellos on one verified link.
     public static let helloAnswerInterval: TimeInterval = 2
     /// How long ACKs are gathered (per destination: one direct peer, or the
@@ -367,6 +376,8 @@ public actor Messenger {
     public private(set) var rejectedHellos = 0
     /// Hellos resent on a still-unverified link (`helloRetryInterval`).
     public private(set) var helloRetries = 0
+    /// msgIds currently claimed for `link`'s peer (see `replayClaims`).
+    func replayClaimCount(on link: LinkID) -> Int { replayClaims[link]?.count ?? 0 }
     /// Hellos sent back for a hello on an already-verified link.
     public private(set) var helloAnswersSent = 0
     /// Frames other than hello that arrived on a not-yet-verified link and
@@ -763,6 +774,8 @@ public actor Messenger {
                             await self.sendHello(to: link, recipient: node)
                             self.taskFinished()
                         }
+                        // And resend it (back-off) until the peer confirms.
+                        if let helloRetry { startHelloRetry(on: link, recipient: node, every: helloRetry) }
                     }
                     scheduleTopologyPresence()
                 }
@@ -986,10 +999,10 @@ public actor Messenger {
     private func addHolders(of msgId: UInt64, on links: [LinkID], sent: Bool = false) {
         let nodes = links.compactMap { peers[$0]?.nodeId }
         guard !nodes.isEmpty else { return }
-        replayStore.modify(msgId, now: monotonicSeconds()) { $0.holders.formUnion(nodes) }
-        if sent {
+        let stored = replayStore.modify(msgId, now: monotonicSeconds()) { $0.holders.formUnion(nodes) } != nil
+        if sent, stored {
             for link in links where !peerConfirmed.contains(link) && peers[link] != nil {
-                replayClaims[link, default: []].insert(msgId)
+                claim(msgId, on: link)
             }
         }
     }
@@ -1031,7 +1044,7 @@ public actor Messenger {
                 return stored.envelope
             }
             guard let envelope = claimed ?? nil, originAge(of: envelope) <= Self.reliableMaxOriginAge else { continue }
-            replayClaims[link, default: []].insert(msgId)
+            claim(msgId, on: link)
             var copy = envelope
             copy.ttl = min(envelope.ttl, Self.defaultTTL) - 1
             copy.flags |= Envelope.replayedFlag
@@ -1115,33 +1128,70 @@ public actor Messenger {
 
     // MARK: - Hello, presence, roster
 
-    /// Resends our hello while `link` (this incarnation) is unverified. The
-    /// waits hold the messenger only weakly, and the loop ends once the
-    /// messenger is gone, stopped, or the task cancelled.
+    /// The waits between hello resends on one link: `helloAttempts − 1` of
+    /// `interval`, then back-off from twice `interval`, doubling up to
+    /// `helloBackoffCap`, while the total stays within `helloGiveUp`.
+    static func helloRetryWaits(interval: Duration) -> [Duration] {
+        var waits = Array(repeating: interval, count: helloAttempts - 1)
+        var elapsed = interval * (helloAttempts - 1), wait = interval * 2
+        while wait > .zero, elapsed + wait <= helloGiveUp {
+            waits.append(wait)
+            elapsed += wait
+            wait = min(wait * 2, max(helloBackoffCap, interval))
+        }
+        return waits
+    }
+
+    /// Resends our hello on `link` (this incarnation) by `helloRetryWaits`
+    /// while it is unverified, or verified but not confirmed by its peer
+    /// (back-off waits only: a healthy peer's link-up presence confirms it
+    /// well within the 1 s round). The waits hold the messenger only weakly,
+    /// and the loop ends once the messenger is gone, stopped, or the task
+    /// cancelled.
     private func startHelloRetry(on link: LinkID, recipient: NodeID, every interval: Duration) {
-        let generation = lastGeneration
+        guard let generation = linkGenerations[link] else { return }
         let sleeper = self.sleeper
+        let waits = Self.helloRetryWaits(interval: interval)
         pendingTasks += 1
         Task { [weak self] in
-            for attempt in 2...Self.helloAttempts {
-                if let sleeper { await sleeper(interval) } else { await Messenger.realSleep(interval) }
+            for (index, wait) in waits.enumerated() {
+                if let sleeper { await sleeper(wait) } else { await Messenger.realSleep(wait) }
                 guard !Task.isCancelled, let self,
-                      await self.resendHello(on: link, recipient: recipient, generation: generation, attempt: attempt)
+                      await self.resendHello(
+                          on: link, recipient: recipient, generation: generation,
+                          backoff: index >= Self.helloAttempts - 1, last: index == waits.count - 1
+                      )
                 else { break }
             }
             await self?.taskFinished()
         }
     }
 
-    /// One retry: false once the link is verified, gone, or we stopped.
-    private func resendHello(on link: LinkID, recipient: NodeID, generation: UInt64, attempt: Int) async -> Bool {
-        guard !stopped, linkGenerations[link] == generation, unverified[link] != nil else { return false }
+    /// One retry: false once the link is gone, we stopped, or it is
+    /// verified and its peer has shown it verified us. A verified but
+    /// unconfirmed link gets our hello only on back-off waits.
+    private func resendHello(on link: LinkID, recipient: NodeID, generation: UInt64, backoff: Bool, last: Bool) async -> Bool {
+        guard !stopped, linkGenerations[link] == generation else { return false }
+        if unverified[link] == nil {
+            guard peers[link] != nil, !peerConfirmed.contains(link) else { return false }
+            guard backoff else { return true }
+        }
         helloRetries += 1
         await sendHello(to: link, recipient: recipient)
-        if attempt == Self.helloAttempts {
-            EntercomLog.messenger.notice("hello gave up \(link.raw, privacy: .public) after \(attempt) tries")
+        if last {
+            EntercomLog.messenger.notice("hello gave up \(link.raw, privacy: .public) after \(Self.helloGiveUp, privacy: .public)")
         }
         return true
+    }
+
+    /// Records that `msgId`, sent on `link`, is claimed as held by its
+    /// unconfirmed peer. Only stored messages are claimed, so once the set
+    /// outgrows the store it is pruned to those still stored.
+    private func claim(_ msgId: UInt64, on link: LinkID) {
+        replayClaims[link, default: []].insert(msgId)
+        guard let claims = replayClaims[link], claims.count > Self.reliableCapacity else { return }
+        let now = monotonicSeconds()
+        replayClaims[link] = claims.filter { replayStore.contains($0, now: now) }
     }
 
     /// The peer on verified `link` said hello again: it hasn't verified us
