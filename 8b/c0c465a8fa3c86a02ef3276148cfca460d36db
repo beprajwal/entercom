@@ -1,0 +1,51 @@
+Android/app/src/main/java/com/beprajwal/entercom/MainActivity.kt
+  s_71473cd8bef31b::t_233304dfe18362 3,6,11-12,14-18,23-26,28-29,34-35,38-48,50-51,56,63
+Android/app/src/main/java/com/beprajwal/entercom/TalkScreen.kt
+  s_71473cd8bef31b::t_e0a23bf06e3039 3,10-12,19-21,31,34,38-40,44-45
+Android/app/src/main/java/com/beprajwal/entercom/app/loop/LoopCoordinator.kt
+  s_71473cd8bef31b::t_02a11348cdcb22 64,131,139-155
+Android/app/src/main/java/com/beprajwal/entercom/app/loop/LoopState.kt
+  s_71473cd8bef31b::t_d19ae0e26221ae 19-21,51-63
+Android/app/src/main/java/com/beprajwal/entercom/app/navigation/AppNavigation.kt
+  s_71473cd8bef31b::t_8c8c9493f47c7d 1-121
+Android/app/src/main/java/com/beprajwal/entercom/app/navigation/EntercomViewModel.kt
+  s_71473cd8bef31b::t_c58c2462752fa9 1-252
+Android/app/src/main/java/com/beprajwal/entercom/app/navigation/JoinCamera.kt
+  s_71473cd8bef31b::t_06ad119bf9527a 1-33
+Android/app/src/main/java/com/beprajwal/entercom/app/navigation/LoopRoutes.kt
+  s_71473cd8bef31b::t_1298bcefe73bf5 1-35
+Android/app/src/test/java/com/beprajwal/entercom/MainActivityTest.kt
+  s_71473cd8bef31b::t_90eb8934e97264 14-15,20-22,24-32,34-36,39-47,49-56,58-64
+Android/app/src/test/java/com/beprajwal/entercom/OnAirPairingServiceTest.kt
+  s_71473cd8bef31b::t_8f09a78019f6a0 1-79
+Android/app/src/test/java/com/beprajwal/entercom/app/navigation/TalkNavigationTest.kt
+  s_71473cd8bef31b::t_c51f343882877c 1-44
+Android/app/src/main/java/com/beprajwal/entercom/OnAirService.kt
+  s_ea2d572be5abcf::t_748bd32732b4aa 16,21,23,26-31,40-42,68-71,95-101,127,133,137-165,226-232,267,278,300-305,323-326
+Android/app/src/test/java/com/beprajwal/entercom/app/navigation/LoopNavigationTest.kt
+  s_ea2d572be5abcf::t_4c6244c998f15d 1-191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8bc0c465a8fa3c86a02ef3276148cfca460d36db",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    },
+    "s_ea2d572be5abcf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a15a42-49ac-7cd2-a592-7b2c96b33dd1",
+        "model": "unknown"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
