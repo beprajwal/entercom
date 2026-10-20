@@ -1,0 +1,240 @@
+# CI for pull requests and main.
+#
+# The repo is private, so macOS minutes count 10x against the free quota.
+# The one macOS job (apple) runs only when Apple sources change, does all its
+# work in a single runner (package tests, then the iOS and Mac app builds),
+# and cancels when a newer commit lands on the same PR. Everything else runs
+# on Linux. Docs-only changes run nothing but the change check and the status.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # runs every job, whatever changed
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  XCODE_APP: /Applications/Xcode_26.6.app # macos-26 image; the project needs the iOS/macOS 26 SDKs
+  XCODEGEN_VERSION: 2.45.4
+  XCODEGEN_SHA256: 090ec29491aad50aec10631bf6e62253fed733c50f3aab0f5ffc86bc170bdbef
+
+jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apple: ${{ steps.classify.outputs.apple }}
+      android: ${{ steps.classify.outputs.android }}
+      android-projects: ${{ steps.classify.outputs.android-projects }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none # history and trees for the diff, no file contents
+          persist-credentials: false
+      - name: Classify changed paths
+        id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          all=false
+          case "$EVENT" in
+            pull_request)
+              # The checkout is the PR merge commit: its first parent is the base.
+              files="$(git diff --name-only HEAD^1 HEAD)" ;;
+            push)
+              if [[ "$BEFORE" =~ ^0+$ ]] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+                all=true; files=""
+              else
+                files="$(git diff --name-only "$BEFORE" HEAD)"
+              fi ;;
+            *) all=true; files="" ;;
+          esac
+          printf 'Changed files:\n%s\n' "${files:-(all)}"
+
+          # Docs never trigger a build.
+          code="$(grep -vE '(\.md$|^docs/|^LICENSE|^\.github/(dependabot\.yml|pull_request_template\.md)$)' <<<"$files" || true)"
+          touched() { $all || grep -qE "$1" <<<"$code"; }
+          ci='^\.github/workflows/ci\.yml$'
+
+          apple=false
+          touched "^Entercom/|$ci" && apple=true
+
+          projects=()
+          # The Android app (Android/, arriving soon) also consumes the shared fixtures.
+          if [[ -d Android ]] && touched "^Android/|^fixtures/|^scripts/android/|$ci"; then
+            projects+=("Android")
+          fi
+          if touched "^spikes/BLEProbeAndroid/|^scripts/android/|$ci"; then
+            projects+=("spikes/BLEProbeAndroid")
+          fi
+          json="$(printf '%s\n' "${projects[@]}" | jq -Rnc '[inputs | select(length > 0)]')"
+          android=false; [[ "$json" != "[]" ]] && android=true
+
+          {
+            echo "apple=$apple"
+            echo "android=$android"
+            echo "android-projects=$json"
+          } >> "$GITHUB_OUTPUT"
+          echo "apple=$apple android=$json"
+
+  apple:
+    name: Apple (EntercomKit tests, iOS + Mac builds)
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DERIVED_DATA: ${{ github.workspace }}/DerivedData
+      KIT: Entercom/Packages/EntercomKit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+          swift --version
+
+      - name: Install xcodegen
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  xcodegen.zip" | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      # Clang/Swift module caches only: a fresh checkout gives every source a
+      # new mtime, so build products would be rebuilt anyway, but the SDK
+      # modules (Foundation, SwiftUI, AVFoundation, ...) are reused.
+      # Saved from main only; PRs restore main's.
+      - name: Restore module caches
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.KIT }}/.build/arm64-apple-macosx/debug/ModuleCache
+            ${{ env.DERIVED_DATA }}/ModuleCache.noindex
+          key: modules-${{ runner.os }}-xcode26.6-${{ hashFiles('Entercom/project.yml', 'Entercom/Packages/EntercomKit/Package.swift') }}
+          restore-keys: modules-${{ runner.os }}-xcode26.6-
+
+      - name: EntercomKit tests
+        working-directory: ${{ env.KIT }}
+        run: swift test
+
+      - name: Generate the Xcode project
+        working-directory: Entercom
+        run: |
+          xcodegen generate
+          # The checked-in project must be what project.yml generates.
+          git diff --exit-code -- Entercom.xcodeproj Config || {
+            echo "::error::Entercom.xcodeproj or Config/ is out of date: run 'xcodegen generate' in Entercom/ and commit the result."
+            exit 1
+          }
+
+      - name: Build iOS app + widget (unsigned)
+        working-directory: Entercom
+        run: |
+          xcodebuild build -project Entercom.xcodeproj -scheme Entercom \
+            -destination 'generic/platform=iOS' -configuration Debug \
+            -derivedDataPath "$DERIVED_DATA" \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -quiet
+          test -d "$DERIVED_DATA/Build/Products/Debug-iphoneos/Entercom.app/PlugIns/EntercomWidgets.appex"
+
+      - name: Build Mac app (unsigned)
+        working-directory: Entercom
+        run: |
+          xcodebuild build -project Entercom.xcodeproj -scheme EntercomMac \
+            -destination 'generic/platform=macOS' -configuration Debug \
+            -derivedDataPath "$DERIVED_DATA" \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -quiet
+          test -d "$DERIVED_DATA/Build/Products/Debug/Entercom.app"
+
+      - name: Save module caches
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.KIT }}/.build/arm64-apple-macosx/debug/ModuleCache
+            ${{ env.DERIVED_DATA }}/ModuleCache.noindex
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  android:
+    name: Android (${{ matrix.project }})
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.changes.outputs.android-projects) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      # Caches the Gradle home (wrapper, dependencies, build cache); writes
+      # from main only, PRs read. Also validates the wrapper jar's checksum.
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - name: Build + unit tests
+        run: ./gradlew assembleDebug testDebugUnitTest --stacktrace
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-test-reports-${{ strategy.job-index }}
+          path: ${{ matrix.project }}/**/build/reports/tests/
+          retention-days: 7
+
+  # The one check to require on main: green when every job that had to run passed.
+  status:
+    name: CI status
+    needs: [changes, apple, android]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Summarise
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          APPLE: ${{ needs.apple.result }}
+          ANDROID: ${{ needs.android.result }}
+          ANDROID_PROJECTS: ${{ needs.changes.outputs.android-projects }}
+        run: |
+          {
+            echo "### CI status"
+            echo
+            echo "| Job | Result |"
+            echo "|---|---|"
+            echo "| Changes | $CHANGES |"
+            echo "| Apple: EntercomKit tests, iOS + Mac builds | $APPLE |"
+            echo "| Android ${ANDROID_PROJECTS:-[]} | $ANDROID |"
+            echo
+            echo "_skipped_ = nothing it covers changed."
+          } >> "$GITHUB_STEP_SUMMARY"
+          for r in "$CHANGES" "$APPLE" "$ANDROID"; do
+            if [[ "$r" == failure || "$r" == cancelled ]]; then
+              echo "::error::a required job did not pass ($r)"
+              exit 1
+            fi
+          done
