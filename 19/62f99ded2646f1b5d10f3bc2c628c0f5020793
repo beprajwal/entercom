@@ -1,0 +1,26 @@
+Android/core/src/main/java/com/beprajwal/entercom/core/Messenger.kt
+  s_cc7d6cfac4ebeb::t_8c485949b82206 1-1501,1505-1507
+  s_cc7d6cfac4ebeb::t_99f0eb7c19670b 1502-1504,1508-1510
+Android/core/src/test/java/com/beprajwal/entercom/core/MessengerTest.kt
+  s_cc7d6cfac4ebeb::t_728d0ccc35fcc7 1-459
+Android/core/src/test/java/com/beprajwal/entercom/core/MessengerVectorsTest.kt
+  s_cc7d6cfac4ebeb::t_903c0559701cd7 1-90
+Android/core/src/test/java/com/beprajwal/entercom/core/TestSupport.kt
+  s_cc7d6cfac4ebeb::t_96873d1b5bc7cc 158-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1962f99ded2646f1b5d10f3bc2c628c0f5020793",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
