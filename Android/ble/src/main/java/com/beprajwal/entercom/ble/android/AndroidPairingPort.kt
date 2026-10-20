@@ -55,8 +55,8 @@ class AndroidPairingPort internal constructor(
     private enum class Phase { CONNECTING, MTU, SERVICES, READ, READY, SUBSCRIBE, SUBSCRIBED, DISCONNECTING }
     private class Client(val address: String, val generation: Long, var selected: Boolean) {
         lateinit var gatt: PairingClient
-        var active = true
-        var delivering = true
+        @Volatile var active = true
+        @Volatile var delivering = true
         var phase = Phase.CONNECTING
         var mtu = 23
         var timeout: Runnable? = null
