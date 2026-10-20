@@ -24,8 +24,8 @@ interface BleRadio {
 
     val isPoweredOn: Boolean
 
-    /** Starts the filtered scan for our service (or restarts it in the new mode). */
-    fun startScan(lowPower: Boolean)
+    /** Starts the filtered scan in this mode; failures report the supplied attempt ID. */
+    fun startScan(lowPower: Boolean, attemptId: Long)
 
     fun stopScan()
 
@@ -107,6 +107,9 @@ interface BleRadio {
 /** The radio's callbacks, every one on the transport's executor thread. */
 interface BleRadioListener {
     fun onPowerChanged(on: Boolean)
+
+    /** A failed initiation or asynchronous scan failure, scoped to the attempt passed to startScan. */
+    fun onScanFailed(attemptId: Long)
 
     fun onScanResult(address: String, rssi: Int)
 

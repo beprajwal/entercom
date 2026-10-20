@@ -20,6 +20,9 @@ class FakeBleRadio : BleRadio {
     /** Called inside `startScan`, to play a platform that calls back synchronously. */
     var onStartScan: (() -> Unit)? = null
 
+    var scanAttemptId = 0L
+        private set
+
     var onChunk: ((String) -> Unit)? = null
 
     override var isPoweredOn = true
@@ -35,7 +38,8 @@ class FakeBleRadio : BleRadio {
         calls += "attach"
     }
 
-    override fun startScan(lowPower: Boolean) {
+    override fun startScan(lowPower: Boolean, attemptId: Long) {
+        scanAttemptId = attemptId
         calls += "startScan ${if (lowPower) "lowPower" else "balanced"}"
         onStartScan?.invoke()
     }

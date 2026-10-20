@@ -110,11 +110,10 @@ class AndroidBleRadio(context: Context, private val handler: Handler) : BleRadio
         return !closed && platform(false) { manager?.adapter?.isEnabled == true }
     }
 
-    override fun startScan(lowPower: Boolean) {
+    override fun startScan(lowPower: Boolean, attemptId: Long) {
         checkThread()
         stopScan()
         if (closed) return
-        val source = platform<BluetoothLeScanner?>(null) { manager?.adapter?.bluetoothLeScanner } ?: return
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 handler.post {
@@ -126,16 +125,31 @@ class AndroidBleRadio(context: Context, private val handler: Handler) : BleRadio
             }
             override fun onScanFailed(errorCode: Int) {
                 handler.post {
-                    if (scanCallback === this) Log.w(TAG, "Scan failed: $errorCode")
+                    scanFailed(this, attemptId, "Scan failed: $errorCode")
                 }
             }
         }
-        scanner = source
         scanCallback = callback
-        platform(Unit) {
+        val source = platform<BluetoothLeScanner?>(null) { manager?.adapter?.bluetoothLeScanner }
+        if (source == null) {
+            scanFailed(callback, attemptId, "LE scanner unavailable")
+            return
+        }
+        scanner = source
+        val initiated = platform(false) {
             source.startScan(listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(EntercomGatt.SERVICE)).build()),
                 ScanSettings.Builder().setScanMode(if (lowPower) ScanSettings.SCAN_MODE_LOW_POWER else ScanSettings.SCAN_MODE_BALANCED).build(), callback)
+            true
         }
+        if (!initiated) scanFailed(callback, attemptId, "Scan initiation rejected")
+    }
+
+    private fun scanFailed(callback: ScanCallback, attemptId: Long, reason: String) {
+        checkThread()
+        if (scanCallback !== callback) return
+        stopScan() // forget before stopping: duplicate or late callbacks cannot fail a newer attempt
+        Log.w(TAG, reason)
+        emit { onScanFailed(attemptId) }
     }
 
     override fun stopScan() {

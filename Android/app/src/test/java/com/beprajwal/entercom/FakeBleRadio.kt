@@ -41,7 +41,7 @@ class FakeBleRadio : BleRadio {
         calls += "attach"
     }
 
-    override fun startScan(lowPower: Boolean) {
+    override fun startScan(lowPower: Boolean, attemptId: Long) {
         calls += "startScan ${if (lowPower) "lowPower" else "balanced"}"
         onStartScan?.invoke()
     }
