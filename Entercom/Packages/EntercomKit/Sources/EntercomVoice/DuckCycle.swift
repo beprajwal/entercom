@@ -42,8 +42,12 @@ public protocol DuckSession: AnyObject {
 /// The rest of the app's audio, as the duck cycle sees it.
 @MainActor
 public protocol DuckEngines: AnyObject {
-    /// A PTT recording or an open command window owns the mic: it is never
-    /// interrupted, so the clip plays unducked.
+    /// A cycle may start now: the app is in front and unlocked. In the
+    /// background, runs play unducked (see `DuckCycle` on the background).
+    var mayDuck: Bool { get }
+    /// A PTT recording, or a command window open or opening (any mic start
+    /// in flight) owns the mic: it is never interrupted, so the clip plays
+    /// unducked.
     var micBusy: Bool { get }
     /// Some other output (an earcon) is sounding: a category change now
     /// would cut it, so the cycle waits for it (briefly).
@@ -52,6 +56,17 @@ public protocol DuckEngines: AnyObject {
     /// once they are stopped. They stay stopped until `resumeMics()`.
     func pauseMics() async
     func resumeMics()
+    /// Stops another output (an earcon) that outlasted the wait.
+    func stopOtherOutput()
+    /// A cycle began (`ducking`): keep the process running (a background
+    /// task) until `cycleEnded()`, so locking mid-cycle can't suspend it
+    /// with the mics paused.
+    func cycleStarted()
+    /// The cycle is over (restored, fell back to unducked, or abandoned).
+    func cycleEnded()
+    /// Restoring `.mixWithOthers` threw: the category may still duck. The
+    /// app re-applies the session (on the chain) to get it back.
+    func restoreFailed()
 }
 
 /// Ducks the rider's music under received clips and presets in mix mode
@@ -75,8 +90,17 @@ public protocol DuckEngines: AnyObject {
 ///    then the mics resume.
 ///
 /// A PTT recording or an open command window is never interrupted: if one
-/// is live when a run starts, the run plays unducked (`bypass`), as before,
-/// and a restore waits until it is over. A category change that throws
+/// is live (or opening) when a run starts, the run plays unducked
+/// (`bypass`), as before, and a restore waits until it is over.
+///
+/// **Background.** Cycles start only with the app in front
+/// (`DuckEngines.mayDuck`); in the background or locked, runs play
+/// unducked as before. Restarting a mic in the background relies on the
+/// session staying active, and a restore deactivates it for a moment.
+/// Background ducking stays off until a device test shows a background
+/// standby / wake restart survives deactivate + activate 10 times in a
+/// row. A cycle under way when the phone locks finishes under a
+/// background task (`cycleStarted` / `cycleEnded`). A category change that throws
 /// (background, interruption) falls back to unducked playback and is
 /// logged. `yieldMic()` ends a ducked run early for a PTT press that needs
 /// the standby mic: the item in progress pauses, the session is restored,
@@ -113,12 +137,17 @@ public final class DuckCycle: AudioOutput {
         didSet {
             guard phase != oldValue else { return }
             EntercomLog.audio.notice("duck: \(String(describing: oldValue), privacy: .public) → \(String(describing: self.phase), privacy: .public)")
+            let was = Self.isCycle(oldValue)
+            if !was, isActive { engines?.cycleStarted() }
+            if was, !isActive { engines?.cycleEnded() }
         }
     }
 
     /// Whether a cycle is under way (the category may be `.duckOthers`, the
     /// mics paused).
-    public var isActive: Bool {
+    public var isActive: Bool { Self.isCycle(phase) }
+
+    private static func isCycle(_ phase: Phase) -> Bool {
         switch phase {
         case .idle, .bypass: false
         case .ducking, .ducked, .tail, .restoring, .yielding: true
@@ -214,6 +243,21 @@ public final class DuckCycle: AudioOutput {
         await chain.enqueue { [weak self] in await self?.yieldNow() }.value
     }
 
+    /// A PTT press: `yieldMic()`, then `begin` only if the press is still
+    /// held (`stillHeld`). Released meanwhile, nothing starts (nothing is
+    /// recorded or sent) and the clip plays on unducked. Returns whether
+    /// `begin` ran.
+    @discardableResult
+    public func yieldMic(stillHeld: () -> Bool, begin: () -> Void) async -> Bool {
+        await yieldMic()
+        guard stillHeld() else {
+            EntercomLog.audio.notice("duck: PTT released during the yield; nothing starts")
+            return false
+        }
+        begin()
+        return true
+    }
+
     /// A session re-apply (on the chain, every engine stopped) takes over:
     /// it sets the category and resumes the mics itself, so the cycle only
     /// forgets its state and gives its hold back. A `ducking` still queued
@@ -255,6 +299,11 @@ public final class DuckCycle: AudioOutput {
             pending = item
         case .idle:
             guard isEnabled(), let engines else { return forward(item) }
+            if !engines.mayDuck {
+                EntercomLog.audio.notice("duck: app not in front: playing unducked")
+                phase = .bypass
+                return forward(item)
+            }
             if engines.micBusy {
                 EntercomLog.audio.notice("duck: mic busy (PTT or command window): playing unducked")
                 phase = .bypass
@@ -268,6 +317,14 @@ public final class DuckCycle: AudioOutput {
 
     private func duck() async {
         guard phase == .ducking, let engines else { return }
+        if engines.micBusy || !engines.mayDuck {
+            // A command window began opening (or the app left the front)
+            // while this waited on the chain: leave the mics alone.
+            EntercomLog.audio.notice("duck: mic busy or app not in front before pausing: playing unducked")
+            guard let item = pending else { phase = .idle; return }
+            pending = nil
+            return bypass(item, micsPaused: false)
+        }
         EntercomLog.audio.notice("duck: pausing mics")
         await engines.pauseMics()
         await waitForQuiet()
@@ -292,13 +349,26 @@ public final class DuckCycle: AudioOutput {
         }
         // Ducking comes from activation: deactivate (no I/O runs) and
         // activate again under the new options.
-        try? session.deactivate(notifyOthers: false)
+        do {
+            try session.deactivate(notifyOthers: false)
+        } catch {
+            EntercomLog.audio.error("duck: deactivation failed: \(String(describing: error), privacy: .public)")
+        }
         do {
             try session.activate()
         } catch {
             EntercomLog.audio.error("duck: activation failed: \(String(describing: error), privacy: .public); playing unducked")
-            try? session.setDucking(false)
-            try? session.activate()
+            do {
+                try session.setDucking(false)
+            } catch {
+                EntercomLog.audio.error("duck: reverting to .mixWithOthers failed: \(String(describing: error), privacy: .public)")
+                engines.restoreFailed()
+            }
+            do {
+                try session.activate()
+            } catch {
+                EntercomLog.audio.error("duck: re-activation after the revert failed: \(String(describing: error), privacy: .public)")
+            }
             return bypass(item)
         }
         phase = .ducked
@@ -306,9 +376,9 @@ public final class DuckCycle: AudioOutput {
     }
 
     /// Ducking didn't happen: mics back, the run plays unducked.
-    private func bypass(_ item: Item) {
+    private func bypass(_ item: Item, micsPaused: Bool = true) {
         releaseHold()
-        engines?.resumeMics()
+        if micsPaused { engines?.resumeMics() }
         phase = .bypass
         forward(item)
     }
@@ -343,10 +413,12 @@ public final class DuckCycle: AudioOutput {
     /// Every engine is stopped: options back to mixing, the music back up,
     /// the session active again, then the mics.
     private func restoreSession() {
+        var categoryFailed = false
         do {
             try session.setDucking(false)
         } catch {
-            EntercomLog.audio.error("duck: restoring .mixWithOthers failed: \(String(describing: error), privacy: .public)")
+            EntercomLog.audio.error("duck: restoring .mixWithOthers failed: \(String(describing: error), privacy: .public); re-applying the session")
+            categoryFailed = true
         }
         do {
             try session.deactivate(notifyOthers: true)
@@ -361,6 +433,7 @@ public final class DuckCycle: AudioOutput {
         engines?.resumeMics()
         releaseHold()
         EntercomLog.audio.notice("duck: restored; mics resumed")
+        if categoryFailed { engines?.restoreFailed() }
     }
 
     private func yieldNow() async {
@@ -378,6 +451,12 @@ public final class DuckCycle: AudioOutput {
         inner.playbackDidBecomeIdle() // stops the playback engine
         await waitForQuiet()
         guard phase == .yielding else { return } // abandoned meanwhile
+        if engines?.otherOutputBusy == true {
+            // The press can't wait longer: stop the earcon rather than
+            // change the category under its engine.
+            EntercomLog.audio.notice("duck: earcon outlasted the wait; stopping it for the yield")
+            engines?.stopOtherOutput()
+        }
         restoreSession()
         if let item = pending {
             pending = nil
