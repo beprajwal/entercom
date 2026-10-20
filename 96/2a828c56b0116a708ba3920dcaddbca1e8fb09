@@ -1,0 +1,21 @@
+Android/ui/src/main/java/com/beprajwal/entercom/ui/Plates.kt
+  s_71473cd8bef31b::t_65992125d8adfe 300-301,314,322,341-343,346,353,393,401-402,409
+Android/ui/src/test/java/com/beprajwal/entercom/ui/PttPlateTest.kt
+  s_71473cd8bef31b::t_7490f128a9c8e9 126-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "962a828c56b0116a708ba3920dcaddbca1e8fb09",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
