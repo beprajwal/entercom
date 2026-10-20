@@ -31,13 +31,12 @@ import os
 @MainActor
 public final class MuteGestureTrigger: PressTrigger {
     /// The press can reach us with this app's audio setup (see the type's doc).
-    public static var isSupported: Bool {
-        #if os(macOS)
-        true
-        #else
-        false
-        #endif
-    }
+    /// **Shelved (2026-10-20):** false everywhere. On a Mac recording from the
+    /// AirPods mic, audioaccessoryd's `toggleInputMute` for our app fails with
+    /// `'what'` (2003329396) and plays the reject chime with the "cannot
+    /// control the microphone" banner — with the handler registered, and with
+    /// voice processing on. The handler never sees a press. See issue #66.
+    public static var isSupported: Bool { false }
 
     /// Accessories may report one click twice; closer presses count once.
     public static let debounce: TimeInterval = 0.35
