@@ -39,6 +39,9 @@ interface BleRadio {
 
     fun removeService()
 
+    /** Final transport teardown; release resources retained across power cycles. Idempotent. */
+    fun close() {}
+
     // Central role
 
     /** → `onConnected` / `onConnectFailed`, later `onDisconnected`. */

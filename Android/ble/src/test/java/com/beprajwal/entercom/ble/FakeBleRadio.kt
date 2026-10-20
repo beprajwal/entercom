@@ -60,6 +60,10 @@ class FakeBleRadio : BleRadio {
         calls += "removeService"
     }
 
+    override fun close() {
+        calls += "close"
+    }
+
     override fun connect(address: String) {
         calls += "connect $address"
     }

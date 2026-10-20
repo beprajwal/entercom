@@ -199,6 +199,7 @@ class BleTransport(
                 discovered.clear()
                 centralNodes.clear()
                 centrals.clear()
+                radio.close()
                 events.close()
             }
         }
