@@ -75,11 +75,16 @@ internal data class QRGeometry(val modulePx: Int, val originX: Int, val originY:
  * background (put it on [QRPlate] or another paper ground).
  */
 @Composable
-fun QRCanvas(modules: QRModules, modifier: Modifier = Modifier, ink: Color = FieldRadio.colors.paperInk) {
+fun QRCanvas(
+    modules: QRModules,
+    modifier: Modifier = Modifier,
+    description: String = "Loop invite QR code",
+    ink: Color = FieldRadio.colors.paperInk,
+) {
     Canvas(
         modifier
             .aspectRatio(1f)
-            .semantics { contentDescription = "Loop invite QR code" },
+            .semantics { contentDescription = description },
     ) {
         val g = QRGeometry.fit(modules.size, size.width, size.height)
         val m = g.modulePx.toFloat()
@@ -113,6 +118,7 @@ fun QRPlate(
     code: String? = null,
     status: String? = null,
     fillHeight: Boolean = true,
+    description: String = "Loop invite QR code",
 ) {
     val c = FieldRadio.colors
     Column(
@@ -123,7 +129,7 @@ fun QRPlate(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(if (fillHeight) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            QRCanvas(modules, ink = c.paperInk)
+            QRCanvas(modules, description = description, ink = c.paperInk)
         }
         if (code != null) {
             RadioText(code, style = FieldRadioType.machine(28, tracking = 2f), color = c.paperInk, textAlign = TextAlign.Center, minScale = 0.6f)

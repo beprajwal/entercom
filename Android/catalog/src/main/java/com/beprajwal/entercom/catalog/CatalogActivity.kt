@@ -1,6 +1,7 @@
 package com.beprajwal.entercom.catalog
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -11,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.beprajwal.entercom.ui.Appearance
 import com.beprajwal.entercom.ui.FieldRadioTheme
@@ -24,44 +26,61 @@ import com.beprajwal.entercom.ui.colorsFor
  *         --es page talk --es state hold --es appearance light
  */
 class CatalogActivity : ComponentActivity() {
-    private var route by mutableStateOf(Route())
-    private var appearance by mutableStateOf(Appearance.System)
+    /** The latest launch intent's request, applied once by the composition. */
+    private var request by mutableStateOf<Request?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        read(intent)
+        // A restored activity keeps its saved page; only a fresh launch reads the intent.
+        if (savedInstanceState == null) request = Request.from(intent)
         setContent {
+            var page by rememberSaveable { mutableStateOf(Page.Index) }
+            var state by rememberSaveable { mutableStateOf("") }
+            var appearance by rememberSaveable { mutableStateOf(Appearance.System) }
+            LaunchedEffect(request) {
+                request?.let { r ->
+                    r.appearance?.let { appearance = it }
+                    r.page?.let { page = it; state = r.state }
+                    request = null
+                }
+            }
             val colors = colorsFor(appearance)
             LaunchedEffect(colors.isDark) {
                 // Status and gesture bar icons follow the chassis, not the phone.
                 val bars = if (colors.isDark) {
-                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
-                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 }
                 enableEdgeToEdge(bars, bars)
             }
             FieldRadioTheme(appearance) {
-                BackHandler(enabled = route.page != Page.Index) { route = Route() }
-                Catalog(route, appearance, onAppearance = { appearance = it }, onRoute = { route = it })
+                BackHandler(enabled = page != Page.Index) { page = Page.Index; state = "" }
+                Catalog(
+                    Route(page, state),
+                    appearance,
+                    onAppearance = { appearance = it },
+                    onRoute = { page = it.page; state = it.state },
+                )
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        read(intent)
+        request = Request.from(intent)
     }
+}
 
-    private fun read(intent: Intent) {
-        intent.getStringExtra("appearance")?.let { a ->
-            Appearance.entries.firstOrNull { it.name.equals(a, ignoreCase = true) }?.let { appearance = it }
-        }
-        intent.getStringExtra("page")?.let { p ->
-            Page.entries.firstOrNull { it.name.equals(p, ignoreCase = true) }?.let {
-                route = Route(it, intent.getStringExtra("state") ?: "")
-            }
-        }
+/** `--es page / state / appearance` from a launch intent. */
+private data class Request(val page: Page?, val state: String, val appearance: Appearance?) {
+    companion object {
+        fun from(intent: Intent) = Request(
+            page = intent.getStringExtra("page")?.let { p -> Page.entries.firstOrNull { it.name.equals(p, ignoreCase = true) } },
+            state = intent.getStringExtra("state") ?: "",
+            appearance = intent.getStringExtra("appearance")?.let { a -> Appearance.entries.firstOrNull { it.name.equals(a, ignoreCase = true) } },
+        )
     }
 }
 

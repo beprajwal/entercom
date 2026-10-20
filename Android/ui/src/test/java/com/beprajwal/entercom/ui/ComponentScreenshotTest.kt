@@ -63,7 +63,7 @@ class ComponentScreenshotTest(private val appearance: Appearance) {
         }
         rule.onRoot().captureRoboImage(
             "src/test/screenshots/${name}_${appearance.name.lowercase()}.png",
-            // Up to 1 % of pixels may move: anti-aliasing differs a little between hosts (macOS / Linux CI).
+            // Up to 1 % of pixels may move: anti-aliasing shifts a little between macOS / JDK versions.
             roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f)),
         )
     }

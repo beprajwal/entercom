@@ -37,9 +37,13 @@ android {
             all {
                 // Screenshot goldens live in src/test/screenshots. `./gradlew :ui:check`
                 // compares against them; -Proborazzi.record=true rewrites them.
+                // They are recorded on macOS, and Robolectric's native text
+                // rasterisation differs per host OS, so elsewhere (Linux CI) the
+                // screenshot tests only render: neither record nor verify runs.
                 val record = providers.gradleProperty("roborazzi.record").orNull == "true"
+                val mac = System.getProperty("os.name").startsWith("Mac")
                 it.systemProperty("roborazzi.test.record", record.toString())
-                it.systemProperty("roborazzi.test.verify", (!record).toString())
+                it.systemProperty("roborazzi.test.verify", (!record && mac).toString())
                 it.inputs.dir("src/test/screenshots")
             }
         }
@@ -57,8 +61,6 @@ dependencies {
     api(compose)
     api("androidx.compose.foundation:foundation")
     api("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation(compose)
     testImplementation("junit:junit:4.13.2")

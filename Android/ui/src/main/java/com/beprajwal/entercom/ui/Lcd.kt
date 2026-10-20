@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -120,7 +123,8 @@ fun LCDReadout(vararg lines: String, modifier: Modifier = Modifier) {
 /**
  * Text entry on the LCD glass (iOS `LCDField`): 64 dp tall (glove target),
  * Fragment Mono 17 in LCD amber, placeholder at 45 %, caps keyboard, no
- * autocorrect. [isError] turns the bezel orange.
+ * autocorrect. [isError] turns the bezel orange. Pass the [label] of the
+ * SectionLabel above it ("LOOP NAME") so TalkBack names the field.
  */
 @Composable
 fun LCDField(
@@ -128,6 +132,7 @@ fun LCDField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "",
+    label: String? = null,
     isError: Boolean = false,
     enabled: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
@@ -150,7 +155,18 @@ fun LCDField(
             imeAction = imeAction,
         ),
         keyboardActions = KeyboardActions(onDone = onDone?.let { { it() } }),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (label != null) {
+                    Modifier.semantics {
+                        contentDescription = label
+                        if (isError) this.error("$label is not valid")
+                    }
+                } else {
+                    Modifier
+                },
+            ),
         decorationBox = { inner ->
             Box(
                 Modifier

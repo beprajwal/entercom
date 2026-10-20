@@ -31,6 +31,12 @@ val ChakraPetch = FontFamily(
 val FragmentMono = FontFamily(Font(R.font.fragment_mono_regular, FontWeight.Normal))
 
 /**
+ * iOS tracking in points, as em of the font size: the same at the design
+ * size, and it shrinks with the text when a label autosizes to fit.
+ */
+private fun tracking(points: Float, size: Int) = (points / size).em
+
+/**
  * The type scale. Line height is the font's own (as on iOS). Sizes and tracking are the iOS points (`Theme.operatorFont`,
  * `.tracking`), one pt = one sp.
  */
@@ -40,7 +46,7 @@ object FieldRadioType {
         fontFamily = ChakraPetch,
         fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold,
         fontSize = size.sp,
-        letterSpacing = tracking.sp,
+        letterSpacing = tracking(tracking, size),
     )
 
     /** `Theme.machineFont(size)`. */
@@ -48,7 +54,7 @@ object FieldRadioType {
         fontFamily = FragmentMono,
         fontWeight = FontWeight.Normal,
         fontSize = size.sp,
-        letterSpacing = tracking.sp,
+        letterSpacing = tracking(tracking, size),
     )
 
     /** Plate label: Chakra 17 bold +3 (PlateButtonStyle). */
@@ -96,6 +102,8 @@ object Spacing {
     val rosterGap: Dp = 8.dp
     /** Minimum height of anything pressable (glove target). */
     val target: Dp = 64.dp
+    /** Smallest touch target for a control drawn smaller (the 44 dp header plates). */
+    val minTouch: Dp = 48.dp
     /** Header plates (BACK, LOOPS). */
     val headerPlate: Dp = 44.dp
     /** How far a plate travels when pressed, and its base edge. */
