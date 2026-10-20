@@ -1,0 +1,19 @@
+Entercom/Packages/EntercomKit/Sources/EntercomListen/MuteGestureTrigger.swift
+  s_cc7d6cfac4ebeb::t_09c7a9d9e05158 34-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "042081a67f78197e0a16c808b64c045986458079",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
