@@ -9,12 +9,20 @@
 #   push:
 #     tags: ["v*"]
 #
-#   Android  signed release APK (keystore from the ANDROID_* secrets), sideload with adb
+#   Android  signed release APK, sideload with adb. The real keystore (the
+#            ANDROID_* secrets of the android-release environment, which only
+#            v* tags may deploy to) is used only when publishing; a dry run
+#            signs with a throwaway keystore made in the job, so branch code
+#            never sees the production key.
 #   macOS    ad-hoc signed Entercom.app zip (no paid Apple account: no Developer ID, no notarization)
 #   iOS      no IPA (unsignable without a paid account): the notes say how to build from source
 #
 # Versions: the marketing version / versionName come from the tag (v1.2.0 ->
-# 1.2.0), the build number / versionCode from this workflow's run number.
+# 1.2.0), the build number / versionCode from this workflow's run number
+# plus BUILD_NUMBER_OFFSET. Android refuses to update an app to a lower
+# versionCode, so the build number must only grow: run_number restarts at 1
+# if this workflow is ever deleted and recreated (or renamed to a new file),
+# so then set BUILD_NUMBER_OFFSET to at least the last released build number.
 #
 # Run it by hand (workflow_dispatch) for a dry run: everything is built and
 # uploaded as workflow artifacts, nothing is published. Until Android/ exists
@@ -40,6 +48,10 @@ env:
   XCODE_APP: /Applications/Xcode_26.6.app
   XCODEGEN_VERSION: 2.45.4
   XCODEGEN_SHA256: 090ec29491aad50aec10631bf6e62253fed733c50f3aab0f5ffc86bc170bdbef
+  BUILD_NUMBER_OFFSET: 0 # only ever raise it; see the header
+  # SHA-256 of the release certificate (~/.entercom-release/entercom-release.jks);
+  # a published APK must carry exactly this signer.
+  RELEASE_CERT_SHA256: e97c1b6efb55e1646d3d4579c0881413779ddfd034e64b589d377462188bac24
 
 jobs:
   meta:
@@ -69,6 +81,7 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
+          build=$((RUN_NUMBER + BUILD_NUMBER_OFFSET))
           # A run on a v* tag (pushed, or dispatched with --ref vX.Y.Z) publishes.
           if [[ "$REF" == refs/tags/v* ]]; then
             tag="$REF_NAME"; version="${tag#v}"; publish=true
@@ -77,6 +90,9 @@ jobs:
           fi
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
             echo "::error::'$version' is not x.y.z or x.y.z-suffix"; exit 1
+          fi
+          if [[ "$publish" == true ]] && ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$tag (${GITHUB_SHA:0:7}) is not on main; release only commits that are on main"; exit 1
           fi
           marketing="${version%%-*}" # Apple's CFBundleShortVersionString takes digits and dots only
           if [[ -d Android ]]; then
@@ -89,12 +105,12 @@ jobs:
           {
             echo "version=$version"
             echo "marketing=$marketing"
-            echo "build=$RUN_NUMBER"
+            echo "build=$build"
             echo "tag=$tag"
             echo "publish=$publish"
             echo "android-dir=$android_dir"
           } >> "$GITHUB_OUTPUT"
-          echo "version=$version marketing=$marketing build=$RUN_NUMBER publish=$publish android=${android_dir:-none}"
+          echo "version=$version marketing=$marketing build=$build publish=$publish android=${android_dir:-none}"
 
       - name: Release notes
         env:
@@ -120,6 +136,9 @@ jobs:
     if: needs.meta.outputs.android-dir != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The production signing secrets live in this environment, which only v*
+    # tags may use. Dry runs run without it and get no secrets at all.
+    environment: ${{ needs.meta.outputs.publish == 'true' && 'android-release' || '' }}
     defaults:
       run:
         working-directory: ${{ needs.meta.outputs.android-dir }}
@@ -135,30 +154,41 @@ jobs:
         with:
           cache-read-only: true
 
-      - name: Decode keystore
-        env:
-          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-        run: |
-          set -euo pipefail
-          [[ -n "$ANDROID_KEYSTORE_B64" ]] || { echo "::error::secret ANDROID_KEYSTORE_B64 is not set"; exit 1; }
-          umask 077
-          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
-
       - name: Assemble release
         env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PUBLISH: ${{ needs.meta.outputs.publish }}
+          RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ENTERCOM_VERSION_NAME: ${{ needs.meta.outputs.version }}
           ENTERCOM_VERSION_CODE: ${{ needs.meta.outputs.build }}
-        run: ./gradlew --init-script "$GITHUB_WORKSPACE/scripts/android/release.init.gradle" assembleRelease --stacktrace
+        run: |
+          set -euo pipefail
+          umask 077
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          if [[ "$PUBLISH" == true ]]; then
+            for v in RELEASE_KEYSTORE_B64 RELEASE_KEYSTORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+              [[ -n "${!v}" ]] || { echo "::error::android-release environment secret ${v/RELEASE_/ANDROID_} is not set"; exit 1; }
+            done
+            printf '%s' "$RELEASE_KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+            export ANDROID_KEYSTORE_PASSWORD="$RELEASE_KEYSTORE_PASSWORD" ANDROID_KEY_ALIAS="$RELEASE_KEY_ALIAS" ANDROID_KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
+          else
+            # Dry run: a throwaway key, so code from any branch never runs next to the real one.
+            pw="$(openssl rand -hex 24)"
+            echo "::add-mask::$pw"
+            keytool -genkeypair -keystore "$ANDROID_KEYSTORE_PATH" -storetype PKCS12 -alias dryrun \
+              -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Entercom dry run" \
+              -storepass "$pw" -keypass "$pw" >/dev/null 2>&1
+            export ANDROID_KEYSTORE_PASSWORD="$pw" ANDROID_KEY_ALIAS=dryrun ANDROID_KEY_PASSWORD="$pw"
+          fi
+          ./gradlew --no-daemon --init-script "$GITHUB_WORKSPACE/scripts/android/release.init.gradle" assembleRelease --stacktrace
 
       - name: Verify signature and version
-        id: apk
         env:
           VERSION: ${{ needs.meta.outputs.version }}
           BUILD: ${{ needs.meta.outputs.build }}
+          PUBLISH: ${{ needs.meta.outputs.publish }}
         run: |
           set -euo pipefail
           mapfile -t apks < <(find . -path '*/build/outputs/apk/release/*.apk' -not -path './build/*')
@@ -167,11 +197,15 @@ jobs:
           certs="$("$bt/apksigner" verify --print-certs "${apks[0]}")"
           echo "$certs" | grep -E 'DN|SHA-256'
           if grep -q 'CN=Android Debug' <<<"$certs"; then echo "::error::APK is debug-signed"; exit 1; fi
+          if [[ "$PUBLISH" == true ]] && ! grep -q "SHA-256 digest: $RELEASE_CERT_SHA256" <<<"$certs"; then
+            echo "::error::APK is not signed with the release certificate"; exit 1
+          fi
           badging="$("$bt/aapt2" dump badging "${apks[0]}" | head -1)"
           echo "$badging"
           grep -q "versionCode='$BUILD' versionName='$VERSION'" <<<"$badging" || { echo "::error::APK version is not $VERSION ($BUILD)"; exit 1; }
+          suffix=""; [[ "$PUBLISH" == true ]] || suffix="-dryrun"
           mkdir -p "$RUNNER_TEMP/out"
-          cp "${apks[0]}" "$RUNNER_TEMP/out/entercom-android-$VERSION.apk"
+          cp "${apks[0]}" "$RUNNER_TEMP/out/entercom-android-$VERSION$suffix.apk"
 
       - name: Remove keystore
         if: always()
