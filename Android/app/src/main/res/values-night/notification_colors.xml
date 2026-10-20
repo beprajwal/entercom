@@ -1,0 +1,10 @@
+<resources>
+    <color name="notification_surface">#39422F</color>
+    <color name="notification_ink">#E6DFC8</color>
+    <color name="notification_key">#4C5740</color>
+    <color name="notification_primary">#CF9B3A</color>
+    <color name="notification_lcd">#181510</color>
+    <color name="notification_lcd_ink">#E2A83D</color>
+    <color name="notification_urgent">#BF4F24</color>
+    <color name="notification_urgent_ink">#E6DFC8</color>
+</resources>
