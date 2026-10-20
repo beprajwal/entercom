@@ -71,10 +71,12 @@ class OpusCodecDeviceTest {
         val decodeNs = System.nanoTime() - decodeStart
         Log.i("EntercomOpus", "10s encode=${encodeNs / 1_000_000}ms decode=${decodeNs / 1_000_000}ms bytes=${packets.sumOf { it.size }}")
         assertPackets(packets)
-        assertTrue(packets.sumOf { it.size } in 8_000..12_000)
+        assertTrue("ten-second packet count: ${packets.size}", packets.size in 498..502)
+        // Scale the one-second 600..1,600 B VBR tolerance; a steady tone compresses below 10 KB.
+        assertTrue("ten-second bytes: ${packets.sumOf { it.size }}", packets.sumOf { it.size } in 6_000..16_000)
+        assertDecoded("tone440", decoded, source.size, Signals.rms(source))
         assertTrue("encode ${encodeNs / 1_000_000}ms", encodeNs < 1_000_000_000)
         assertTrue("decode ${decodeNs / 1_000_000}ms", decodeNs < 1_000_000_000)
-        assertTrue(absDifference(decoded.size, source.size) <= 320)
     }
 
     @Test fun writesAndroidFixture() {
