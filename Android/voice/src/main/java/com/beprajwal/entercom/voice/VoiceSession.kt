@@ -24,6 +24,7 @@ class VoiceSession(
     private var loopEpoch:Long?=null
     private var ourNode:NodeId?=null
     private var closed=false
+    private var members=emptySet<NodeId>()
     val pendingCount:Int get()=pending.size
     init {require(maxPayload in 4..Envelope.MAX_PAYLOAD)}
     fun startLoop(epoch:Long,node:NodeId) {
@@ -101,9 +102,24 @@ class VoiceSession(
             require(VoiceClip(packets=owned).encoded().size<=maxPayload){"VOICE PAYLOAD TOO LARGE"}
             val result=broadcastVoice(owned)
             currentCoroutineContext().ensureActive()
-            if(!closed&&generation==token&&loopEpoch==epoch){onSent(owned.size,result);if(!closed&&generation==token&&loopEpoch==epoch)earcons.play(Earcon.Sent)}
+            if(!closed&&generation==token&&loopEpoch==epoch){onSent(owned.size,result);if(!closed&&generation==token&&loopEpoch==epoch&&result.delivered==0)earcons.play(Earcon.Error)}
         }catch(cancelled:CancellationException){throw cancelled}
-        catch(error:Exception){if(!closed&&generation==token)onError(error.message?:"VOICE SEND FAILED")}
+        catch(error:Exception){if(!closed&&generation==token){
+            onError(error.message?:"VOICE SEND FAILED")
+            if(!closed&&generation==token)earcons.play(Earcon.Error)
+        }}
+    }
+    fun presetResult(result:BroadcastResult?) {
+        if(!closed&&loopEpoch!=null)earcons.play(if(result!=null&&result.delivered>0)Earcon.Sent else Earcon.Error)
+    }
+    fun rosterChanged(nodes:Set<NodeId>) {
+        if(closed||loopEpoch==null)return
+        val next=nodes.filterTo(linkedSetOf()){it!=ourNode}
+        val joined=next-members;val lost=members-next
+        members=next
+        val token=generation
+        if(joined.isNotEmpty())earcons.play(Earcon.MemberJoin)
+        if(!closed&&generation==token&&lost.isNotEmpty())earcons.play(Earcon.MemberLost)
     }
     fun focusChanged(change:FocusChange,onRecordingInterrupted:()->Unit={}) {
         if(closed||loopEpoch==null)return
@@ -116,7 +132,7 @@ class VoiceSession(
         }
     }
     fun stop(){val token=++generation;reset(token)}
-    private fun reset(token:Long){loopEpoch=null;ourNode=null;worker?.cancel();worker=null;pending.clear();pendingBytes=0
+    private fun reset(token:Long){members=emptySet();loopEpoch=null;ourNode=null;worker?.cancel();worker=null;pending.clear();pendingBytes=0
         cancelRecording();if(generation!=token)return
         queue.permanentFocusLoss();if(generation!=token)return
         earcons.stop()

@@ -20,11 +20,12 @@ class VoiceSessionTest {
             }
         }
         val queue=PlaybackQueue(output)
+        val playedCues=mutableListOf<Earcon>()
         var cuePlays=0
         var onSentHook:()->Unit={}
         var onCancelHook:()->Unit={}
         val cues=EarconPlayer(object:EarconOutput {
-            override fun play(samples:FloatArray,onComplete:(PlaybackOutcome)->Unit){cuePlays++;onComplete(PlaybackOutcome.NaturalEnd)}
+            override fun play(samples:FloatArray,onComplete:(PlaybackOutcome)->Unit){cuePlays++;playedCues+=Earcon.entries.first{EarconSynth.samples(it).contentEquals(samples)};onComplete(PlaybackOutcome.NaturalEnd)}
             override fun stop(){}
         })
         var broadcasts=0;var failSend=false;val sent=mutableListOf<BroadcastResult>();var cancelled=0
@@ -116,6 +117,24 @@ class VoiceSessionTest {
         session.close();runCurrent();assertTrue(cleaning.isCompleted)
         val waiting=async{session.awaitClosed()};runCurrent();assertFalse(waiting.isCompleted)
         release.complete(Unit);runCurrent();waiting.await()
+    }
+
+    @Test fun presetCueMatchesActualTransportAcceptanceAndNeverInventsSuccess()=runTest {
+        val r=Rig(this);r.start()
+        r.session.presetResult(BroadcastResult(1u,2,1));r.session.presetResult(BroadcastResult(2u,0,0));r.session.presetResult(null)
+        assertEquals(listOf(Earcon.Sent,Earcon.Error,Earcon.Error),r.playedCues)
+        r.session.stop();r.session.presetResult(BroadcastResult(3u,1,1));assertEquals(3,r.playedCues.size);r.session.close()
+    }
+    @Test fun membershipCuesFollowSetChangesRatherThanRepeatedPresence()=runTest {
+        val r=Rig(this);r.start();r.session.rosterChanged(setOf(NodeId(1u),NodeId(2u)))
+        r.session.rosterChanged(setOf(NodeId(2u)));r.session.rosterChanged(setOf(NodeId(2u),NodeId(3u)))
+        r.session.rosterChanged(setOf(NodeId(3u)))
+        assertEquals(listOf(Earcon.MemberJoin,Earcon.MemberJoin,Earcon.MemberLost),r.playedCues);r.session.close()
+    }
+    @Test fun ownClipDoesNotPlayPresetSentAndZeroDeliveryOrFailurePlaysError()=runTest {
+        val r=Rig(this);r.start();r.session.sendRecorded(1,listOf(byteArrayOf(0x48)))
+        r.failSend=true;r.session.sendRecorded(1,listOf(byteArrayOf(0x48)))
+        assertEquals(listOf(Earcon.Error,Earcon.Error),r.playedCues);r.session.close()
     }
 
 }
