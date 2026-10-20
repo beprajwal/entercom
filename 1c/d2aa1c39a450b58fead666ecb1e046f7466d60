@@ -1,0 +1,63 @@
+Entercom/Config/Entercom-iOS.entitlements
+  s_cc7d6cfac4ebeb::t_933d5d9b8f34df 7
+Entercom/Config/EntercomMac.entitlements
+  s_cc7d6cfac4ebeb::t_69f637ce2424ef 17
+Entercom/Config/EntercomWidgets.entitlements
+  s_cc7d6cfac4ebeb::t_38196134582301 7
+Entercom/Entercom.xcodeproj/project.pbxproj
+  s_cc7d6cfac4ebeb::t_5bfd2bc55899e2 557,580,665,687,709,732
+Entercom/Packages/EntercomKit/Sources/EntercomBLE/BLERestoration.swift
+  s_cc7d6cfac4ebeb::t_e55c591463a59d 27-28
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Log.swift
+  s_cc7d6cfac4ebeb::t_51b074dc78643e 4,8
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/ControlState.swift
+  s_cc7d6cfac4ebeb::t_2d70197231c5ad 92
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/LockedIntentRouter.swift
+  s_cc7d6cfac4ebeb::t_3a96dc0244f328 79
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/LoopStore.swift
+  s_cc7d6cfac4ebeb::t_bf1f420d3a40a4 95
+Entercom/Packages/EntercomKit/Tests/EntercomBLETests/BLERestorationTests.swift
+  s_cc7d6cfac4ebeb::t_584fc23c7a3217 31-32
+Entercom/Packages/EntercomKit/Tests/EntercomLockedTests/LockedSurfacesTests.swift
+  s_cc7d6cfac4ebeb::t_01d58c24c361f9 244
+Entercom/Packages/EntercomKit/Tests/EntercomLoopTests/LoopStoreTests.swift
+  s_cc7d6cfac4ebeb::t_5c6811af805d04 531
+Entercom/Shared/LockedIntents.swift
+  s_cc7d6cfac4ebeb::t_a0aa3e30741b14 116-117
+Entercom/project.yml
+  s_cc7d6cfac4ebeb::t_651fa5bd6d7459 3,15,49,102,106,154
+SPIKE-03-wake-word.md
+  s_cc7d6cfac4ebeb::t_ed0e90a75387a4 46
+docs/superpowers/plans/2026-07-04-spike-02-wifi-aware.md
+  s_cc7d6cfac4ebeb::t_738bc277bb1cd3 20
+docs/superpowers/plans/2026-07-05-spike-01-ble.md
+  s_cc7d6cfac4ebeb::t_6829c8e0702131 180,201
+docs/superpowers/plans/2026-10-19-walkie-talkie.md
+  s_cc7d6cfac4ebeb::t_0d83d7644bb785 327,350,383,2815,2827,3543
+docs/superpowers/specs/2026-10-20-m4-locked-design.md
+  s_cc7d6cfac4ebeb::t_3a2753d2bd1df3 142,149,178
+spikes/BLEProbe/BLEProbe.xcodeproj/project.pbxproj
+  s_cc7d6cfac4ebeb::t_ee0bb59cec34c6 158,177
+spikes/BLEProbe/project.yml
+  s_cc7d6cfac4ebeb::t_f60d5f5d9f18c5 3,32,34-35
+spikes/WakeProbe/WakeProbe.xcodeproj/project.pbxproj
+  s_cc7d6cfac4ebeb::t_f069bd6b1d4bfd 254,273
+spikes/WakeProbe/project.yml
+  s_cc7d6cfac4ebeb::t_cd668709670533 3,26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1cd2aa1c39a450b58fead666ecb1e046f7466d60",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
