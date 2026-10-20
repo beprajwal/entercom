@@ -84,7 +84,7 @@ class ComponentBehaviourTest {
     @Test fun pttDisabledIgnoresTouches() {
         val events = mutableListOf<String>()
         rule.setContent { FieldRadioTheme { PttPlate(PttState.Disabled(), onPress = { events += "down" }, onRelease = { events += "up" }) } }
-        rule.onNodeWithText("NO PEERS").assertIsDisplayed()
+        rule.onNodeWithText("NO MEMBERS").assertIsDisplayed()
         rule.onNode(hasRole(Role.Button)).assertIsNotEnabled().performTouchInput { down(center); up() }
         assertTrue(events.isEmpty())
     }
@@ -125,7 +125,7 @@ class ComponentBehaviourTest {
         rule.onNodeWithText("JO", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("Signal 3 of 4", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("2 hops", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithText("NO PEERS").assertIsDisplayed()
+        rule.onNodeWithText("NO MEMBERS").assertIsDisplayed()
     }
 
     @Test fun optionRowSelects() {
