@@ -113,4 +113,32 @@ class SettingsControllerTest {
         assertEquals(0,store.writes);assertTrue(runtime.applied.isEmpty())
     }
 
+    @Test fun explicitRetryCallbackRunsOnceAfterSuccessfulNoopWithoutReapplyingOtherSettings()=runTest {
+        val store=Store();val runtime=Runtime();val controller=SettingsController(backgroundScope,store,runtime)
+        val completed=mutableListOf<OperatorPreferences>()
+        controller.setMicStandby(false){completed+=it};runCurrent()
+        assertEquals(listOf(store.preferences.value),completed);assertEquals(0,store.writes);assertTrue(runtime.applied.isEmpty())
+        controller.setMicStandby(true){assertFalse(controller.state.value.saving);assertEquals(store.preferences.value,it);completed+=it};runCurrent()
+        assertEquals(2,completed.size);assertTrue(completed.last().micStandby);assertEquals(1,store.writes)
+        controller.close()
+    }
+    @Test fun failedPersistenceNeverAdmitsMicrophoneAfterCommitCallback()=runTest {
+        val store=Store().also{it.fail=true};val runtime=Runtime();val controller=SettingsController(backgroundScope,store,runtime)
+        var completed=0;controller.setMicStandby(true){completed++};runCurrent()
+        assertEquals(0,completed);assertFalse(controller.state.value.preferences.micStandby);controller.close()
+    }
+    @Test fun runtimeReentrantClosePreventsPendingAdmissionCallback()=runTest {
+        val store=Store();lateinit var controller:SettingsController;var completed=0
+        val runtime=object:SettingsRuntime{override fun apply(preferences:OperatorPreferences){controller.close()}}
+        controller=SettingsController(backgroundScope,store,runtime)
+        controller.setMicStandby(true){completed++};runCurrent()
+        assertTrue(store.preferences.value.micStandby);assertEquals(0,completed)
+    }
+    @Test fun admissionFailureKeepsDurableRequestedSettingAndReportsErrorInsteadOfCrashingOwner()=runTest {
+        val store=Store();val runtime=Runtime();val controller=SettingsController(backgroundScope,store,runtime)
+        controller.setMicStandby(true){throw SecurityException("MIC DENIED")};runCurrent()
+        assertTrue(store.preferences.value.micStandby);assertEquals("SETTINGS SAVED · MIC DENIED",controller.state.value.error)
+        controller.close()
+    }
+
 }
