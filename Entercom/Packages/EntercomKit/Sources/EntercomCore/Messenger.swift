@@ -171,9 +171,12 @@ public struct BroadcastResult: Sendable, Equatable {
 /// undone and the catch-up runs again behind our answer — or, if a
 /// catch-up to that link is still running, once it ends (one running, at
 /// most one queued). A back-off resend on a verified, unconfirmed link does
-/// the same: the peer hasn't verified us, so it dropped what we sent. A
-/// one-way link's cost stays bounded by the answer rate limit and the
-/// back-off schedule. Claims are kept only for stored messages,
+/// the same: the peer hasn't verified us, so it dropped what we sent. To
+/// save airtime, while our retry task runs on a link its peer hasn't
+/// confirmed, an answer only undoes claims and marks a catch-up due; it
+/// starts at our next back-off resend, when the peer confirms, or when the
+/// task ends. A one-way link thus costs about one catch-up per back-off
+/// resend. Claims are kept only for stored messages,
 /// at most as many as the store holds.
 ///
 /// **Freshness.** A sealer rejects authentic frames older than its window
@@ -369,6 +372,14 @@ public actor Messenger {
     /// Each link's hello retry task (see "Hello retry"), cancelled on
     /// linkDown, a new linkUp, or stop.
     private var helloRetryTasks: [LinkID: Task<Void, Never>] = [:]
+    /// Links whose hello retry task is running and whose peer hasn't
+    /// confirmed them, by generation. Answers then only undo claims: the
+    /// catch-up waits for our next back-off resend, the peer confirming, or
+    /// the task ending — one catch-up per resend, not per answer as well.
+    private var deferCatchUps: [LinkID: UInt64] = [:]
+    /// A hello was answered (claims undone) while catch-ups were deferred:
+    /// one is due when the deferral ends, by generation.
+    private var catchUpDue: [LinkID: UInt64] = [:]
     /// The link generation each running catch-up replay serves.
     private var replaying: [LinkID: UInt64] = [:]
     /// A hello was answered during that link's running catch-up (claims
@@ -611,6 +622,8 @@ public actor Messenger {
             peerConfirmed.remove(info.id)
             helloRetryTasks.removeValue(forKey: info.id)?.cancel()
             replayAgain[info.id] = nil
+            deferCatchUps[info.id] = nil
+            catchUpDue[info.id] = nil
             if sealer != nil {
                 // Sealed: the radio's name for the peer is only a claim. The
                 // link joins `peers` when that node's hello opens on it.
@@ -655,6 +668,8 @@ public actor Messenger {
             helloRetryTasks.removeValue(forKey: id)?.cancel()
             replayAgain[id] = nil
             replaying[id] = nil
+            deferCatchUps[id] = nil
+            catchUpDue[id] = nil
             if unverified.removeValue(forKey: id) != nil {
                 linkGenerations[id] = nil
                 hellos[id] = nil
@@ -714,7 +729,9 @@ public actor Messenger {
             payload = raw.payload
         }
         // Authentic and not a hello: the peer has verified this link.
-        if raw.rawType != MessageType.hello.rawValue { peerConfirmed.insert(link) }
+        if raw.rawType != MessageType.hello.rawValue, peerConfirmed.insert(link).inserted {
+            stopDeferringCatchUps(on: link)
+        }
         let now = monotonicSeconds()
         let reliable = MessageType(rawValue: raw.rawType)?.isReliable == true
         let originAge = originAge(of: raw)
@@ -775,6 +792,7 @@ public actor Messenger {
         switch envelope.type {
         case .hello:
             let node: NodeID, name: String
+            var answered = false // a hello on a link already verified for its node
             if sealer != nil {
                 guard let hello = try? Hello.decode(bound: envelope.payload) else {
                     droppedFrames += 1
@@ -788,9 +806,8 @@ public actor Messenger {
                     return
                 }
                 (node, name) = (envelope.senderId, hello.name)
-                if peers[link]?.nodeId == node, unverified[link] == nil {
-                    answerHello(on: link, from: node, now: now)
-                }
+                answered = peers[link]?.nodeId == node && unverified[link] == nil
+                if answered { answerHello(on: link, from: node, now: now) }
                 if let radioNamed = unverified.removeValue(forKey: link) {
                     EntercomLog.messenger.notice(
                         "verified \(link.raw, privacy: .public) node \(node.description, privacy: .public)"
@@ -826,7 +843,11 @@ public actor Messenger {
             // Link-local by definition (sent with ttl 1), so always one hop.
             roster.heard(node: envelope.senderId, name: name, hops: 1, at: now)
             publishRosterIfChanged()
-            startReplay(to: link, peer: node, now: now)
+            // Answered while deferring: `answerHello` marked the catch-up due.
+            let deferring = deferCatchUps[link].map { $0 == linkGenerations[link] } ?? false
+            if !(answered && deferring) {
+                startReplay(to: link, peer: node, now: now)
+            }
             return // never forwarded
         case .presence:
             guard let presence = try? Presence.decode(envelope.payload) else {
@@ -1048,6 +1069,8 @@ public actor Messenger {
         guard !msgIds.isEmpty else { return }
         let hello = hellos[link]
         replaying[link] = generation
+        replayAgain[link] = nil // this catch-up covers any queued or due one
+        catchUpDue[link] = nil
         catchUpsStarted += 1
         pendingTasks += 1
         Task {
@@ -1200,6 +1223,7 @@ public actor Messenger {
         let sleeper = self.sleeper
         let waits = Self.helloRetryWaits(interval: interval)
         helloRetryTasks[link]?.cancel()
+        deferCatchUps[link] = generation
         pendingTasks += 1
         helloRetryTasks[link] = Task { [weak self] in
             var elapsed = Duration.zero
@@ -1223,7 +1247,10 @@ public actor Messenger {
     /// `link`'s retry task sent its last resend, `elapsed` after it started.
     private func helloRetriesEnded(on link: LinkID, after elapsed: Duration, generation: UInt64) {
         EntercomLog.messenger.notice("hello gave up \(link.raw, privacy: .public) after \(elapsed, privacy: .public)")
-        if linkGenerations[link] == generation { helloRetryTasks[link] = nil }
+        if linkGenerations[link] == generation {
+            helloRetryTasks[link] = nil
+            stopDeferringCatchUps(on: link)
+        }
         taskFinished()
     }
 
@@ -1236,6 +1263,7 @@ public actor Messenger {
         if verified {
             guard peers[link] != nil, !peerConfirmed.contains(link) else {
                 helloRetryTasks[link] = nil // confirmed: this task is done
+                stopDeferringCatchUps(on: link)
                 return false
             }
             guard backoff else { return true }
@@ -1251,6 +1279,8 @@ public actor Messenger {
         let now = monotonicSeconds()
         peerDroppedOurFrames(on: link, node: node, now: now)
         let previous = hellos[link]
+        // Not counted in `pendingTasks`: safe only because the retry task
+        // running this (counted) awaits it below before it can finish.
         let hello = Task {
             await previous?.value
             await self.sendHello(to: link, recipient: recipient)
@@ -1260,6 +1290,20 @@ public actor Messenger {
         startReplay(to: link, peer: node, now: now)
         await hello.value
         return true
+    }
+
+    /// `link`'s peer confirmed it, or its retry task ended: a catch-up
+    /// deferred meanwhile (see `deferCatchUps`) starts now, unless one is
+    /// running (that one re-runs when it ends).
+    private func stopDeferringCatchUps(on link: LinkID) {
+        guard deferCatchUps.removeValue(forKey: link) != nil,
+              let generation = linkGenerations[link], catchUpDue.removeValue(forKey: link) == generation,
+              let node = peers[link]?.nodeId else { return }
+        if isReplaying(to: link) {
+            replayAgain[link] = generation
+        } else {
+            startReplay(to: link, peer: node, now: monotonicSeconds())
+        }
     }
 
     /// Records that `msgId`, sent on `link`, is claimed as held by its
@@ -1282,8 +1326,15 @@ public actor Messenger {
         if let last = helloAnswers[link], now - last < Self.helloAnswerInterval { return }
         helloAnswers[link] = now
         helloAnswersSent += 1
-        peerDroppedOurFrames(on: link, node: node, now: now)
         let generation = linkGenerations[link]
+        if let generation, deferCatchUps[link] == generation {
+            // Our retry task's next back-off resend, the peer confirming or
+            // the task ending starts the catch-up (see `deferCatchUps`).
+            peerDroppedOurFrames(on: link, node: node, now: now, rerun: false)
+            catchUpDue[link] = generation
+        } else {
+            peerDroppedOurFrames(on: link, node: node, now: now)
+        }
         let previous = hellos[link]
         pendingTasks += 1
         hellos[link] = Task {
@@ -1297,11 +1348,11 @@ public actor Messenger {
     /// `node`, on verified `link`, hasn't verified us: it dropped what we
     /// sent there. Its claims are undone; a catch-up still running carries
     /// on (no second one starts) and runs again once it ends.
-    private func peerDroppedOurFrames(on link: LinkID, node: NodeID, now: TimeInterval) {
+    private func peerDroppedOurFrames(on link: LinkID, node: NodeID, now: TimeInterval, rerun: Bool = true) {
         for msgId in replayClaims.removeValue(forKey: link) ?? [] {
             replayStore.modify(msgId, now: now) { _ = $0.holders.remove(node) }
         }
-        if isReplaying(to: link) { replayAgain[link] = linkGenerations[link] }
+        if rerun, isReplaying(to: link) { replayAgain[link] = linkGenerations[link] }
     }
 
     /// Our presence with ttl 1 on `link` alone: right after a hello there,
