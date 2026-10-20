@@ -232,10 +232,35 @@ import EntercomLoop
         #expect(await sim.idle())
     }
 
+    @Test func storedPresetsStillArriveAfterA25sOneWayLoss() async throws {
+        // Regression (review probe): 1 holds 5 presets; everything 1 sends
+        // 2 is lost for 25 s, so 2 verifies 1 only from a back-off hello. All
+        // presets must still reach 2 once the link recovers.
+        let count = 5
+        let sim = MeshSim(count: 2)
+        var ids: Set<UInt64> = []
+        for i in 0 ..< count {
+            ids.insert(try await sim[1].messenger.broadcast(.preset, payload: Data("P\(i)".utf8)).msgId)
+        }
+        let clock = sim.clock, scheduler = sim.scheduler
+        sim.radio.dropFrames { from, to, _ in from == 1 && to == 2 && scheduler.now <= .seconds(25) }
+        scheduler.hold()
+        for tick in 1 ... 300 { scheduler.schedule(at: .milliseconds(500 * tick), tag: 98) { clock.advance(by: 0.5) } }
+        sim.connect(1, 2)
+        scheduler.release()
+        #expect(await sim.idle())
+        #expect(sim[2].messenger.isVerified(NodeID(1)))
+        let got = await sim[2].events.wait { events in
+            Set(MessengerTests.received(events).map(\.msgId)).isSuperset(of: ids)
+        }
+        #expect(got)
+    }
+
     @Test func aOneWayLinkRunsABoundedNumberOfCatchUps() async throws {
         // 1 holds 20 presets and replays them 1 s apart to 2, but nothing 1
         // sends reaches 2 (one-way). 2 keeps saying hello and 1 keeps
-        // answering; the catch-up is re-run, but only a few times.
+        // answering (and resending on back-off); the catch-up is re-run, but
+        // a bounded number of times over the ~2 min of retries.
         let count = 20
         let sim = MeshSim(count: 2, replayPacing: .seconds(1))
         for i in 0 ..< count {
@@ -256,7 +281,14 @@ import EntercomLoop
         #expect(await sim.idle())
         #expect(await sim[1].messenger.helloAnswersSent >= 3)
         #expect(replayed.value > count) // run again after answers…
-        #expect(replayed.value <= count * Messenger.maxCatchUps) // …but bounded
+        // At most one catch-up per answer or back-off resend (plus the
+        // first), coalesced while one runs: 2's hellos are answered at most
+        // every 2 s in the 1 s round, then on its 6 back-off resends.
+        let one = sim[1].messenger
+        let catchUps = await one.catchUpsStarted
+        #expect(catchUps <= 1 + (await one.helloAnswersSent) + (await one.helloRetries))
+        #expect(catchUps <= 12)
+        #expect(replayed.value <= count * catchUps)
     }
 
     @Test func replayClaimsStayBoundedOnALinkThatNeverConfirms() async throws {
