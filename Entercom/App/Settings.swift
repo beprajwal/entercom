@@ -82,6 +82,17 @@ enum Settings {
         set { defaults.set(newValue, forKey: "lockScreenCard") }
     }
 
+    /// The lock-screen card's activity key and the loop it stands for (hex),
+    /// so a relaunched app can tell which loop a running activity shows.
+    /// Only this device's defaults see the loop ID; the activity carries the key.
+    static var lockedActivity: (key: String, loopHex: String)? {
+        get {
+            guard let pair = defaults.stringArray(forKey: "lockedActivity"), pair.count == 2 else { return nil }
+            return (pair[0], pair[1])
+        }
+        set { defaults.set(newValue.map { [$0.key, $0.loopHex] }, forKey: "lockedActivity") }
+    }
+
     /// "Entercom" wake word (input tier 3, beta): keeps the mic live all ride.
     static var wakeWord: Bool {
         get { defaults.object(forKey: "wakeWord") as? Bool ?? false }
