@@ -4,7 +4,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -41,9 +40,10 @@ class MessengerTest {
                 NodeId(2u), "Bob", loopB, monotonicSeconds = { clock.now }, wallClockMillis = { clock.wallMillis },
                 linkUpPresenceDelay = 20, dispatcher = dispatcher,
             )
-            val rig = Rig(loopA, loopB, a, b, EventRecorder(backgroundScope, a.events), EventRecorder(backgroundScope, b.events))
-            backgroundScope.launch { a.run() }
-            backgroundScope.launch { b.run() }
+            onTeardown { loopA.stop(); loopB.stop() }
+            val rig = Rig(loopA, loopB, a, b, EventRecorder(mesh(), a.events), EventRecorder(mesh(), b.events))
+            mesh().launch { a.run() }
+            mesh().launch { b.run() }
             return rig
         }
 
@@ -67,8 +67,9 @@ class MessengerTest {
                 linkUpPresenceDelay = linkUpPresenceDelay, runsPresenceTimer = runsPresenceTimer,
                 dispatcher = StandardTestDispatcher(testScheduler),
             )
-            val rec = EventRecorder(backgroundScope, m.events)
-            backgroundScope.launch { m.run() }
+            val rec = EventRecorder(mesh(), m.events)
+            mesh().launch { m.run() }
+            onTeardown { t.stop() }
             return Scripted(t, m, rec, clock)
         }
 
@@ -113,7 +114,7 @@ class MessengerTest {
     }
 
     @Test
-    fun helloExchangeNamesBothPeers() = runTest {
+    fun helloExchangeNamesBothPeers() = runMeshTest {
         val r = rig()
         r.loopA.connect()
         assertTrue(until { named("Bob", 2u)(r.eventsA.events) })
@@ -121,7 +122,7 @@ class MessengerTest {
     }
 
     @Test
-    fun broadcastReachesPeerWithSenderInfo() = runTest {
+    fun broadcastReachesPeerWithSenderInfo() = runMeshTest {
         val r = rig()
         r.loopA.connect()
         until { named("Bob", 2u)(r.eventsA.events) }
@@ -139,7 +140,7 @@ class MessengerTest {
     }
 
     @Test
-    fun duplicateFrameIsDeliveredOnce() = runTest {
+    fun duplicateFrameIsDeliveredOnce() = runMeshTest {
         val r = rig()
         r.loopA.connect()
         until { named("Alice", 1u)(r.eventsB.events) }
@@ -157,7 +158,7 @@ class MessengerTest {
     }
 
     @Test
-    fun garbageAndOwnEchoesAreDropped() = runTest {
+    fun garbageAndOwnEchoesAreDropped() = runMeshTest {
         val r = rig()
         r.loopA.connect()
         until { named("Alice", 1u)(r.eventsB.events) }
@@ -175,7 +176,7 @@ class MessengerTest {
     }
 
     @Test
-    fun linkDownEmptiesPeersAndBroadcastFindsNoTargets() = runTest {
+    fun linkDownEmptiesPeersAndBroadcastFindsNoTargets() = runMeshTest {
         val r = rig()
         r.loopA.connect()
         until { named("Bob", 2u)(r.eventsA.events) }
@@ -187,10 +188,10 @@ class MessengerTest {
     }
 
     @Test
-    fun stoppingTransportFinishesMessengerEvents() = runTest {
+    fun stoppingTransportFinishesMessengerEvents() = runMeshTest {
         val (loopA, _) = LoopbackTransport.pair()
         val a = Messenger(NodeId(1u), "Alice", loopA, dispatcher = StandardTestDispatcher(testScheduler))
-        val runner = backgroundScope.launch { a.run() }
+        val runner = mesh().launch { a.run() }
         loopA.stop()
         runner.join() // returns only once the transport channel closed
         assertNull(a.events.receiveCatching().getOrNull())
@@ -200,7 +201,7 @@ class MessengerTest {
     // Scripted-transport tests
 
     @Test
-    fun dedupAcrossLinks() = runTest {
+    fun dedupAcrossLinks() = runMeshTest {
         val s = scripted()
         val l1 = LinkId("L1")
         val l2 = LinkId("L2")
@@ -219,7 +220,7 @@ class MessengerTest {
     }
 
     @Test
-    fun failedSendReportsNotDelivered() = runTest {
+    fun failedSendReportsNotDelivered() = runMeshTest {
         val s = scripted()
         val l1 = LinkId("L1")
         s.t.emit(TransportEvent.LinkUp(LinkInfo(l1, caps)))
@@ -230,7 +231,7 @@ class MessengerTest {
     }
 
     @Test
-    fun frameOnUnknownLinkIsIgnoredWithoutPoisoningDedup() = runTest {
+    fun frameOnUnknownLinkIsIgnoredWithoutPoisoningDedup() = runMeshTest {
         val s = scripted()
         val l9 = LinkId("L9")
         val frame = Envelope(
@@ -255,7 +256,7 @@ class MessengerTest {
     // Link identity
 
     @Test
-    fun linkPeerNamesTheNodeBeforeHello() = runTest {
+    fun linkPeerNamesTheNodeBeforeHello() = runMeshTest {
         val s = scripted()
         val l1 = LinkId("L1")
         s.t.emit(TransportEvent.LinkUp(LinkInfo(l1, caps, NodeId(9u))))
@@ -264,7 +265,7 @@ class MessengerTest {
     }
 
     @Test
-    fun helloNamesButDoesNotOverrideTheLinkPeer() = runTest {
+    fun helloNamesButDoesNotOverrideTheLinkPeer() = runMeshTest {
         val s = scripted()
         val l1 = LinkId("L1")
         s.t.emit(TransportEvent.LinkUp(LinkInfo(l1, caps, NodeId(9u))))
@@ -276,7 +277,7 @@ class MessengerTest {
     // Relay rules
 
     @Test
-    fun relayNeverGoesBackToTheOriginator() = runTest {
+    fun relayNeverGoesBackToTheOriginator() = runMeshTest {
         val s = scripted()
         val l1 = LinkId("L1")
         val l2 = LinkId("L2")
@@ -293,7 +294,7 @@ class MessengerTest {
     }
 
     @Test
-    fun relaySkipsEveryLinkACopyArrivedOn() = runTest {
+    fun relaySkipsEveryLinkACopyArrivedOn() = runMeshTest {
         val s = scripted(relayDelay = 150)
         val l1 = LinkId("L1")
         val l2 = LinkId("L2")
@@ -308,7 +309,7 @@ class MessengerTest {
     }
 
     @Test
-    fun manyDuplicatesStillRelayToTheRemainingLink() = runTest {
+    fun manyDuplicatesStillRelayToTheRemainingLink() = runMeshTest {
         val s = scripted(relayDelay = 150)
         val links = (1..4).map { LinkId("L$it") }
         assertTrue(up(links, s.t, s.m))
@@ -323,7 +324,7 @@ class MessengerTest {
     }
 
     @Test
-    fun oneDuplicateDoesNotCancelTheRelay() = runTest {
+    fun oneDuplicateDoesNotCancelTheRelay() = runMeshTest {
         val s = scripted(relayDelay = 150)
         val links = (1..4).map { LinkId("L$it") }
         assertTrue(up(links, s.t, s.m))
@@ -336,7 +337,7 @@ class MessengerTest {
     }
 
     @Test
-    fun ttlAboveDefaultIsCapped() = runTest {
+    fun ttlAboveDefaultIsCapped() = runMeshTest {
         val s = scripted()
         val l1 = LinkId("L1")
         val l2 = LinkId("L2")
@@ -352,7 +353,7 @@ class MessengerTest {
     }
 
     @Test
-    fun linkDroppedDuringRelayWaitIsSkipped() = runTest {
+    fun linkDroppedDuringRelayWaitIsSkipped() = runMeshTest {
         val s = scripted(relayDelay = 150)
         val l1 = LinkId("L1")
         val l2 = LinkId("L2")
@@ -367,7 +368,7 @@ class MessengerTest {
     }
 
     @Test
-    fun broadcastSendsToAllLinksConcurrently() = runTest {
+    fun broadcastSendsToAllLinksConcurrently() = runMeshTest {
         val s = scripted()
         val l1 = LinkId("L1")
         val l2 = LinkId("L2")
@@ -383,7 +384,7 @@ class MessengerTest {
     }
 
     @Test
-    fun relaySendsToAllLinksConcurrently() = runTest {
+    fun relaySendsToAllLinksConcurrently() = runMeshTest {
         val s = scripted()
         val l1 = LinkId("L1")
         val l2 = LinkId("L2")
@@ -402,7 +403,7 @@ class MessengerTest {
     // Hops and unknown types
 
     @Test
-    fun directPeerIsOneHopWhateverTheRelayedTTL() = runTest {
+    fun directPeerIsOneHopWhateverTheRelayedTTL() = runMeshTest {
         val s = scripted()
         val l1 = LinkId("L1")
         val l2 = LinkId("L2")
@@ -416,7 +417,7 @@ class MessengerTest {
     }
 
     @Test
-    fun duplicateOverAShorterPathLowersHops() = runTest {
+    fun duplicateOverAShorterPathLowersHops() = runMeshTest {
         val s = scripted(relayDelay = 100)
         val l1 = LinkId("L1")
         val l2 = LinkId("L2")
@@ -428,7 +429,7 @@ class MessengerTest {
     }
 
     @Test
-    fun unknownTypesAreRelayedButNotDelivered() = runTest {
+    fun unknownTypesAreRelayedButNotDelivered() = runMeshTest {
         val s = scripted()
         val l1 = LinkId("L1")
         val l2 = LinkId("L2")
@@ -455,5 +456,255 @@ class MessengerTest {
         assertNotNull(entry)
         assertNull(entry!!.name)
         assertEquals(3, entry.hops)
+    }
+
+    // Neighbour coverage
+
+    @Test
+    fun relaySkipsNodesTheUpstreamNeighbourCovered() = runMeshTest {
+        val (t, m) = coverageRig().let { it.t to it.m }
+        // Node 2 says it is linked to us and to node 3, and node 3 agrees.
+        t.emit(TransportEvent.Frame(l2, presence(2u, 800u, listOf(1u, 3u))))
+        t.emit(TransportEvent.Frame(l3, presence(3u, 802u, listOf(1u, 2u))))
+        assertTrue(idle(m) { t.emittedFrames })
+        // Node 9's message reaches us first from node 2, which sent it to node 3 too.
+        t.emit(TransportEvent.Frame(l2, frame(msgId = 801u, sender = 9u, ttl = 7u)))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertEquals(listOf(l4), t.sent(801u))
+    }
+
+    /**
+     * Node 2 lists node 3, but node 3's own presence doesn't list node 2: the
+     * link may be half up, or already gone on node 3's side. Only a link both
+     * ends report is trusted to have carried the message.
+     */
+    @Test
+    fun aOneSidedListingIsNotCoverage() = runMeshTest {
+        val (t, m) = coverageRig().let { it.t to it.m }
+        t.emit(TransportEvent.Frame(l2, presence(2u, 890u, listOf(1u, 3u))))
+        t.emit(TransportEvent.Frame(l3, presence(3u, 891u, listOf(1u))))
+        assertTrue(idle(m) { t.emittedFrames })
+        t.emit(TransportEvent.Frame(l2, frame(msgId = 892u, sender = 9u, ttl = 7u)))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertEquals(setOf(l3, l4), t.sent(892u).toSet())
+        // Nor when node 3 hasn't said anything at all.
+        val (t2, m2) = coverageRig().let { it.t to it.m }
+        t2.emit(TransportEvent.Frame(l2, presence(2u, 893u, listOf(1u, 3u))))
+        assertTrue(idle(m2) { t2.emittedFrames })
+        t2.emit(TransportEvent.Frame(l2, frame(msgId = 894u, sender = 9u, ttl = 7u)))
+        assertTrue(idle(m2) { t2.emittedFrames })
+        assertEquals(setOf(l3, l4), t2.sent(894u).toSet())
+    }
+
+    /** Presences can arrive out of order (different paths, relay delays): an older one must not overwrite a newer list. */
+    @Test
+    fun anOlderPresenceDoesNotReplaceANewerList() = runMeshTest {
+        val (t, m) = coverageRig().let { it.t to it.m }
+        val now = wallNowMillis()
+        t.emit(TransportEvent.Frame(l3, presence(3u, 900u, listOf(1u, 2u))))
+        // Newest: node 2 has lost node 3. Then a stale one that still lists it.
+        t.emit(TransportEvent.Frame(l2, presence(2u, 901u, listOf(1u), timestampMillis = now)))
+        t.emit(TransportEvent.Frame(l2, presence(2u, 902u, listOf(1u, 3u), timestampMillis = now - 5_000)))
+        assertTrue(idle(m) { t.emittedFrames })
+        t.emit(TransportEvent.Frame(l2, frame(msgId = 903u, sender = 9u, ttl = 7u)))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertEquals(setOf(l3, l4), t.sent(903u).toSet())
+        // A newer one does replace it.
+        t.emit(TransportEvent.Frame(l2, presence(2u, 904u, listOf(1u, 3u), timestampMillis = now + 1_000)))
+        assertTrue(idle(m) { t.emittedFrames })
+        t.emit(TransportEvent.Frame(l2, frame(msgId = 905u, sender = 9u, ttl = 7u)))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertEquals(listOf(l4), t.sent(905u))
+    }
+
+    @Test
+    fun replayedFirstCopyIsNotSuppressed() = runMeshTest {
+        val (t, m) = coverageRig().let { it.t to it.m }
+        t.emit(TransportEvent.Frame(l2, presence(2u, 810u, listOf(1u, 3u))))
+        assertTrue(idle(m) { t.emittedFrames })
+        // A replay goes to one link only: node 2 did not send it to node 3.
+        val replayed = Envelope(
+            type = MessageType.PRESET, ttl = 7u, flags = Envelope.REPLAYED_FLAG, msgId = 811u, senderId = NodeId(9u),
+            timestampMillis = wallNowMillis().toULong(), payload = Presets.left.payload,
+        ).encoded()
+        t.emit(TransportEvent.Frame(l2, replayed))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertEquals(setOf(l3, l4), t.sent(811u).toSet())
+    }
+
+    @Test
+    fun unknownNeighboursAreNeverSkipped() = runMeshTest {
+        val (t, m) = coverageRig().let { it.t to it.m }
+        // No presence from node 2 at all...
+        t.emit(TransportEvent.Frame(l2, frame(msgId = 820u, sender = 9u, ttl = 7u)))
+        // ...or only the old name-only form (an M2.2 build).
+        t.emit(TransportEvent.Frame(l3, frame(MessageType.PRESENCE, msgId = 821u, sender = 3u)))
+        assertTrue(idle(m) { t.emittedFrames })
+        t.emit(TransportEvent.Frame(l3, frame(msgId = 822u, sender = 9u, ttl = 7u)))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertEquals(setOf(l3, l4), t.sent(820u).toSet())
+        assertEquals(setOf(l2, l4), t.sent(822u).toSet())
+    }
+
+    @Test
+    fun onlyTheFirstCopysNeighbourCounts() = runMeshTest {
+        val (t, m) = coverageRig().let { it.t to it.m }
+        // Node 3 covers node 4, but the first copy comes from node 2, which covers nobody.
+        t.emit(TransportEvent.Frame(l3, presence(3u, 830u, listOf(1u, 4u))))
+        t.emit(TransportEvent.Frame(l2, presence(2u, 831u, listOf(1u))))
+        assertTrue(idle(m) { t.emittedFrames })
+        t.emit(TransportEvent.Frame(l2, frame(msgId = 832u, sender = 9u, ttl = 7u)))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertEquals(setOf(l3, l4), t.sent(832u).toSet())
+    }
+
+    @Test
+    fun neighbourInfoExpiresWithTheRoster() = runMeshTest {
+        val clock = ManualClock()
+        val (t, m) = coverageRig(clock).let { it.t to it.m }
+        t.emit(TransportEvent.Frame(l2, presence(2u, 840u, listOf(1u, 3u))))
+        assertTrue(idle(m) { t.emittedFrames })
+        clock.advance(Roster.MAX_AGE + 1)
+        t.emit(TransportEvent.Frame(l2, frame(msgId = 841u, sender = 9u, ttl = 7u)))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertEquals(setOf(l3, l4), t.sent(841u).toSet())
+    }
+
+    @Test
+    fun neighbourInfoIsForgottenWhenItsLinkDrops() = runMeshTest {
+        val (t, m) = coverageRig().let { it.t to it.m }
+        t.emit(TransportEvent.Frame(l2, presence(2u, 850u, listOf(1u, 3u))))
+        assertTrue(idle(m) { t.emittedFrames })
+        // Node 2 drops and comes back: what it said before may no longer hold.
+        t.emit(TransportEvent.LinkDown(l2))
+        t.emit(TransportEvent.LinkUp(LinkInfo(l2, caps, NodeId(2u))))
+        t.emit(TransportEvent.Frame(l2, frame(msgId = 851u, sender = 9u, ttl = 7u)))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertEquals(setOf(l3, l4), t.sent(851u).toSet())
+    }
+
+    @Test
+    fun presenceFromANonNeighbourIsNotCoverage() = runMeshTest {
+        val (t, m) = coverageRig().let { it.t to it.m }
+        // Node 7 (not a direct neighbour) claims node 3; its claim must not be
+        // filed under the link it came in on.
+        t.emit(TransportEvent.Frame(l2, presence(7u, 860u, listOf(3u))))
+        assertTrue(idle(m) { t.emittedFrames })
+        t.emit(TransportEvent.Frame(l2, frame(msgId = 861u, sender = 9u, ttl = 7u)))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertEquals(setOf(l3, l4), t.sent(861u).toSet())
+    }
+
+    @Test
+    fun presenceListsOurDirectNeighbours() = runMeshTest {
+        val (t, m) = coverageRig().let { it.t to it.m }
+        m.tickPresence()
+        val presence = t.sent.last { typeOf(it.second) == MessageType.PRESENCE }
+        val decoded = Presence.decode(Envelope.decode(presence.second).payload)
+        assertEquals("Alice", decoded.name)
+        assertEquals(setOf(NodeId(2u), NodeId(3u), NodeId(4u)), decoded.neighbours.orEmpty().toSet())
+    }
+
+    // Sole paths
+
+    /**
+     * A radio asks, synchronously from its own thread, whether dropping a link
+     * would cut a node off: true unless another direct neighbour's fresh
+     * presence lists that node (and it is in the roster at all).
+     */
+    @Test
+    fun solePathFollowsNeighbourPresence() = runMeshTest {
+        val clock = ManualClock()
+        val (t, m) = coverageRig(clock).let { it.t to it.m }
+        // Nothing heard yet: every link is its node's only path, and an unknown node is unreachable.
+        for (n in listOf(2uL, 3uL, 4uL, 9uL)) assertTrue("node $n", m.isSolePath(NodeId(n)))
+
+        t.emit(TransportEvent.Frame(l2, presence(2u, 870u, listOf(1u, 3u))))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertTrue(!m.isSolePath(NodeId(3u))) // node 2 reaches it too
+        assertTrue(m.isSolePath(NodeId(4u)))
+        assertTrue(m.isSolePath(NodeId(2u))) // nobody else lists node 2
+
+        t.emit(TransportEvent.Frame(l3, presence(3u, 871u, listOf(1u, 2u))))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertTrue(!m.isSolePath(NodeId(2u)))
+
+        // Node 2's link drops: what it said no longer counts.
+        t.emit(TransportEvent.LinkDown(l2))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertTrue(m.isSolePath(NodeId(3u)))
+
+        // A stale list doesn't count either.
+        clock.advance(Roster.MAX_AGE + 1)
+        assertTrue(m.isSolePath(NodeId(2u)))
+    }
+
+    /** A node two hops out, listed by a neighbour and heard in the roster, isn't a sole path for a new direct link; one not in the roster is. */
+    @Test
+    fun solePathOfANodeBeyondOurNeighbours() = runMeshTest {
+        val (t, m) = coverageRig().let { it.t to it.m }
+        t.emit(TransportEvent.Frame(l2, presence(2u, 880u, listOf(1u, 7u))))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertTrue(m.isSolePath(NodeId(7u))) // listed, but never heard: not in the roster
+        t.emit(TransportEvent.Frame(l2, presence(7u, 881u, listOf(2u))))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertTrue(!m.isSolePath(NodeId(7u)))
+    }
+
+    /** Neighbours must learn quickly that we lost a link, or they would keep skipping that node on our behalf. */
+    @Test
+    fun linkDownSendsAPresenceWithoutThatNeighbour() = runMeshTest {
+        val (t, m) = coverageRig().let { it.t to it.m }
+        val before = t.sent.count { typeOf(it.second) == MessageType.PRESENCE }
+        t.emit(TransportEvent.LinkDown(l4))
+        assertTrue(idle(m) { t.emittedFrames })
+        val presences = t.sent.filter { typeOf(it.second) == MessageType.PRESENCE }
+        assertTrue(presences.size > before)
+        val decoded = Presence.decode(Envelope.decode(presences.last().second).payload)
+        assertEquals(setOf(NodeId(2u), NodeId(3u)), decoded.neighbours.orEmpty().toSet())
+    }
+
+    @Test
+    fun linkUpsShareOneDelayedPresence() = runMeshTest {
+        val s = scripted(linkUpPresenceDelay = 300)
+        val links = (1..3).map { LinkId("L$it") }
+        assertTrue(up(links, s.t, s.m))
+
+        // Hello is immediate, one per link...
+        assertTrue(until { s.t.sent.count { typeOf(it.second) == MessageType.HELLO } == 3 })
+        assertTrue(s.t.sent.none { typeOf(it.second) == MessageType.PRESENCE })
+        // ...presence comes once, later, for all three link-ups.
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        val presence = s.t.sent.filter { typeOf(it.second) == MessageType.PRESENCE }
+        assertEquals(3, presence.size)
+        assertEquals(links.toSet(), presence.map { it.first }.toSet())
+        assertEquals(1, presence.mapNotNull { msgIdOf(it.second) }.toSet().size)
+    }
+
+    @Test
+    fun presenceTimerRunsUntilTheTransportStops() = runMeshTest {
+        val interval = 30L
+        val t = ScriptedTransport()
+        // Wall and monotonic clocks on virtual time: the timer's due check reads the wall clock.
+        val base = wallNowMillis()
+        val m = Messenger(
+            NodeId(1u), "Alice", t, monotonicSeconds = { testScheduler.currentTime / 1000.0 },
+            wallClockMillis = { base + testScheduler.currentTime }, presenceInterval = interval,
+            linkUpPresenceDelay = 0, runsPresenceTimer = true, dispatcher = StandardTestDispatcher(testScheduler),
+        )
+        val runner = mesh().launch { m.run() }
+        onTeardown { t.stop() }
+        assertTrue(up(listOf(LinkId("L1")), t, m))
+        val presenceCount = { t.sent.filter { typeOf(it.second) == MessageType.PRESENCE }.mapNotNull { msgIdOf(it.second) }.toSet().size }
+        // The link-up presence plus at least two timer ticks.
+        testScheduler.advanceTimeBy(100)
+        assertTrue(presenceCount() >= 3)
+
+        t.stop()
+        runner.join() // run() returns once the transport channel closes, cancelling the timer
+        testScheduler.advanceUntilIdle() // let a tick that was mid-flight finish
+        val afterStop = presenceCount()
+        testScheduler.advanceTimeBy(interval * 5)
+        assertEquals(afterStop, presenceCount())
     }
 }

@@ -2,10 +2,13 @@ package com.beprajwal.entercom.core
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -22,8 +25,11 @@ import kotlin.concurrent.withLock
  * - `until { … }` = Swift `eventually` / `settle` / `EventRecorder.wait`: step
  *   virtual time 1 ms at a time until the condition holds, bounded by a
  *   virtual budget.
- * - Recorders and `run()` loops are launched in `backgroundScope`, so
- *   `runTest` cancels them if a test forgets to stop its transports.
+ * - Recorders and `run()` loops are launched in a [mesh] scope, not in
+ *   `backgroundScope`: `advanceUntilIdle()` ignores background work, so a
+ *   frame delivered to a run loop in `backgroundScope` would sit unhandled
+ *   through it. The mesh scope is foreground work on the test scheduler but
+ *   not a child of the test, so `runTest` doesn't wait for it to end.
  * - Ties at one virtual instant fire in scheduling order (FIFO); the Swift
  *   simulator fired them by node number. No ported assertion depends on it.
  */
@@ -45,6 +51,36 @@ class ManualClock {
         now += seconds
     }
 }
+
+private val teardowns = java.util.IdentityHashMap<TestScope, MutableList<() -> Unit>>()
+
+/** Runs [action] when this [runMeshTest] body ends, however it ends (e.g. stop a transport). */
+fun TestScope.onTeardown(action: () -> Unit) {
+    synchronized(teardowns) { teardowns.getOrPut(this) { mutableListOf() } += action }
+}
+
+/**
+ * `runTest` for meshes: after the body, every [onTeardown] action runs (the
+ * helpers that build messengers register their transports' `stop`), so run
+ * loops end and their messengers' scopes are cancelled. `runTest` itself
+ * runs the scheduler until idle once the body ends, which would never return
+ * while a presence timer still ticks.
+ */
+fun runMeshTest(body: suspend TestScope.() -> Unit) = runTest {
+    try {
+        body()
+    } finally {
+        synchronized(teardowns) { teardowns.remove(this) }?.forEach { it() }
+    }
+}
+
+/**
+ * A scope for the run loops, recorders and pumps of one test: on the test
+ * scheduler, counted by `advanceUntilIdle()` (unlike `backgroundScope`), and
+ * not a child of the test body, so a run loop still waiting on its transport
+ * when the body ends doesn't hold `runTest` up.
+ */
+fun TestScope.mesh(): CoroutineScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
 
 /** Records every event from a single-consumer channel so tests can wait for a condition without racing the consumer. */
 class EventRecorder<E>(scope: CoroutineScope, channel: ReceiveChannel<E>) {
