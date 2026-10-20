@@ -16,6 +16,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.view.WindowInsets
 import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
@@ -162,7 +163,16 @@ class MainActivity : Activity() {
         }
         root.addView(logView)
 
-        return ScrollView(this).apply { addView(root, MATCH_PARENT, WRAP_CONTENT) }
+        // Android 15 draws edge to edge: pad by the status / nav bar insets so
+        // the controls aren't hidden under them.
+        return ScrollView(this).apply {
+            addView(root, MATCH_PARENT, WRAP_CONTENT)
+            setOnApplyWindowInsetsListener { v, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
+        }
     }
 
     private val refresh = object : Runnable {

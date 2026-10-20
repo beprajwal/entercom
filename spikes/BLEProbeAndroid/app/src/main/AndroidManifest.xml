@@ -22,7 +22,7 @@
         android:allowBackup="false"
         android:label="BLEProbe"
         android:icon="@android:drawable/stat_sys_data_bluetooth"
-        android:theme="@android:style/Theme.Material.Light">
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
             android:name=".MainActivity"
