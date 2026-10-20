@@ -1,0 +1,25 @@
+Android/core/build.gradle.kts
+  s_cc7d6cfac4ebeb::t_66c8186e42aa08 38-40
+Android/core/src/main/java/com/beprajwal/entercom/core/LoopbackTransport.kt
+  s_cc7d6cfac4ebeb::t_15ea0f2255af3b 1-109
+Android/core/src/test/java/com/beprajwal/entercom/core/LoopbackTransportTest.kt
+  s_cc7d6cfac4ebeb::t_9289eb41ab354c 1-90
+Android/core/src/test/java/com/beprajwal/entercom/core/TestSupport.kt
+  s_cc7d6cfac4ebeb::t_392cd62132ff33 1-157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3aac1aaa082dacb27de94be72fe164b9b9ec8250",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
