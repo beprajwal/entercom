@@ -1,0 +1,27 @@
+Android/app/src/main/java/com/beprajwal/entercom/media/EarbudSession.kt
+  s_71473cd8bef31b::t_02bb524a0aed06 1-125
+Android/app/src/main/java/com/beprajwal/entercom/media/MediaButtonPolicy.kt
+  s_71473cd8bef31b::t_0d8f66ae5f622c 1-29
+Android/app/src/main/java/com/beprajwal/entercom/settings/SettingsCapabilities.kt
+  s_71473cd8bef31b::t_3e633b113ec2bb 1-21
+Android/app/src/test/java/com/beprajwal/entercom/media/EarbudSessionTest.kt
+  s_71473cd8bef31b::t_36dce326714d11 1-100
+Android/app/src/test/java/com/beprajwal/entercom/media/MediaButtonPolicyTest.kt
+  s_71473cd8bef31b::t_b110add8229651 1-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b17a9461918e4e188df5a99178bc3cc940412d78",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
