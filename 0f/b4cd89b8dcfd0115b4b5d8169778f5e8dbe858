@@ -1,0 +1,23 @@
+Android/core/build.gradle.kts
+  s_cc7d6cfac4ebeb::t_88fb116a15175a 51-52
+Android/core/src/test/java/com/beprajwal/entercom/core/LoopMeshTest.kt
+  s_cc7d6cfac4ebeb::t_38097c7b06ace6 1-264
+Android/core/src/test/java/com/beprajwal/entercom/core/PropertyTest.kt
+  s_cc7d6cfac4ebeb::t_5028fd032d22ab 1-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0fb4cd89b8dcfd0115b4b5d8169778f5e8dbe858",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
