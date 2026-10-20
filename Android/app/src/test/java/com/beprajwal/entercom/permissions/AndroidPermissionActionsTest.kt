@@ -153,5 +153,46 @@ class AndroidPermissionActionsTest {
         assertTrue(AndroidPermissionHistory(context).wasAsked(RuntimePermission.MICROPHONE))
         assertFalse(first.wasAsked(RuntimePermission.CAMERA))
         assertEquals(setOf("asked.microphone"), context.getSharedPreferences("entercom", 0).all.keys)
+    }    @Test fun replacementExplicitlyAdoptsOnlyInheritedMatchingPromptWithoutLaunchingAgain() {
+        val facts=Facts();val monitor=PermissionMonitor(facts);val retained=PermissionRequestState()
+        var launches=0;var oldCalls=0;var newCalls=0
+        val old=AndroidPermissionActions(context,{}, {launches++},monitor,requestState=retained)
+        val ticket=old.launch(RecoveryAction.REQUEST_MIC){oldCalls++}!!
+        old.close()
+        val replacement=AndroidPermissionActions(context,{}, {launches++},monitor,requestState=retained)
+        try{
+            assertFalse(replacement.rebindPending(RecoveryAction.REQUEST_CAMERA){fail("wrong action")})
+            assertTrue(replacement.rebindPending(RecoveryAction.REQUEST_MIC){assertTrue(it.microphoneGranted);newCalls++})
+            assertEquals(ticket.id,replacement.inFlight?.id)
+            assertFalse(replacement.rebindPending(RecoveryAction.REQUEST_MIC){fail("adopted twice")})
+            facts.value=facts.value.copy(microphoneGranted=true)
+            assertTrue(replacement.onResult(ticket.id));assertFalse(replacement.onResult(ticket.id))
+            assertEquals(1,launches);assertEquals(0,oldCalls);assertEquals(1,newCalls)
+        }finally{replacement.close();monitor.close()}
     }
+    @Test fun leavingReplacementRouteForbidsResurrectingItsInheritedContinuation() {
+        val monitor=PermissionMonitor(Facts());val retained=PermissionRequestState()
+        val old=AndroidPermissionActions(context,{}, {},monitor,requestState=retained)
+        val ticket=old.launch(RecoveryAction.REQUEST_MIC){fail("old owner")}!!
+        old.close()
+        val replacement=AndroidPermissionActions(context,{}, {},monitor,requestState=retained)
+        try{
+            replacement.leaveRoute()
+            assertFalse(replacement.rebindPending(RecoveryAction.REQUEST_MIC){fail("retired route")})
+            assertFalse(replacement.onResult(ticket.id))
+        }finally{replacement.close();monitor.close()}
+    }
+    @Test fun recreatedBatteryRequestReturnsOnceAfterRefusalWithoutOptimisticExemption() {
+        val facts=Facts().apply{value=value.copy(batteryExempt=false)}
+        val monitor=PermissionMonitor(facts);val retained=PermissionRequestState();var launches=0;var returns=0
+        val old=AndroidPermissionActions(context,{launches++}, {},monitor,requestState=retained)
+        old.launch(RecoveryAction.REQUEST_BATTERY_EXEMPTION){fail("old Activity callback")};old.close()
+        val replacement=AndroidPermissionActions(context,{launches++}, {},monitor,requestState=retained)
+        try{
+            assertTrue(replacement.rebindPending(RecoveryAction.REQUEST_BATTERY_EXEMPTION){assertFalse(it.batteryExempt);returns++})
+            replacement.onResume();replacement.onResume()
+            assertEquals(1,launches);assertEquals(1,returns);assertFalse(monitor.state.value.batteryExempt)
+        }finally{replacement.close();monitor.close()}
+    }
+
 }
