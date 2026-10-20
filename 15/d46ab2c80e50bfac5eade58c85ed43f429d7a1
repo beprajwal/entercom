@@ -1,0 +1,19 @@
+SPIKE-01-ble-throughput.md
+  s_cc7d6cfac4ebeb::t_082177e44617b9 55-56,61-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "15d46ab2c80e50bfac5eade58c85ed43f429d7a1",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
