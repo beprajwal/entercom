@@ -6,7 +6,7 @@ import UIKit
 
 /// The one `AppModel`, reachable before any view exists: a headless
 /// relaunch (BLE state restoration) runs `launch()` from the app delegate,
-/// and a lock-screen intent finds it through `LockedTalkHook`.
+/// and a lock-screen intent finds it through `LockedIntentRouter.actions`.
 @MainActor
 enum AppHost {
     static let model = AppModel()

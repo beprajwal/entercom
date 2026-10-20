@@ -91,10 +91,12 @@ final class AppModel {
     private(set) var earbudVoice = Settings.earbudVoice
     private(set) var earconsOn = Settings.earcons
     private(set) var wakeWord = Settings.wakeWord
-    /// MIC STANDBY (M4 locked, beta, default off). No Settings row yet.
+    /// MIC STANDBY (M4 locked, beta, default off).
     private(set) var micStandby = Settings.micStandby
-    /// LOCK SCREEN CARD (M4 locked, default on). No Settings row yet.
+    /// LOCK SCREEN CARD (M4 locked, default on).
     private(set) var lockScreenCard = Settings.lockScreenCard
+    /// The mic tag the card shows (Talk's `· STANDBY` follows it).
+    var lockedMicShown: LockedMic = .off
     private(set) var microphoneDenied = false
     /// Stored, not computed: `CBManager.authorization` isn't observable, so
     /// the view would never notice a change. `refreshPermissions()` updates it.
@@ -186,9 +188,12 @@ final class AppModel {
     @ObservationIgnored var inBackground = false
     /// The lock-screen card's state for the loop on air (`LockedTalk.swift`).
     @ObservationIgnored var locked = LockedTalkState()
-    /// Called with the card's new content whenever it changes (the Live
-    /// Activity publisher, once the card exists).
-    @ObservationIgnored var onLockedContent: ((OnAirContent) -> Void)?
+    /// The lock-screen card and the Dynamic Island (a no-op on the Mac).
+    @ObservationIgnored let lockedCard = LockedCard()
+    /// What the controls show, as last written to the App Group.
+    @ObservationIgnored var controlState: ControlState?
+    @ObservationIgnored var controlPressed: ControlState.Pressed?
+    @ObservationIgnored let controlStore = ControlStateStore()
     /// The BLE radio of `transport` (BLE or AUTO), for `rescan()`.
     private(set) var bleRadio: BLETransport?
     private(set) var messenger: Messenger?
@@ -302,7 +307,8 @@ final class AppModel {
         }
         // Our own clips and presets are cut out of standby clips.
         standby.isOwnAudioPlaying = handsFree.isOwnAudioPlaying
-        LockedTalkHook.current = self
+        LockedIntentRouter.actions = self
+        lockedCard.log = { [weak self] text, urgent in self?.log(text, urgent: urgent) }
         watchHandsFreePhase()
     }
 
@@ -331,6 +337,8 @@ final class AppModel {
         sessionReady = true
         syncHandsFree()
         await loadLoop()
+        // Relaunched with no loop on air: a card left from before goes.
+        if loopLoad == .ready, loop == nil { lockedCard.endAll() }
         if !headless { await askMicrophoneIfNeeded() }
     }
 
@@ -421,7 +429,7 @@ final class AppModel {
     /// not duck the rider's music all ride.
     private var mixMode: Bool { wakeMode || standbyMode }
 
-    /// MIC STANDBY (no Settings row yet: the screen awaits design). Like
+    /// MIC STANDBY (Settings › VOICE & SOUND, beta). Like
     /// WAKE it decides the category's mixing, so it goes through a full
     /// session re-apply with every engine stopped.
     func setMicStandby(_ on: Bool) {
@@ -429,13 +437,17 @@ final class AppModel {
         micStandby = on
         Settings.micStandby = on
         queueSessionReapply()
+        // The rocker is the only place standby asks for the mic (never an
+        // engine start, which can't prompt from the background).
+        if on { Task { await askMicrophoneIfNeeded() } }
     }
 
-    /// LOCK SCREEN CARD (no Settings row yet).
+    /// LOCK SCREEN CARD (Settings › LOCKED PHONE): starts or ends the card now.
     func setLockScreenCard(_ on: Bool) {
         guard on != lockScreenCard else { return }
         lockScreenCard = on
         Settings.lockScreenCard = on
+        lockedCard.setEnabled(on, content: locked.content)
     }
 
     /// Every engine stopped first — PTT, playback (flushed: a clip cut by
@@ -479,6 +491,8 @@ final class AppModel {
         // A standby stopped by a call whose `.ended` never came, or a
         // start that failed: try again now.
         syncStandby()
+        // A card that ran out (8 h) or couldn't start in the background.
+        lockedCard.renewIfNeeded()
     }
 
     /// One engine per loop on air (rebuilt when the loop changes), labels =
@@ -908,17 +922,24 @@ final class AppModel {
         }
     }
 
-    func send(_ key: PresetKey) {
+    /// Sends a preset; the task (nil when nothing was sent) ends once the
+    /// broadcast and its bookkeeping are done (a lock-screen intent awaits it).
+    @discardableResult
+    func send(_ key: PresetKey) -> Task<Void, Never>? {
         let preset = TextPreset(key)
         // An ended loop's grace keeps the radios up, not the loop: no sends.
-        guard loop != nil else { return earcons.play(.error) }
+        guard loop != nil else {
+            earcons.play(.error)
+            return nil
+        }
         guard canTalk, let messenger else {
             earcons.play(.error)
             lockedApply(.refused(.noRiders, at: Date()))
-            return log("NO RIDERS")
+            log("NO RIDERS")
+            return nil
         }
         let work = BackgroundWork("send preset")
-        Task {
+        return Task {
             defer { work.end() }
             let result = try? await messenger.broadcast(.preset, payload: preset.payload)
             // Transport switched meanwhile: this send's bookkeeping is stale.

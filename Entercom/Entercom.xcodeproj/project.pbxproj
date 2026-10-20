@@ -9,15 +9,22 @@
 /* Begin PBXBuildFile section */
 		00CE2342B6966529C736A9AC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 71BC252D0471EA14EC4E8EBA /* Assets.xcassets */; };
 		047B0B9CB44C5232F2437408 /* LoopUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3217148A72FE5ECA973EB7F /* LoopUI.swift */; };
+		0BFD6D4702535B5BC5CCDF7B /* LockedIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D0352C62A973B8611627EBA /* LockedIntents.swift */; };
+		0E12F0B39968E4B4D21928FD /* LockedControlWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970E638EB5FD8A64DE2ADABE /* LockedControlWidgets.swift */; };
+		1031978635BD20B8DB993C56 /* EntercomWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 947ECF202F8E921897AFFA90 /* EntercomWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		15642E201AD101CF1CA505DC /* EntercomBLE in Frameworks */ = {isa = PBXBuildFile; productRef = 0FA196AE4E22B53118F8E8EA /* EntercomBLE */; };
 		181033A037D62E4F2B102598 /* FragmentMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D64E63E2328CDB7CF7F2AE56 /* FragmentMono-Regular.ttf */; };
+		1F2474745DE204CD54F8E8E4 /* EntercomGlyphs.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9CF9AB4E9415156FA4EE11B /* EntercomGlyphs.swift */; };
 		20B780FD726A6F750AF35BCC /* OFL-FragmentMono.txt in Resources */ = {isa = PBXBuildFile; fileRef = CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */; };
 		22BB60DE7B7BD72FCCAB5E35 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD091535553D861315BAD9A2 /* SettingsView.swift */; };
+		2410A99A3DA6D4404F28D63F /* FragmentMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D64E63E2328CDB7CF7F2AE56 /* FragmentMono-Regular.ttf */; };
 		27D52348769998FBB47AB8A5 /* FragmentMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D64E63E2328CDB7CF7F2AE56 /* FragmentMono-Regular.ttf */; };
+		28CECD7349AE2834D7EAA97B /* EntercomWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49A4E454E9B97E14C131A04E /* EntercomWidgets.swift */; };
 		2CE102337879E7D192395F8F /* TalkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9767676DFA897B6B654CC5 /* TalkView.swift */; };
 		2DB7904E4E51DFE57C08982C /* LockedTalk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A437C76030287B5A2D1E308 /* LockedTalk.swift */; };
 		3180BE6AFE9CBE0C5B4B80FC /* LoopDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4999FD720A6B7E7A3EB677A1 /* LoopDetailView.swift */; };
 		368801192C220FDD05CA004F /* LoopScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9126C662EBC588189B954A6C /* LoopScreens.swift */; };
+		3C5800D1298AEA55DE82AA82 /* EntercomLocked in Frameworks */ = {isa = PBXBuildFile; productRef = 62306DFC0BCC9381EF1590AB /* EntercomLocked */; };
 		3C75698B89DD7880647C2CD1 /* JoinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DFB545B3A712C8ED6D7A7E /* JoinView.swift */; };
 		3E0DF2F1727F5FDC4FE1A797 /* MyLoopsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF57B4F781985F7A4ECD0623 /* MyLoopsView.swift */; };
 		419126A0438DA9C9B5E648BD /* LockedTalk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A437C76030287B5A2D1E308 /* LockedTalk.swift */; };
@@ -33,18 +40,26 @@
 		55BE062EFF49D464CFC458C6 /* OFL-ChakraPetch.txt in Resources */ = {isa = PBXBuildFile; fileRef = 66E6D5206188E5AC3345122A /* OFL-ChakraPetch.txt */; };
 		56A9A791673E901CB53CD9A3 /* EntercomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 359F1A562FBC1EA393900D33 /* EntercomCore */; };
 		602F01DB294E9A0FECBDECD2 /* EntercomListen in Frameworks */ = {isa = PBXBuildFile; productRef = EC5A997F6F4FD8FA93970B1E /* EntercomListen */; };
+		671A3B680133B87AF581B428 /* EntercomGlyphs.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9CF9AB4E9415156FA4EE11B /* EntercomGlyphs.swift */; };
 		68B93BF7109DCA17A08ED4EC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 71BC252D0471EA14EC4E8EBA /* Assets.xcassets */; };
 		6C4CB92A1ABA741C9BA90F66 /* ScreenScaffold.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EA9E758F82BCB01420AF126 /* ScreenScaffold.swift */; };
 		717BC823A83E0CF5E6EF00C4 /* BackgroundPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D78E8413F2D46DB31FB680B2 /* BackgroundPolicy.swift */; };
+		75301F5106F692CC11790B20 /* OFL-FragmentMono.txt in Resources */ = {isa = PBXBuildFile; fileRef = CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */; };
 		7D6AB7607A0C119428D16C85 /* EntercomLoop in Frameworks */ = {isa = PBXBuildFile; productRef = D28EF5DE281D9BF79377452A /* EntercomLoop */; };
 		7E6555C7CCE4BB6C92CAF4B3 /* EntercomListen in Frameworks */ = {isa = PBXBuildFile; productRef = D0A5BABC52632E55A64D7F9B /* EntercomListen */; };
+		863B5E2D0EE922604A1731E6 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 347F5D41E3896AEE917EB762 /* Theme.swift */; };
 		8749118BA56B4180BC15A6FF /* ChakraPetch-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 806310B7F3E8862812A48EA8 /* ChakraPetch-Bold.ttf */; };
 		87A999AE5D9E8D6E2C266C30 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 965CCA565DEE980BC2318E43 /* Settings.swift */; };
 		8855DFCD906D15C68F9E6E17 /* EntercomLocked in Frameworks */ = {isa = PBXBuildFile; productRef = EE8FA50945CB4CD4F8DAF6BB /* EntercomLocked */; };
 		8DB3F33DE288FD71344D42D1 /* ChakraPetch-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E266048C647EA28BC7B71687 /* ChakraPetch-SemiBold.ttf */; };
+		8ED7E8EB2D049E2D51BC1097 /* LockedPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30CE3B3984D33AC620F17283 /* LockedPalette.swift */; };
+		8F2BCCDFEBC8EBF271A86D10 /* EntercomGlyphs.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9CF9AB4E9415156FA4EE11B /* EntercomGlyphs.swift */; };
+		92DFFE9B1863F2040023C3DD /* LockedIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D0352C62A973B8611627EBA /* LockedIntents.swift */; };
 		986588E3DC7FB0DC35A1BEA2 /* ChakraPetch-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E266048C647EA28BC7B71687 /* ChakraPetch-SemiBold.ttf */; };
 		9A6A172AA057BE1C7FB965B0 /* RogerAfterClips.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E59347ED55D7BD1975484E7 /* RogerAfterClips.swift */; };
+		9C687FDACD6EBBC6A8C11DDE /* OnAirLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82B1B6AF558392F671C604AE /* OnAirLiveActivity.swift */; };
 		A6BD097BC504A1AACF566B75 /* HandsFree.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39F7F19D9389E8722F772BA9 /* HandsFree.swift */; };
+		A7A2F874B5E7EECE7618A28B /* LockedCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89E8BF388468A2F5DB01CAC6 /* LockedCard.swift */; };
 		AD3E6B55BE6550F54B731B76 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C1E923FA36183F9CD4C7AC /* AppModel.swift */; };
 		AE1D3B63F33B7A29A1E5506F /* QRPlate.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBB139FBF6DCB8744DC8DAFE /* QRPlate.swift */; };
 		AE778EE5C7E3C267B0E1B558 /* LoopScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9126C662EBC588189B954A6C /* LoopScreens.swift */; };
@@ -52,6 +67,9 @@
 		B7EE9A7E584D67FEC37AD07C /* PairingRadios.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7DFC2FA2C3563C6695B6383 /* PairingRadios.swift */; };
 		BD4197A16DB4806CE43ECBA5 /* BackgroundPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D78E8413F2D46DB31FB680B2 /* BackgroundPolicy.swift */; };
 		BE0145E5372852D1CD61A2B5 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD091535553D861315BAD9A2 /* SettingsView.swift */; };
+		C0C58CD6F0BD9B4937AC1962 /* ChakraPetch-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E266048C647EA28BC7B71687 /* ChakraPetch-SemiBold.ttf */; };
+		C360F568D572B2F09E092809 /* OFL-ChakraPetch.txt in Resources */ = {isa = PBXBuildFile; fileRef = 66E6D5206188E5AC3345122A /* OFL-ChakraPetch.txt */; };
+		C6E251FE3D73396515D9E621 /* LockedCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89E8BF388468A2F5DB01CAC6 /* LockedCard.swift */; };
 		CAB88B10B92C697EC39A495B /* ChakraPetch-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 806310B7F3E8862812A48EA8 /* ChakraPetch-Bold.ttf */; };
 		CDA6D9BF2983E260EBB42629 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 347F5D41E3896AEE917EB762 /* Theme.swift */; };
 		CE509CF08A98F8C458852C73 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C1E923FA36183F9CD4C7AC /* AppModel.swift */; };
@@ -62,21 +80,51 @@
 		E0554787DD6C6D8E1D0DF706 /* AppModel+Loop.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C9A11A37E215B696595EE6 /* AppModel+Loop.swift */; };
 		E33358C35C470650A2876D09 /* HandsFree.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39F7F19D9389E8722F772BA9 /* HandsFree.swift */; };
 		E40F88B4817CAB8C35E71914 /* EntercomVoice in Frameworks */ = {isa = PBXBuildFile; productRef = 2E17367DEC16279B924B3F27 /* EntercomVoice */; };
+		E4447A1A367B93C7087E05D0 /* LockedIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D0352C62A973B8611627EBA /* LockedIntents.swift */; };
 		E5CFDD9EC5F1D9A77216D615 /* EntercomLocked in Frameworks */ = {isa = PBXBuildFile; productRef = F678D62D515B50B134E053DC /* EntercomLocked */; };
 		E994077DB5DEB918237CD331 /* MyLoopsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF57B4F781985F7A4ECD0623 /* MyLoopsView.swift */; };
 		EAA75E088520A88F57C16309 /* OFL-FragmentMono.txt in Resources */ = {isa = PBXBuildFile; fileRef = CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */; };
 		EB8FB76B4709627CF9530018 /* ScreenScaffold.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EA9E758F82BCB01420AF126 /* ScreenScaffold.swift */; };
 		EF42330C2B12830BC7BBACBB /* EntercomVoice in Frameworks */ = {isa = PBXBuildFile; productRef = DD6338A9DD66F1631EA7CE6D /* EntercomVoice */; };
+		EFB11765AEBA1FE50834CAE4 /* ChakraPetch-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 806310B7F3E8862812A48EA8 /* ChakraPetch-Bold.ttf */; };
+		F4936DAA4791A4297E7EF7D7 /* OnAirSilence.caf in Resources */ = {isa = PBXBuildFile; fileRef = F1E24D087D4126D1C7F77D03 /* OnAirSilence.caf */; };
 		F8222A1A17EAAAE34874513B /* TalkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9767676DFA897B6B654CC5 /* TalkView.swift */; };
 		F94538B1CF5B6BBBEC16EF20 /* EntercomApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D6FFFE1A78F3059478B8F72 /* EntercomApp.swift */; };
 		F9CF43F67F93A8E4B2727DEB /* QRPlate.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBB139FBF6DCB8744DC8DAFE /* QRPlate.swift */; };
 		FB4EE859D8F84E3B514AC596 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 965CCA565DEE980BC2318E43 /* Settings.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		13BB9A3E8421B7F5877E5938 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 42FB62E857EB2F31DD826053 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 248388CC21EF3A91D8D8D062;
+			remoteInfo = EntercomWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		0044CF2FAA8C8696DBD62CB8 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				1031978635BD20B8DB993C56 /* EntercomWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		2D0352C62A973B8611627EBA /* LockedIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockedIntents.swift; sourceTree = "<group>"; };
+		30CE3B3984D33AC620F17283 /* LockedPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockedPalette.swift; sourceTree = "<group>"; };
 		347F5D41E3896AEE917EB762 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		39F7F19D9389E8722F772BA9 /* HandsFree.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandsFree.swift; sourceTree = "<group>"; };
 		4999FD720A6B7E7A3EB677A1 /* LoopDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopDetailView.swift; sourceTree = "<group>"; };
+		49A4E454E9B97E14C131A04E /* EntercomWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntercomWidgets.swift; sourceTree = "<group>"; };
 		4E59347ED55D7BD1975484E7 /* RogerAfterClips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RogerAfterClips.swift; sourceTree = "<group>"; };
 		66E6D5206188E5AC3345122A /* OFL-ChakraPetch.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-ChakraPetch.txt"; sourceTree = "<group>"; };
 		6A437C76030287B5A2D1E308 /* LockedTalk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockedTalk.swift; sourceTree = "<group>"; };
@@ -84,12 +132,17 @@
 		78DFB545B3A712C8ED6D7A7E /* JoinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoinView.swift; sourceTree = "<group>"; };
 		799A1F9B0474BC625A46689D /* EntercomMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EntercomMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		806310B7F3E8862812A48EA8 /* ChakraPetch-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ChakraPetch-Bold.ttf"; sourceTree = "<group>"; };
+		82B1B6AF558392F671C604AE /* OnAirLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnAirLiveActivity.swift; sourceTree = "<group>"; };
+		89E8BF388468A2F5DB01CAC6 /* LockedCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockedCard.swift; sourceTree = "<group>"; };
 		9126C662EBC588189B954A6C /* LoopScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopScreens.swift; sourceTree = "<group>"; };
+		947ECF202F8E921897AFFA90 /* EntercomWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = EntercomWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		965CCA565DEE980BC2318E43 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+		970E638EB5FD8A64DE2ADABE /* LockedControlWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockedControlWidgets.swift; sourceTree = "<group>"; };
 		9D6FFFE1A78F3059478B8F72 /* EntercomApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntercomApp.swift; sourceTree = "<group>"; };
 		9EA9E758F82BCB01420AF126 /* ScreenScaffold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenScaffold.swift; sourceTree = "<group>"; };
 		A5E5477F5CC01632BE0556A8 /* EntercomKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = EntercomKit; path = Packages/EntercomKit; sourceTree = SOURCE_ROOT; };
 		B3217148A72FE5ECA973EB7F /* LoopUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopUI.swift; sourceTree = "<group>"; };
+		B9CF9AB4E9415156FA4EE11B /* EntercomGlyphs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntercomGlyphs.swift; sourceTree = "<group>"; };
 		CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-FragmentMono.txt"; sourceTree = "<group>"; };
 		CBB139FBF6DCB8744DC8DAFE /* QRPlate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRPlate.swift; sourceTree = "<group>"; };
 		CC9767676DFA897B6B654CC5 /* TalkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TalkView.swift; sourceTree = "<group>"; };
@@ -102,9 +155,18 @@
 		DF3D6B7E375FBBEC11D238E9 /* Entercom.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Entercom.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DF57B4F781985F7A4ECD0623 /* MyLoopsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyLoopsView.swift; sourceTree = "<group>"; };
 		E266048C647EA28BC7B71687 /* ChakraPetch-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ChakraPetch-SemiBold.ttf"; sourceTree = "<group>"; };
+		F1E24D087D4126D1C7F77D03 /* OnAirSilence.caf */ = {isa = PBXFileReference; path = OnAirSilence.caf; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		CC1C356F9B432254C947CB46 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3C5800D1298AEA55DE82AA82 /* EntercomLocked in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		DB327D1975923606AFE87080 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -141,6 +203,8 @@
 			children = (
 				5294370DE601ECFB3A78CEAF /* App */,
 				35CB8843EDF51A9CB35ED925 /* Packages */,
+				EF6D9CFB72C09478C40FC04F /* Shared */,
+				815CFDB957B09E60134CC335 /* Widgets */,
 				81A9B660023F871D64739A75 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -163,11 +227,13 @@
 				9D6FFFE1A78F3059478B8F72 /* EntercomApp.swift */,
 				39F7F19D9389E8722F772BA9 /* HandsFree.swift */,
 				78DFB545B3A712C8ED6D7A7E /* JoinView.swift */,
+				89E8BF388468A2F5DB01CAC6 /* LockedCard.swift */,
 				6A437C76030287B5A2D1E308 /* LockedTalk.swift */,
 				4999FD720A6B7E7A3EB677A1 /* LoopDetailView.swift */,
 				9126C662EBC588189B954A6C /* LoopScreens.swift */,
 				B3217148A72FE5ECA973EB7F /* LoopUI.swift */,
 				DF57B4F781985F7A4ECD0623 /* MyLoopsView.swift */,
+				F1E24D087D4126D1C7F77D03 /* OnAirSilence.caf */,
 				D7DFC2FA2C3563C6695B6383 /* PairingRadios.swift */,
 				CBB139FBF6DCB8744DC8DAFE /* QRPlate.swift */,
 				4E59347ED55D7BD1975484E7 /* RogerAfterClips.swift */,
@@ -181,11 +247,23 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		815CFDB957B09E60134CC335 /* Widgets */ = {
+			isa = PBXGroup;
+			children = (
+				49A4E454E9B97E14C131A04E /* EntercomWidgets.swift */,
+				970E638EB5FD8A64DE2ADABE /* LockedControlWidgets.swift */,
+				30CE3B3984D33AC620F17283 /* LockedPalette.swift */,
+				82B1B6AF558392F671C604AE /* OnAirLiveActivity.swift */,
+			);
+			path = Widgets;
+			sourceTree = "<group>";
+		};
 		81A9B660023F871D64739A75 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				DF3D6B7E375FBBEC11D238E9 /* Entercom.app */,
 				799A1F9B0474BC625A46689D /* EntercomMac.app */,
+				947ECF202F8E921897AFFA90 /* EntercomWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -200,6 +278,15 @@
 				CAE8613DF67D6B787A7AC4CD /* OFL-FragmentMono.txt */,
 			);
 			path = Fonts;
+			sourceTree = "<group>";
+		};
+		EF6D9CFB72C09478C40FC04F /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				B9CF9AB4E9415156FA4EE11B /* EntercomGlyphs.swift */,
+				2D0352C62A973B8611627EBA /* LockedIntents.swift */,
+			);
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -231,6 +318,26 @@
 			productReference = 799A1F9B0474BC625A46689D /* EntercomMac.app */;
 			productType = "com.apple.product-type.application";
 		};
+		248388CC21EF3A91D8D8D062 /* EntercomWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 273BE850C70F94A10F51C1F4 /* Build configuration list for PBXNativeTarget "EntercomWidgets" */;
+			buildPhases = (
+				3918ED6A82A6494C9ECBE649 /* Sources */,
+				8E8CD143C675C7DA8A141449 /* Resources */,
+				CC1C356F9B432254C947CB46 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = EntercomWidgets;
+			packageProductDependencies = (
+				62306DFC0BCC9381EF1590AB /* EntercomLocked */,
+			);
+			productName = EntercomWidgets;
+			productReference = 947ECF202F8E921897AFFA90 /* EntercomWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		D996890A0437BBB94EBC626F /* Entercom */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = EE2F683C1B473295B700B99D /* Build configuration list for PBXNativeTarget "Entercom" */;
@@ -238,10 +345,12 @@
 				47F92BF077384A8E7A90F1D0 /* Sources */,
 				A6D9F4272518C351A1335411 /* Resources */,
 				DB327D1975923606AFE87080 /* Frameworks */,
+				0044CF2FAA8C8696DBD62CB8 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				1F6F8DF2FE68B7696F8C8D91 /* PBXTargetDependency */,
 			);
 			name = Entercom;
 			packageProductDependencies = (
@@ -270,6 +379,10 @@
 						DevelopmentTeam = GY9DN5AY64;
 						ProvisioningStyle = Automatic;
 					};
+					248388CC21EF3A91D8D8D062 = {
+						DevelopmentTeam = GY9DN5AY64;
+						ProvisioningStyle = Automatic;
+					};
 					D996890A0437BBB94EBC626F = {
 						DevelopmentTeam = GY9DN5AY64;
 						ProvisioningStyle = Automatic;
@@ -295,6 +408,7 @@
 			targets = (
 				D996890A0437BBB94EBC626F /* Entercom */,
 				02F6CAF05470467D81837A70 /* EntercomMac */,
+				248388CC21EF3A91D8D8D062 /* EntercomWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -313,6 +427,18 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		8E8CD143C675C7DA8A141449 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EFB11765AEBA1FE50834CAE4 /* ChakraPetch-Bold.ttf in Resources */,
+				C0C58CD6F0BD9B4937AC1962 /* ChakraPetch-SemiBold.ttf in Resources */,
+				2410A99A3DA6D4404F28D63F /* FragmentMono-Regular.ttf in Resources */,
+				C360F568D572B2F09E092809 /* OFL-ChakraPetch.txt in Resources */,
+				75301F5106F692CC11790B20 /* OFL-FragmentMono.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A6D9F4272518C351A1335411 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -323,12 +449,27 @@
 				27D52348769998FBB47AB8A5 /* FragmentMono-Regular.ttf in Resources */,
 				4FB154FB760D091286612068 /* OFL-ChakraPetch.txt in Resources */,
 				EAA75E088520A88F57C16309 /* OFL-FragmentMono.txt in Resources */,
+				F4936DAA4791A4297E7EF7D7 /* OnAirSilence.caf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		3918ED6A82A6494C9ECBE649 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1F2474745DE204CD54F8E8E4 /* EntercomGlyphs.swift in Sources */,
+				28CECD7349AE2834D7EAA97B /* EntercomWidgets.swift in Sources */,
+				0E12F0B39968E4B4D21928FD /* LockedControlWidgets.swift in Sources */,
+				E4447A1A367B93C7087E05D0 /* LockedIntents.swift in Sources */,
+				8ED7E8EB2D049E2D51BC1097 /* LockedPalette.swift in Sources */,
+				9C687FDACD6EBBC6A8C11DDE /* OnAirLiveActivity.swift in Sources */,
+				863B5E2D0EE922604A1731E6 /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		47F92BF077384A8E7A90F1D0 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -337,8 +478,11 @@
 				CE509CF08A98F8C458852C73 /* AppModel.swift in Sources */,
 				BD4197A16DB4806CE43ECBA5 /* BackgroundPolicy.swift in Sources */,
 				F94538B1CF5B6BBBEC16EF20 /* EntercomApp.swift in Sources */,
+				671A3B680133B87AF581B428 /* EntercomGlyphs.swift in Sources */,
 				A6BD097BC504A1AACF566B75 /* HandsFree.swift in Sources */,
 				3C75698B89DD7880647C2CD1 /* JoinView.swift in Sources */,
+				C6E251FE3D73396515D9E621 /* LockedCard.swift in Sources */,
+				92DFFE9B1863F2040023C3DD /* LockedIntents.swift in Sources */,
 				419126A0438DA9C9B5E648BD /* LockedTalk.swift in Sources */,
 				3180BE6AFE9CBE0C5B4B80FC /* LoopDetailView.swift in Sources */,
 				368801192C220FDD05CA004F /* LoopScreens.swift in Sources */,
@@ -363,8 +507,11 @@
 				AD3E6B55BE6550F54B731B76 /* AppModel.swift in Sources */,
 				717BC823A83E0CF5E6EF00C4 /* BackgroundPolicy.swift in Sources */,
 				DD8E217CE01EB92E89F07602 /* EntercomApp.swift in Sources */,
+				8F2BCCDFEBC8EBF271A86D10 /* EntercomGlyphs.swift in Sources */,
 				E33358C35C470650A2876D09 /* HandsFree.swift in Sources */,
 				43C66BA63047C5AE009106F1 /* JoinView.swift in Sources */,
+				A7A2F874B5E7EECE7618A28B /* LockedCard.swift in Sources */,
+				0BFD6D4702535B5BC5CCDF7B /* LockedIntents.swift in Sources */,
 				2DB7904E4E51DFE57C08982C /* LockedTalk.swift in Sources */,
 				54DA260C98C5A24810CE5941 /* LoopDetailView.swift in Sources */,
 				AE778EE5C7E3C267B0E1B558 /* LoopScreens.swift in Sources */,
@@ -383,7 +530,38 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		1F6F8DF2FE68B7696F8C8D91 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 248388CC21EF3A91D8D8D062 /* EntercomWidgets */;
+			targetProxy = 13BB9A3E8421B7F5877E5938 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		3B2F307821DEC35DEC1C6DCD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/EntercomWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = GY9DN5AY64;
+				INFOPLIST_FILE = "Config/Info-Widgets.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.krane.entercom.widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 		6BCFB402ADBC6025AEF5F86E /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -495,6 +673,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "Config/Entercom-iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -512,10 +691,34 @@
 			};
 			name = Debug;
 		};
+		B0EF17ED86E3CB290C745205 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/EntercomWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = GY9DN5AY64;
+				INFOPLIST_FILE = "Config/Info-Widgets.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = tech.krane.entercom.widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
 		E952B6D63E1646A3ACE8A596 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "Config/Entercom-iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -592,6 +795,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		273BE850C70F94A10F51C1F4 /* Build configuration list for PBXNativeTarget "EntercomWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B0EF17ED86E3CB290C745205 /* Debug */,
+				3B2F307821DEC35DEC1C6DCD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		A2B4789648356A3AA1B7F9E1 /* Build configuration list for PBXProject "Entercom" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -648,6 +860,10 @@
 		359F1A562FBC1EA393900D33 /* EntercomCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = EntercomCore;
+		};
+		62306DFC0BCC9381EF1590AB /* EntercomLocked */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EntercomLocked;
 		};
 		632A6171B8FFB0BC3D147BDB /* EntercomMPC */ = {
 			isa = XCSwiftPackageProductDependency;
