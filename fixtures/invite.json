@@ -1,0 +1,3511 @@
+{
+  "cases" : [
+    {
+      "base64url" : "AQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA",
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "id" : "v1-golden",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "url" : "entercom://join/AQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA"
+    },
+    {
+      "base64url" : "AgABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vyVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdEREiIjMzREQAAAGhUyywewNBTkEAAAABAQIDBAUGBwgLU1VOREFZIFJJREUBAAhTVE9QUElORwEGSEFaQVJEAAdSRUdST1VQAAhQVU5DVFVSRQAETEVGVAAFUklHSFQ",
+      "bytes" : "02000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d1111222233334444000001a1532cb07b03414e410000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "id" : "v2-golden",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : {
+          "name" : "ANA",
+          "nodeId" : "1111222233334444",
+          "publicKey" : "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "startedAtMillis" : "000001a1532cb07b"
+        }
+      },
+      "url" : "entercom://join/AgABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vyVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdEREiIjMzREQAAAGhUyywewNBTkEAAAABAQIDBAUGBwgLU1VOREFZIFJJREUBAAhTVE9QUElORwEGSEFaQVJEAAdSRUdST1VQAAhQVU5DVFVSRQAETEVGVAAFUklHSFQ"
+    },
+    {
+      "base64url" : "ATaergsMoZES-O-K6gA1pxsRjoRuqTvJSZkv-saaes1MG57G672pcoGevrJ9UipOiwAAAAH__________wpDYWbDqSDwn5qyAQAIU1RPUFBJTkcBBkhBWkFSRAAHUkVHUk9VUAAIUFVOQ1RVUkUABExFRlQABVJJR0hU",
+      "bytes" : "01369eae0b0ca19112f8ef8aea0035a71b118e846ea93bc949992ffac69a7acd4c1b9ec6ebbda972819ebeb27d522a4e8b00000001ffffffffffffffff0a436166c3a920f09f9ab201000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "id" : "v1-ride",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "Café 🚲",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "118e846ea93bc949992ffac69a7acd4c1b9ec6ebbda972819ebeb27d522a4e8b",
+        "loopId" : "369eae0b0ca19112f8ef8aea0035a71b",
+        "starter" : null
+      },
+      "url" : "entercom://join/ATaergsMoZES-O-K6gA1pxsRjoRuqTvJSZkv-saaes1MG57G672pcoGevrJ9UipOiwAAAAH__________wpDYWbDqSDwn5qyAQAIU1RPUFBJTkcBBkhBWkFSRAAHUkVHUk9VUAAIUFVOQ1RVUkUABExFRlQABVJJR0hU"
+    },
+    {
+      "base64url" : "ArsIAsQS01TLk-tfB3nmYndd2tg7TodAaFCA5IY6RdApvZB-HeY4cgGoynH5Um4zECVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAADIAAAGhUyywewlab8OrIPCfmrIAAAAB__________8KQ2Fmw6kg8J-asgEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA",
+      "bytes" : "02bb0802c412d354cb93eb5f0779e662775ddad83b4e8740685080e4863a45d029bd907e1de6387201a8ca71f9526e33102543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d0000000000000032000001a1532cb07b095a6fc3ab20f09f9ab200000001ffffffffffffffff0a436166c3a920f09f9ab201000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "id" : "v2-ride",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "Café 🚲",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "5ddad83b4e8740685080e4863a45d029bd907e1de6387201a8ca71f9526e3310",
+        "loopId" : "bb0802c412d354cb93eb5f0779e66277",
+        "starter" : {
+          "name" : "Zoë 🚲",
+          "nodeId" : "0000000000000032",
+          "publicKey" : "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "startedAtMillis" : "000001a1532cb07b"
+        }
+      },
+      "url" : "entercom://join/ArsIAsQS01TLk-tfB3nmYndd2tg7TodAaFCA5IY6RdApvZB-HeY4cgGoynH5Um4zECVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAADIAAAGhUyywewlab8OrIPCfmrIAAAAB__________8KQ2Fmw6kg8J-asgEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA"
+    },
+    {
+      "base64url" : "Ab3XMiYv626VKO_jM7Jm8QO6aeyQ60_viJzemIUuYANLbsYkqoVoWGfUn_5QS_2rfwAAAAH__________wpDYWbDqSDwn5qyAgAHV0FJVCBVUAEESEVMUAAFV0FURVIABFJFU1QACldISUNIIFdBWT8ACEFMTCBHT09E",
+      "bytes" : "01bdd732262feb6e9528efe333b266f103ba69ec90eb4fef889cde98852e60034b6ec624aa85685867d49ffe504bfdab7f00000001ffffffffffffffff0a436166c3a920f09f9ab202000757414954205550010448454c5000055741544552000452455354000a5748494348205741593f0008414c4c20474f4f44",
+      "id" : "v1-trek",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "WAIT UP",
+              "urgent" : false
+            },
+            {
+              "label" : "HELP",
+              "urgent" : true
+            },
+            {
+              "label" : "WATER",
+              "urgent" : false
+            },
+            {
+              "label" : "REST",
+              "urgent" : false
+            },
+            {
+              "label" : "WHICH WAY?",
+              "urgent" : false
+            },
+            {
+              "label" : "ALL GOOD",
+              "urgent" : false
+            }
+          ],
+          "name" : "Café 🚲",
+          "template" : 2,
+          "version" : 1
+        },
+        "key" : "ba69ec90eb4fef889cde98852e60034b6ec624aa85685867d49ffe504bfdab7f",
+        "loopId" : "bdd732262feb6e9528efe333b266f103",
+        "starter" : null
+      },
+      "url" : "entercom://join/Ab3XMiYv626VKO_jM7Jm8QO6aeyQ60_viJzemIUuYANLbsYkqoVoWGfUn_5QS_2rfwAAAAH__________wpDYWbDqSDwn5qyAgAHV0FJVCBVUAEESEVMUAAFV0FURVIABFJFU1QACldISUNIIFdBWT8ACEFMTCBHT09E"
+    },
+    {
+      "base64url" : "Avm0Ts0HtEBKN9hDQTIO1-zIXoT0YCBvdgDMgDfw9lsSWCUBML9g-xKCEKBIFY67FiVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAADQAAAGhUyywewlab8OrIPCfmrIAAAAB__________8KQ2Fmw6kg8J-asgIAB1dBSVQgVVABBEhFTFAABVdBVEVSAARSRVNUAApXSElDSCBXQVk_AAhBTEwgR09PRA",
+      "bytes" : "02f9b44ecd07b4404a37d84341320ed7ecc85e84f460206f7600cc8037f0f65b1258250130bf60fb128210a048158ebb162543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d0000000000000034000001a1532cb07b095a6fc3ab20f09f9ab200000001ffffffffffffffff0a436166c3a920f09f9ab202000757414954205550010448454c5000055741544552000452455354000a5748494348205741593f0008414c4c20474f4f44",
+      "id" : "v2-trek",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "WAIT UP",
+              "urgent" : false
+            },
+            {
+              "label" : "HELP",
+              "urgent" : true
+            },
+            {
+              "label" : "WATER",
+              "urgent" : false
+            },
+            {
+              "label" : "REST",
+              "urgent" : false
+            },
+            {
+              "label" : "WHICH WAY?",
+              "urgent" : false
+            },
+            {
+              "label" : "ALL GOOD",
+              "urgent" : false
+            }
+          ],
+          "name" : "Café 🚲",
+          "template" : 2,
+          "version" : 1
+        },
+        "key" : "c85e84f460206f7600cc8037f0f65b1258250130bf60fb128210a048158ebb16",
+        "loopId" : "f9b44ecd07b4404a37d84341320ed7ec",
+        "starter" : {
+          "name" : "Zoë 🚲",
+          "nodeId" : "0000000000000034",
+          "publicKey" : "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "startedAtMillis" : "000001a1532cb07b"
+        }
+      },
+      "url" : "entercom://join/Avm0Ts0HtEBKN9hDQTIO1-zIXoT0YCBvdgDMgDfw9lsSWCUBML9g-xKCEKBIFY67FiVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAADQAAAGhUyywewlab8OrIPCfmrIAAAAB__________8KQ2Fmw6kg8J-asgIAB1dBSVQgVVABBEhFTFAABVdBVEVSAARSRVNUAApXSElDSCBXQVk_AAhBTEwgR09PRA"
+    },
+    {
+      "base64url" : "AftFKRIpmlRTkPg6-RZ7YSL36fP4jMBK1vtiS9mPK-bEh_w_Hax0AiXaJY8RUYaLQAAAAAH__________wpDYWbDqSDwn5qyAwAGRElOTkVSAQRIRUxQAAlDT01FIEhFUkUACU9OIE1ZIFdBWQAHQ0FMTCBNRQAERE9PUg",
+      "bytes" : "01fb452912299a545390f83af9167b6122f7e9f3f88cc04ad6fb624bd98f2be6c487fc3f1dac740225da258f1151868b4000000001ffffffffffffffff0a436166c3a920f09f9ab203000644494e4e4552010448454c500009434f4d45204845524500094f4e204d5920574159000743414c4c204d450004444f4f52",
+      "id" : "v1-home",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "DINNER",
+              "urgent" : false
+            },
+            {
+              "label" : "HELP",
+              "urgent" : true
+            },
+            {
+              "label" : "COME HERE",
+              "urgent" : false
+            },
+            {
+              "label" : "ON MY WAY",
+              "urgent" : false
+            },
+            {
+              "label" : "CALL ME",
+              "urgent" : false
+            },
+            {
+              "label" : "DOOR",
+              "urgent" : false
+            }
+          ],
+          "name" : "Café 🚲",
+          "template" : 3,
+          "version" : 1
+        },
+        "key" : "f7e9f3f88cc04ad6fb624bd98f2be6c487fc3f1dac740225da258f1151868b40",
+        "loopId" : "fb452912299a545390f83af9167b6122",
+        "starter" : null
+      },
+      "url" : "entercom://join/AftFKRIpmlRTkPg6-RZ7YSL36fP4jMBK1vtiS9mPK-bEh_w_Hax0AiXaJY8RUYaLQAAAAAH__________wpDYWbDqSDwn5qyAwAGRElOTkVSAQRIRUxQAAlDT01FIEhFUkUACU9OIE1ZIFdBWQAHQ0FMTCBNRQAERE9PUg"
+    },
+    {
+      "base64url" : "ArxGthDp0_N1TnUgxDW83r5uE1GyNJ8zHAftn7TU3MAx1Eome3zt-GrswFZXLiBboCVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAADYAAAGhUyywewlab8OrIPCfmrIAAAAB__________8KQ2Fmw6kg8J-asgMABkRJTk5FUgEESEVMUAAJQ09NRSBIRVJFAAlPTiBNWSBXQVkAB0NBTEwgTUUABERPT1I",
+      "bytes" : "02bc46b610e9d3f3754e7520c435bcdebe6e1351b2349f331c07ed9fb4d4dcc031d44a267b7cedf86aecc056572e205ba02543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d0000000000000036000001a1532cb07b095a6fc3ab20f09f9ab200000001ffffffffffffffff0a436166c3a920f09f9ab203000644494e4e4552010448454c500009434f4d45204845524500094f4e204d5920574159000743414c4c204d450004444f4f52",
+      "id" : "v2-home",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "DINNER",
+              "urgent" : false
+            },
+            {
+              "label" : "HELP",
+              "urgent" : true
+            },
+            {
+              "label" : "COME HERE",
+              "urgent" : false
+            },
+            {
+              "label" : "ON MY WAY",
+              "urgent" : false
+            },
+            {
+              "label" : "CALL ME",
+              "urgent" : false
+            },
+            {
+              "label" : "DOOR",
+              "urgent" : false
+            }
+          ],
+          "name" : "Café 🚲",
+          "template" : 3,
+          "version" : 1
+        },
+        "key" : "6e1351b2349f331c07ed9fb4d4dcc031d44a267b7cedf86aecc056572e205ba0",
+        "loopId" : "bc46b610e9d3f3754e7520c435bcdebe",
+        "starter" : {
+          "name" : "Zoë 🚲",
+          "nodeId" : "0000000000000036",
+          "publicKey" : "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "startedAtMillis" : "000001a1532cb07b"
+        }
+      },
+      "url" : "entercom://join/ArxGthDp0_N1TnUgxDW83r5uE1GyNJ8zHAftn7TU3MAx1Eome3zt-GrswFZXLiBboCVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAADYAAAGhUyywewlab8OrIPCfmrIAAAAB__________8KQ2Fmw6kg8J-asgMABkRJTk5FUgEESEVMUAAJQ09NRSBIRVJFAAlPTiBNWSBXQVkAB0NBTEwgTUUABERPT1I"
+    },
+    {
+      "base64url" : "AbsK8PORmXdnIt2bY6VIJS9Bf_0TAeqmMQr6ILbyagWfIJMCTKVfG88KrMCTSOrQeP____8AAAAAAAAAASBOTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTgQABcOcQkVSAALDnwEI8J-aqCBTT1MAAXgAEFNJWFRFRU4gQllURVMhISEABuaXpeacrA",
+      "bytes" : "01bb0af0f39199776722dd9b63a548252f417ffd1301eaa6310afa20b6f26a059f2093024ca55f1bcf0aacc09348ead078ffffffff0000000000000001204e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e040005c39c4245520002c39f0108f09f9aa820534f5300017800105349585445454e2042595445532121210006e697a5e69cac",
+      "id" : "v1-custom-multibyte",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "0000000000000001",
+          "keys" : [
+            {
+              "label" : "ÜBER",
+              "urgent" : false
+            },
+            {
+              "label" : "ß",
+              "urgent" : false
+            },
+            {
+              "label" : "🚨 SOS",
+              "urgent" : true
+            },
+            {
+              "label" : "x",
+              "urgent" : false
+            },
+            {
+              "label" : "SIXTEEN BYTES!!!",
+              "urgent" : false
+            },
+            {
+              "label" : "日本",
+              "urgent" : false
+            }
+          ],
+          "name" : "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+          "template" : 4,
+          "version" : 4294967295
+        },
+        "key" : "417ffd1301eaa6310afa20b6f26a059f2093024ca55f1bcf0aacc09348ead078",
+        "loopId" : "bb0af0f39199776722dd9b63a548252f",
+        "starter" : null
+      },
+      "url" : "entercom://join/AbsK8PORmXdnIt2bY6VIJS9Bf_0TAeqmMQr6ILbyagWfIJMCTKVfG88KrMCTSOrQeP____8AAAAAAAAAASBOTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTgQABcOcQkVSAALDnwEI8J-aqCBTT1MAAXgAEFNJWFRFRU4gQllURVMhISEABuaXpeacrA"
+    },
+    {
+      "base64url" : "AjIvaa-opwvqvLlx9FnJYuyMdBGWrMR-NUx5JOF4VUNPeuAxMyVr3k95qbpIh35_sCVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAAD4AAAGhUyyweyDwn5qy8J-asvCfmrLwn5qy8J-asvCfmrLwn5qy8J-asgAAAAAAAAAAAAAAAAnml6XmnKzoqp4EAAXDnEJFUgACw58BCPCfmqggU09TAAF4ABBTSVhURUVOIEJZVEVTISEhAAbml6XmnKw",
+      "bytes" : "02322f69afa8a70beabcb971f459c962ec8c741196acc47e354c7924e17855434f7ae03133256bde4f79a9ba48877e7fb02543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d000000000000003e000001a1532cb07b20f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab200000000000000000000000009e697a5e69cace8aa9e040005c39c4245520002c39f0108f09f9aa820534f5300017800105349585445454e2042595445532121210006e697a5e69cac",
+      "id" : "v2-custom-multibyte",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "0000000000000000",
+          "keys" : [
+            {
+              "label" : "ÜBER",
+              "urgent" : false
+            },
+            {
+              "label" : "ß",
+              "urgent" : false
+            },
+            {
+              "label" : "🚨 SOS",
+              "urgent" : true
+            },
+            {
+              "label" : "x",
+              "urgent" : false
+            },
+            {
+              "label" : "SIXTEEN BYTES!!!",
+              "urgent" : false
+            },
+            {
+              "label" : "日本",
+              "urgent" : false
+            }
+          ],
+          "name" : "日本語",
+          "template" : 4,
+          "version" : 0
+        },
+        "key" : "8c741196acc47e354c7924e17855434f7ae03133256bde4f79a9ba48877e7fb0",
+        "loopId" : "322f69afa8a70beabcb971f459c962ec",
+        "starter" : {
+          "name" : "🚲🚲🚲🚲🚲🚲🚲🚲",
+          "nodeId" : "000000000000003e",
+          "publicKey" : "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "startedAtMillis" : "000001a1532cb07b"
+        }
+      },
+      "url" : "entercom://join/AjIvaa-opwvqvLlx9FnJYuyMdBGWrMR-NUx5JOF4VUNPeuAxMyVr3k95qbpIh35_sCVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAAD4AAAGhUyyweyDwn5qy8J-asvCfmrLwn5qy8J-asvCfmrLwn5qy8J-asgAAAAAAAAAAAAAAAAnml6XmnKzoqp4EAAXDnEJFUgACw58BCPCfmqggU09TAAF4ABBTSVhURUVOIEJZVEVTISEhAAbml6XmnKw"
+    },
+    {
+      "base64url" : "AtaWckj75ozDJ7D24mxYzx03BpcLBS8WsaPvvM4uBE-EZFwhQhL5IJrE9XhlLU2wTCVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAAEAAAAGhUyywewAAAAAB__________8AAwAGRElOTkVSAQRIRUxQAAlDT01FIEhFUkUACU9OIE1ZIFdBWQAHQ0FMTCBNRQAERE9PUg",
+      "bytes" : "02d6967248fbe68cc327b0f6e26c58cf1d3706970b052f16b1a3efbcce2e044f84645c214212f9209ac4f578652d4db04c2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d0000000000000040000001a1532cb07b0000000001ffffffffffffffff0003000644494e4e4552010448454c500009434f4d45204845524500094f4e204d5920574159000743414c4c204d450004444f4f52",
+      "id" : "v2-empty-names",
+      "kind" : "encode",
+      "loop" : {
+        "config" : {
+          "editor" : "ffffffffffffffff",
+          "keys" : [
+            {
+              "label" : "DINNER",
+              "urgent" : false
+            },
+            {
+              "label" : "HELP",
+              "urgent" : true
+            },
+            {
+              "label" : "COME HERE",
+              "urgent" : false
+            },
+            {
+              "label" : "ON MY WAY",
+              "urgent" : false
+            },
+            {
+              "label" : "CALL ME",
+              "urgent" : false
+            },
+            {
+              "label" : "DOOR",
+              "urgent" : false
+            }
+          ],
+          "name" : "",
+          "template" : 3,
+          "version" : 1
+        },
+        "key" : "3706970b052f16b1a3efbcce2e044f84645c214212f9209ac4f578652d4db04c",
+        "loopId" : "d6967248fbe68cc327b0f6e26c58cf1d",
+        "starter" : {
+          "name" : "",
+          "nodeId" : "0000000000000040",
+          "publicKey" : "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "startedAtMillis" : "000001a1532cb07b"
+        }
+      },
+      "url" : "entercom://join/AtaWckj75ozDJ7D24mxYzx03BpcLBS8WsaPvvM4uBE-EZFwhQhL5IJrE9XhlLU2wTCVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdAAAAAAAAAEAAAAGhUyywewAAAAAB__________8AAwAGRElOTkVSAQRIRUxQAAlDT01FIEhFUkUACU9OIE1ZIFdBWQAHQ0FMTCBNRQAERE9PUg"
+    },
+    {
+      "bytes" : "03000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "unsupportedVersion",
+      "id" : "v1-version-3",
+      "kind" : "decode",
+      "value" : 3
+    },
+    {
+      "bytes" : "03000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d1111222233334444000001a1532cb07b03414e410000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "unsupportedVersion",
+      "id" : "v2-version-3",
+      "kind" : "decode",
+      "value" : 3
+    },
+    {
+      "bytes" : "00000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "unsupportedVersion",
+      "id" : "version-0",
+      "kind" : "decode",
+      "value" : 0
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c4546540005524947485400",
+      "error" : "trailingBytes",
+      "id" : "v1-trailing-byte",
+      "kind" : "decode"
+    },
+    {
+      "bytes" : "02000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d1111222233334444000001a1532cb07b03414e410000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c4546540005524947485400",
+      "error" : "trailingBytes",
+      "id" : "v2-trailing-byte",
+      "kind" : "decode"
+    },
+    {
+      "bytes" : "",
+      "error" : "truncated",
+      "id" : "empty",
+      "kind" : "decode"
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-0",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 0
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-1",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 1
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-2",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 2
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-3",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 3
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-4",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 4
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-5",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 5
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-6",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 6
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-7",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 7
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-8",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 8
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-9",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 9
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-10",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 10
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-11",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 11
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-12",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 12
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-13",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 13
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-14",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 14
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-15",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 15
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-16",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 16
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-17",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 17
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-18",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 18
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-19",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 19
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-20",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 20
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-21",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 21
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-22",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 22
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-23",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 23
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-24",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 24
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-25",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 25
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-26",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 26
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-27",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 27
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-28",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 28
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-29",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 29
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-30",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 30
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-31",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 31
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-32",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 32
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-33",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 33
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-34",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 34
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-35",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 35
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-36",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 36
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-37",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 37
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-38",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 38
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-39",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 39
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-40",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 40
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-41",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 41
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-42",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 42
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-43",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 43
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-44",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 44
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-45",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 45
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-46",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 46
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-47",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 47
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-48",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 48
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-49",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 49
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-50",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 50
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-51",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 51
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-52",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 52
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-53",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 53
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-54",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 54
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-55",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 55
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-56",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 56
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-57",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 57
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-58",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 58
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-59",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 59
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-60",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 60
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-61",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 61
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-62",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 62
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-63",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 63
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-64",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 64
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-65",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 65
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-66",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 66
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-67",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 67
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-68",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 68
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-69",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 69
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-70",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 70
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-71",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 71
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-72",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 72
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-73",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 73
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-74",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 74
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-75",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 75
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-76",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 76
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-77",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 77
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-78",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 78
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-79",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 79
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-80",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 80
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-81",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 81
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-82",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 82
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-83",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 83
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-84",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 84
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-85",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 85
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-86",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 86
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-87",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 87
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-88",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 88
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-89",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 89
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-90",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 90
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-91",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 91
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-92",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 92
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-93",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 93
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-94",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 94
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-95",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 95
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-96",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 96
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-97",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 97
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-98",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 98
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-99",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 99
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-100",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 100
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-101",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 101
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-102",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 102
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-103",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 103
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-104",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 104
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-105",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 105
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-106",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 106
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-107",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 107
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-108",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 108
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-109",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 109
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-110",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 110
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-111",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 111
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-112",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 112
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-113",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 113
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-114",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 114
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-115",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 115
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-116",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 116
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-117",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 117
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-118",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 118
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-119",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 119
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-120",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 120
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-121",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 121
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-122",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 122
+    },
+    {
+      "error" : "truncated",
+      "id" : "v1-golden-truncated-123",
+      "kind" : "decode",
+      "of" : "v1-golden",
+      "truncateTo" : 123
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-0",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 0
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-1",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 1
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-2",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 2
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-3",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 3
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-4",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 4
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-5",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 5
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-6",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 6
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-7",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 7
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-8",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 8
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-9",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 9
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-10",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 10
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-11",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 11
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-12",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 12
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-13",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 13
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-14",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 14
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-15",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 15
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-16",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 16
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-17",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 17
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-18",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 18
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-19",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 19
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-20",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 20
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-21",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 21
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-22",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 22
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-23",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 23
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-24",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 24
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-25",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 25
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-26",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 26
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-27",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 27
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-28",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 28
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-29",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 29
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-30",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 30
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-31",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 31
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-32",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 32
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-33",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 33
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-34",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 34
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-35",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 35
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-36",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 36
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-37",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 37
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-38",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 38
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-39",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 39
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-40",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 40
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-41",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 41
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-42",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 42
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-43",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 43
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-44",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 44
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-45",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 45
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-46",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 46
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-47",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 47
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-48",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 48
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-49",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 49
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-50",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 50
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-51",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 51
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-52",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 52
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-53",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 53
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-54",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 54
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-55",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 55
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-56",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 56
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-57",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 57
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-58",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 58
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-59",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 59
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-60",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 60
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-61",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 61
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-62",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 62
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-63",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 63
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-64",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 64
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-65",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 65
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-66",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 66
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-67",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 67
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-68",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 68
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-69",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 69
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-70",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 70
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-71",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 71
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-72",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 72
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-73",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 73
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-74",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 74
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-75",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 75
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-76",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 76
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-77",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 77
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-78",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 78
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-79",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 79
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-80",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 80
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-81",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 81
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-82",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 82
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-83",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 83
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-84",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 84
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-85",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 85
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-86",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 86
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-87",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 87
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-88",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 88
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-89",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 89
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-90",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 90
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-91",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 91
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-92",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 92
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-93",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 93
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-94",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 94
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-95",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 95
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-96",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 96
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-97",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 97
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-98",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 98
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-99",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 99
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-100",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 100
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-101",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 101
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-102",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 102
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-103",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 103
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-104",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 104
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-105",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 105
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-106",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 106
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-107",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 107
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-108",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 108
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-109",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 109
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-110",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 110
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-111",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 111
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-112",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 112
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-113",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 113
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-114",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 114
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-115",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 115
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-116",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 116
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-117",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 117
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-118",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 118
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-119",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 119
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-120",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 120
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-121",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 121
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-122",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 122
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-123",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 123
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-124",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 124
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-125",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 125
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-126",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 126
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-127",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 127
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-128",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 128
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-129",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 129
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-130",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 130
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-131",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 131
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-132",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 132
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-133",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 133
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-134",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 134
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-135",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 135
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-136",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 136
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-137",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 137
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-138",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 138
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-139",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 139
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-140",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 140
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-141",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 141
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-142",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 142
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-143",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 143
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-144",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 144
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-145",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 145
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-146",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 146
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-147",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 147
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-148",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 148
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-149",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 149
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-150",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 150
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-151",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 151
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-152",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 152
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-153",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 153
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-154",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 154
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-155",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 155
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-156",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 156
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-157",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 157
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-158",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 158
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-159",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 159
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-160",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 160
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-161",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 161
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-162",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 162
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-163",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 163
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-164",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 164
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-165",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 165
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-166",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 166
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-167",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 167
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-168",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 168
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-169",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 169
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-170",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 170
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-171",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 171
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-172",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 172
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-173",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 173
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-174",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 174
+    },
+    {
+      "error" : "truncated",
+      "id" : "v2-golden-truncated-175",
+      "kind" : "decode",
+      "of" : "v2-golden",
+      "truncateTo" : 175
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444509000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "unknownTemplate",
+      "id" : "template-9",
+      "kind" : "decode",
+      "value" : 9
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444500000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "unknownTemplate",
+      "id" : "template-0",
+      "kind" : "decode",
+      "value" : 0
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444504000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 4,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "id" : "template-custom",
+      "kind" : "decode"
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444501010853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "invalidConfig.urgentCount",
+      "id" : "two-urgent",
+      "kind" : "decode",
+      "value" : 2
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444501000853544f5050494e47000648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "invalidConfig.urgentCount",
+      "id" : "no-urgent",
+      "kind" : "decode",
+      "value" : 0
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444501fe0853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "id" : "reserved-key-flag-bits",
+      "kind" : "decode"
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e44415920524944450100114141414141414141414141414141414141010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "invalidConfig.labelLength",
+      "id" : "label-17-bytes",
+      "kind" : "decode",
+      "value" : 0
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e4441592052494445010000010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "invalidConfig.labelLength",
+      "id" : "label-empty",
+      "kind" : "decode",
+      "value" : 0
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607082141414141414141414141414141414141414141414141414141414141414141414101000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "invalidConfig.nameTooLong",
+      "id" : "name-33-bytes",
+      "kind" : "decode"
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080bff554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "invalidUTF8",
+      "id" : "name-invalid-utf8",
+      "kind" : "decode"
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080eefbbbf53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "id" : "name-with-bom",
+      "kind" : "decode"
+    },
+    {
+      "bytes" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000853544f5050494e4700044c45465400055249474854",
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "STOPPING 2",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "id" : "repeated-label-renamed",
+      "kind" : "decode"
+    },
+    {
+      "bytes" : "02000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d1111222233334444000001a1532cb07b214141414141414141414141414141414141414141414141414141414141414141410000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "invalidConfig.nameTooLong",
+      "id" : "starter-name-33-bytes",
+      "kind" : "decode"
+    },
+    {
+      "bytes" : "02000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d1111222233334444000001a1532cb07b03ff4e410000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "error" : "invalidUTF8",
+      "id" : "starter-name-invalid-utf8",
+      "kind" : "decode"
+    },
+    {
+      "bytes" : "02000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff1111222233334444000001a1532cb07b03414e410000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : {
+          "name" : "ANA",
+          "nodeId" : "1111222233334444",
+          "publicKey" : "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "startedAtMillis" : "000001a1532cb07b"
+        }
+      },
+      "id" : "starter-key-all-ff",
+      "kind" : "decode"
+    },
+    {
+      "bytes" : "02000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf00000000000000000000000000000000000000000000000000000000000000001111222233334444000001a1532cb07b03414e410000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : {
+          "name" : "ANA",
+          "nodeId" : "1111222233334444",
+          "publicKey" : "0000000000000000000000000000000000000000000000000000000000000000",
+          "startedAtMillis" : "000001a1532cb07b"
+        }
+      },
+      "id" : "starter-key-all-zero",
+      "kind" : "decode"
+    },
+    {
+      "bytes" : "02000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf6258cbe07c1ff0817e54a4883a969e548c4ab620287546ec326bb017690269bb1111222233334444000001a1532cb07b03414e410000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : {
+          "name" : "ANA",
+          "nodeId" : "1111222233334444",
+          "publicKey" : "6258cbe07c1ff0817e54a4883a969e548c4ab620287546ec326bb017690269bb",
+          "startedAtMillis" : "000001a1532cb07b"
+        }
+      },
+      "id" : "starter-key-seeded",
+      "kind" : "decode"
+    },
+    {
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "id" : "text-url",
+      "kind" : "decodeText",
+      "text" : "entercom://join/AQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA"
+    },
+    {
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "id" : "text-url-whitespace",
+      "kind" : "decodeText",
+      "text" : "  entercom://join/AQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA\n"
+    },
+    {
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "id" : "text-bare",
+      "kind" : "decodeText",
+      "text" : "AQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA"
+    },
+    {
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "id" : "text-bare-tab",
+      "kind" : "decodeText",
+      "text" : "\tAQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA "
+    },
+    {
+      "error" : "notAnInvite",
+      "id" : "text-not-base64",
+      "kind" : "decodeText",
+      "text" : "not base64 !!"
+    },
+    {
+      "error" : "notAnInvite",
+      "id" : "text-https",
+      "kind" : "decodeText",
+      "text" : "https://example.com/join/AQ"
+    },
+    {
+      "error" : "notAnInvite",
+      "id" : "text-leave",
+      "kind" : "decodeText",
+      "text" : "entercom://leave/AQ"
+    },
+    {
+      "error" : "truncated",
+      "id" : "text-empty",
+      "kind" : "decodeText",
+      "text" : ""
+    },
+    {
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : {
+          "name" : "ANA",
+          "nodeId" : "1111222233334444",
+          "publicKey" : "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "startedAtMillis" : "000001a1532cb07b"
+        }
+      },
+      "id" : "text-v2-url",
+      "kind" : "decodeText",
+      "text" : "entercom://join/AgABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vyVDuS_xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWdEREiIjMzREQAAAGhUyywewNBTkEAAAABAQIDBAUGBwgLU1VOREFZIFJJREUBAAhTVE9QUElORwEGSEFaQVJEAAdSRUdST1VQAAhQVU5DVFVSRQAETEVGVAAFUklHSFQ"
+    },
+    {
+      "error" : "notAnInvite",
+      "id" : "text-url-upper-scheme",
+      "kind" : "decodeText",
+      "text" : "ENTERCOM://join/AQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA"
+    },
+    {
+      "error" : "truncated",
+      "id" : "text-valid-base64-not-invite",
+      "kind" : "decodeText",
+      "text" : "AQID"
+    },
+    {
+      "expect" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "id" : "url-ok",
+      "kind" : "decodeUrl",
+      "url" : "entercom://join/AQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA"
+    },
+    {
+      "error" : "notAnInvite",
+      "id" : "url-https",
+      "kind" : "decodeUrl",
+      "url" : "https://example.com/join/AQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA"
+    },
+    {
+      "error" : "notAnInvite",
+      "id" : "url-leave",
+      "kind" : "decodeUrl",
+      "url" : "entercom://leave/AQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA"
+    },
+    {
+      "error" : "notAnInvite",
+      "id" : "url-query",
+      "kind" : "decodeUrl",
+      "url" : "entercom://join/AQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA?x=1"
+    },
+    {
+      "error" : "notAnInvite",
+      "id" : "url-upper-host",
+      "kind" : "decodeUrl",
+      "url" : "entercom://JOIN/AQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA"
+    },
+    {
+      "data" : "",
+      "expect" : {
+        "text" : ""
+      },
+      "id" : "base64url-encode-0",
+      "kind" : "base64url.encode"
+    },
+    {
+      "data" : "f8",
+      "expect" : {
+        "text" : "-A"
+      },
+      "id" : "base64url-encode-1",
+      "kind" : "base64url.encode"
+    },
+    {
+      "data" : "f8f9",
+      "expect" : {
+        "text" : "-Pk"
+      },
+      "id" : "base64url-encode-2",
+      "kind" : "base64url.encode"
+    },
+    {
+      "data" : "f8f9fa",
+      "expect" : {
+        "text" : "-Pn6"
+      },
+      "id" : "base64url-encode-3",
+      "kind" : "base64url.encode"
+    },
+    {
+      "data" : "f8f9fafb",
+      "expect" : {
+        "text" : "-Pn6-w"
+      },
+      "id" : "base64url-encode-4",
+      "kind" : "base64url.encode"
+    },
+    {
+      "data" : "f8f9fafbfc",
+      "expect" : {
+        "text" : "-Pn6-_w"
+      },
+      "id" : "base64url-encode-5",
+      "kind" : "base64url.encode"
+    },
+    {
+      "data" : "f8f9fafbfcfd",
+      "expect" : {
+        "text" : "-Pn6-_z9"
+      },
+      "id" : "base64url-encode-6",
+      "kind" : "base64url.encode"
+    },
+    {
+      "data" : "f8f9fafbfcfdfe",
+      "expect" : {
+        "text" : "-Pn6-_z9_g"
+      },
+      "id" : "base64url-encode-7",
+      "kind" : "base64url.encode"
+    },
+    {
+      "expect" : {
+        "data" : null
+      },
+      "id" : "base64url-decode-a",
+      "kind" : "base64url.decode",
+      "text" : "a"
+    },
+    {
+      "expect" : {
+        "data" : null
+      },
+      "id" : "base64url-decode-ab$d",
+      "kind" : "base64url.decode",
+      "text" : "ab$d"
+    },
+    {
+      "expect" : {
+        "data" : "01"
+      },
+      "id" : "base64url-decode-AQ",
+      "kind" : "base64url.decode",
+      "text" : "AQ"
+    },
+    {
+      "expect" : {
+        "data" : "01"
+      },
+      "id" : "base64url-decode-padded",
+      "kind" : "base64url.decode",
+      "text" : "AQ=="
+    },
+    {
+      "expect" : {
+        "data" : "01"
+      },
+      "id" : "base64url-decode-one-pad",
+      "kind" : "base64url.decode",
+      "text" : "AQ="
+    },
+    {
+      "expect" : {
+        "data" : "fbff"
+      },
+      "id" : "base64url-decode-standard-alphabet",
+      "kind" : "base64url.decode",
+      "text" : "+/8"
+    },
+    {
+      "expect" : {
+        "data" : "fbff"
+      },
+      "id" : "base64url-decode-url-alphabet",
+      "kind" : "base64url.decode",
+      "text" : "-_8"
+    },
+    {
+      "expect" : {
+        "data" : "01"
+      },
+      "id" : "base64url-decode-nonzero-trailing-bits",
+      "kind" : "base64url.decode",
+      "text" : "AR"
+    },
+    {
+      "expect" : {
+        "data" : null
+      },
+      "id" : "base64url-decode-all-padding",
+      "kind" : "base64url.decode",
+      "text" : "A==="
+    },
+    {
+      "expect" : {
+        "data" : null
+      },
+      "id" : "base64url-decode-space",
+      "kind" : "base64url.decode",
+      "text" : "AQ ID"
+    },
+    {
+      "expect" : {
+        "data" : ""
+      },
+      "id" : "base64url-decode-empty",
+      "kind" : "base64url.decode",
+      "text" : ""
+    },
+    {
+      "expect" : {
+        "data" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854"
+      },
+      "id" : "base64url-decode-v1",
+      "kind" : "base64url.decode",
+      "text" : "AQABAgMEBQYHCAkKCwwNDg-goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-vwAAAAEBAgMEBQYHCAtTVU5EQVkgUklERQEACFNUT1BQSU5HAQZIQVpBUkQAB1JFR1JPVVAACFBVTkNUVVJFAARMRUZUAAVSSUdIVA"
+    }
+  ],
+  "generatedBy" : "swift",
+  "name" : "invite"
+}

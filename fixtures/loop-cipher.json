@@ -1,0 +1,363 @@
+{
+  "cases" : [
+    {
+      "expect" : {
+        "aad" : "0102000000000000deadbeef000000000000004d00000199c82cc00000260000",
+        "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+      },
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "seal-hazard",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "seal",
+      "nonce" : "23259b94f13cf54403bc38d6",
+      "plaintext" : "48415a415244"
+    },
+    {
+      "expect" : {
+        "aad" : "0102000000000000deadbeef000000000000004d00000199c82cc00000200000",
+        "sealed" : "72f5d93fd1024a5fad64d7170466a7d0e84498bb77b50edaf75edf096a0b2abe"
+      },
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000020c9a0",
+      "id" : "seal-empty",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "seal",
+      "nonce" : "d1024a5fad64d7170466a7d0",
+      "plaintext" : ""
+    },
+    {
+      "expect" : {
+        "aad" : "0102000000000000deadbeef000000000000004d00000199c82cc00000250000",
+        "sealed" : "72f5d93f11402f2430284f2c989b810614ea7ac367613df4270ab4d712c960a3d109924339"
+      },
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc00000259905",
+      "id" : "seal-preset",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "seal",
+      "nonce" : "11402f2430284f2c989b8106",
+      "plaintext" : "0148454c50"
+    },
+    {
+      "expect" : {
+        "aad" : "0102000000000000deadbeef000000000000004d00000199c82cc000014c0000",
+        "sealed" : "72f5d93f19e7518defa0f0b0a909a1d8c59344076a10262c6643ec892b66eb728999644cd2fb64bb649de3b0d01f75b0e4ed94b0c0aa770d9b4f24817201fcdc9e0bec25dfed77a2376a67e39e5e702a0aeab70d4e51372dc58ccb00bbddcd98b8fcfe32fb53cae2dc438268ef62b6a2d014b04f84285f322f58bd819711f64e10499d9ab9fbbb8c89b151611df78c5a54ddf587c698c7571e8698e5a8896a2253aa2dc322bdfca769ca3c8a66bd7315e3a2df05c02bb1146aa37ce71cff849955cde95d402bae3c15a824250f0b260767144d4de56d6bcaca9a00ce250a31657b67ed3e0079d9fd026b3772d8a6fc9960c8a4de86a6773f130b0dcb0645702a979267405ca24f9ab69bbdb6dddb58dc12c902c280c533595e613a0d83e0c4e650c6f0ea65658a70f811bc4a93840c8b78a8a53ba402d698b612a375d547ceec188d62f231e7a381e78c9db7"
+      },
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc000014c57bb",
+      "id" : "seal-seeded-300",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "seal",
+      "nonce" : "19e7518defa0f0b0a909a1d8",
+      "plaintext" : "06ca0a95b7e825c7ea4fff2925fed5bf8664aefe785ec6bfa6ad050a0bbb75c11710fe9a0c7f3ee974cc8f4e2f79868fd8f0b6efeba21e06151f60a7e413a1d15bc5767abf3788feb15f38f3bf901dccc2cbbe2d2e71795b8ba9c70cf1c423c1a83ba63aa1a7562d9322fa30f3b3bbcb4ea7566a6e98a9817e45317440a641106d9fff907b6ddbf0cb7948baf8b24751cce81c0157d2a012961c205cb4846a7b4aeedf72eecb1326687f100ac2a0daf7317736dff1a9905b28971ce2c4e28d5c79452b0805e3fbc600c9f586f3b65f59938f5c7445d0a6b8de5867f41ca2271284e6b010efe38fb644084e2231fb65ec2c2a86e9cac11a694daee8a5bb999559848f715913d3e494279ed004254b1a7f12150a674a149b356b71fe1421b34536f8fc8c3165c749da08827a26"
+    },
+    {
+      "expect" : {
+        "aad" : "0102000000000000deadbeef000000000000004d000001a15bc1f01800260000",
+        "sealed" : "c67bc96e3f13f4e3c8c592c9a765439180808e015d7c1bc0e9c7f24d8d8844dca433f0a6d565"
+      },
+      "header32" : "0102060000000000deadbeef000000000000004d000001a15bc1f0180026bf5f",
+      "id" : "seal-before-midnight",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "seal",
+      "nonce" : "3f13f4e3c8c592c9a7654391",
+      "plaintext" : "48415a415244"
+    },
+    {
+      "error" : "malformed",
+      "header32" : "000000000000000000000000000000000000000000000000000000000000000000",
+      "id" : "seal-header-33",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "sealError",
+      "nonce" : "910a2dec89025cc1beeb8da1",
+      "plaintext" : "01"
+    },
+    {
+      "expect" : {
+        "plaintext" : "48415a415244"
+      },
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-ok",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "expect" : {
+        "plaintext" : "48415a415244"
+      },
+      "header32" : "0102050000000000deadbeef000000000000004d00000199c82cc0000026c4da",
+      "id" : "open-ttl-changed",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "expect" : {
+        "plaintext" : "48415a415244"
+      },
+      "header32" : "0102000000000000deadbeef000000000000004d00000199c82cc0000026721e",
+      "id" : "open-ttl-zero",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "expect" : {
+        "plaintext" : "48415a415244"
+      },
+      "header32" : "0102020100000000deadbeef000000000000004d00000199c82cc00000262e50",
+      "id" : "open-replayed-bit-set",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "expect" : {
+        "plaintext" : "48415a415244"
+      },
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc00000265669",
+      "id" : "open-crc-changed",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "authFailed",
+      "header32" : "0102060200000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-flags-bit1-set",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "authFailed",
+      "header32" : "0103060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-type-changed",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "authFailed",
+      "header32" : "0002060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-version-changed",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "authFailed",
+      "header32" : "0102060001000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-msgid-byte4-changed",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "authFailed",
+      "header32" : "0102060000000000deadbeef000000000000004c00000199c82cc0000026a966",
+      "id" : "open-sender-changed",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "authFailed",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0010026a966",
+      "id" : "open-timestamp-changed",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "authFailed",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000027a966",
+      "id" : "open-payload-length-changed",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "authFailed",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-nonce-tampered",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f22259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "authFailed",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-ciphertext-tampered",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a968b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "authFailed",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-gcm-tag-tampered",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28673"
+    },
+    {
+      "error" : "foreignLoop",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-foreign-loop-tag",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "deadbeef23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "foreignLoop",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-tag-two-days-ahead",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "4b588fa023259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "expect" : {
+        "plaintext" : "48415a415244"
+      },
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-yesterdays-tag-on-todays-frame",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "669f4f7923259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "foreignLoop",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-other-loop-key",
+      "key" : "d7599677879feaeabcd4dd2543bf3fd8813dde282518d4d58a62b6066824196d",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "expect" : {
+        "plaintext" : "48415a415244"
+      },
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-age-exactly-14-min",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000840000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "stale",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-stale-15-min-later",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000900000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "stale",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-stale-14-min-and-1-ms",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000840001,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "expect" : {
+        "plaintext" : "48415a415244"
+      },
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-future-exactly-2-min",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1759999880000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "stale",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-stale-3-min-earlier",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1759999820000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "stale",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-stale-2-min-and-1-ms-early",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1759999879999,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "expect" : {
+        "plaintext" : "48415a415244"
+      },
+      "header32" : "0102060000000000deadbeef000000000000004d000001a15bc1f0180026bf5f",
+      "id" : "open-yesterdays-frame-after-midnight",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1792540830000,
+      "sealed" : "c67bc96e3f13f4e3c8c592c9a765439180808e015d7c1bc0e9c7f24d8d8844dca433f0a6d565"
+    },
+    {
+      "error" : "malformed",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-sealed-31-bytes",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979ba"
+    },
+    {
+      "error" : "malformed",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-sealed-empty",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : ""
+    },
+    {
+      "error" : "malformed",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a9",
+      "id" : "open-header-31-bytes",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f23259b94f13cf54403bc38d6a868b27485d0d6fc06f48374c979bab784d7aba28672"
+    },
+    {
+      "error" : "authFailed",
+      "header32" : "0102060000000000deadbeef000000000000004d00000199c82cc0000026a966",
+      "id" : "open-sealed-32-bytes-tag-only",
+      "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "kind" : "open",
+      "nowMillis" : 1760000000000,
+      "sealed" : "72f5d93f00000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "generatedBy" : "swift",
+  "name" : "loop-cipher"
+}

@@ -1,0 +1,1182 @@
+{
+  "cases" : [
+    {
+      "expect" : {
+        "bits" : "099ef42770db094b",
+        "grouped" : "K7QM-4XRD-P2AB",
+        "value" : "K7QM4XRDP2AB"
+      },
+      "id" : "code-parse-0",
+      "kind" : "code.parse",
+      "typed" : "K7QM-4XRD-P2AB"
+    },
+    {
+      "expect" : {
+        "bits" : "099ef42770db094b",
+        "grouped" : "K7QM-4XRD-P2AB",
+        "value" : "K7QM4XRDP2AB"
+      },
+      "id" : "code-parse-1",
+      "kind" : "code.parse",
+      "typed" : "K7QM4XRDP2AB"
+    },
+    {
+      "expect" : {
+        "bits" : "099ef42770db094b",
+        "grouped" : "K7QM-4XRD-P2AB",
+        "value" : "K7QM4XRDP2AB"
+      },
+      "id" : "code-parse-2",
+      "kind" : "code.parse",
+      "typed" : "k7qm 4xrd p2ab"
+    },
+    {
+      "expect" : {
+        "bits" : "099ef42770db094b",
+        "grouped" : "K7QM-4XRD-P2AB",
+        "value" : "K7QM4XRDP2AB"
+      },
+      "id" : "code-parse-3",
+      "kind" : "code.parse",
+      "typed" : " K7QM 4XRD P2AB\n"
+    },
+    {
+      "expect" : {
+        "bits" : "099ef42770db094b",
+        "grouped" : "K7QM-4XRD-P2AB",
+        "value" : "K7QM4XRDP2AB"
+      },
+      "id" : "code-parse-4",
+      "kind" : "code.parse",
+      "typed" : "K7QM–4XRD—P2AB"
+    },
+    {
+      "expect" : {
+        "bits" : "0004200840000000",
+        "grouped" : "0110-1100-0000",
+        "value" : "011011000000"
+      },
+      "id" : "code-parse-5",
+      "kind" : "code.parse",
+      "typed" : "OILo-il00-0000"
+    },
+    {
+      "expect" : null,
+      "id" : "code-parse-6",
+      "kind" : "code.parse",
+      "typed" : "K7QM4XRDP2A"
+    },
+    {
+      "expect" : null,
+      "id" : "code-parse-7",
+      "kind" : "code.parse",
+      "typed" : "K7QM4XRDP2ABC"
+    },
+    {
+      "expect" : null,
+      "id" : "code-parse-8",
+      "kind" : "code.parse",
+      "typed" : "K7QM4XRDP2AU"
+    },
+    {
+      "expect" : null,
+      "id" : "code-parse-9",
+      "kind" : "code.parse",
+      "typed" : "K7QM4XRDP2A*"
+    },
+    {
+      "expect" : null,
+      "id" : "code-parse-10",
+      "kind" : "code.parse",
+      "typed" : ""
+    },
+    {
+      "expect" : null,
+      "id" : "code-parse-11",
+      "kind" : "code.parse",
+      "typed" : "k7qm_4xrd_p2ab"
+    },
+    {
+      "expect" : {
+        "bits" : "0fffffffffffffff",
+        "grouped" : "ZZZZ-ZZZZ-ZZZZ",
+        "value" : "ZZZZZZZZZZZZ"
+      },
+      "id" : "code-parse-12",
+      "kind" : "code.parse",
+      "typed" : "ZZZZ-ZZZZ-ZZZZ"
+    },
+    {
+      "expect" : {
+        "bits" : "0000000000000000",
+        "grouped" : "0000-0000-0000",
+        "value" : "000000000000"
+      },
+      "id" : "code-parse-13",
+      "kind" : "code.parse",
+      "typed" : "0000-0000-0000"
+    },
+    {
+      "expect" : {
+        "bits" : "099ef42770db094b",
+        "grouped" : "K7QM-4XRD-P2AB",
+        "value" : "K7QM4XRDP2AB"
+      },
+      "id" : "code-parse-14",
+      "kind" : "code.parse",
+      "typed" : "K7QM\t4XRD P2AB"
+    },
+    {
+      "expect" : null,
+      "id" : "code-parse-15",
+      "kind" : "code.parse",
+      "typed" : "K7QM-4XRD-P2Aß"
+    },
+    {
+      "expect" : {
+        "bits" : "099ef42770db094b",
+        "grouped" : "K7QM-4XRD-P2AB",
+        "value" : "K7QM4XRDP2AB"
+      },
+      "id" : "code-parse-16",
+      "kind" : "code.parse",
+      "typed" : "K7QM4XRD　P2AB"
+    },
+    {
+      "expect" : null,
+      "id" : "code-parse-17",
+      "kind" : "code.parse",
+      "typed" : "K7QM\u001f4XRDP2AB"
+    },
+    {
+      "expect" : null,
+      "id" : "code-parse-18",
+      "kind" : "code.parse",
+      "typed" : "K7QM​4XRDP2AB"
+    },
+    {
+      "expect" : {
+        "bits" : "009ef42770db094b",
+        "grouped" : "17QM-4XRD-P2AB",
+        "value" : "17QM4XRDP2AB"
+      },
+      "id" : "code-parse-19",
+      "kind" : "code.parse",
+      "typed" : "ı7QM4XRDP2AB"
+    },
+    {
+      "expect" : {
+        "bits" : "099ef42770db094b",
+        "grouped" : "K7QM-4XRD-P2AB",
+        "value" : "K7QM4XRDP2AB"
+      },
+      "id" : "code-parse-20",
+      "kind" : "code.parse",
+      "typed" : "K7QM 4XRD P2AB"
+    },
+    {
+      "bits" : "0000000000000000",
+      "expect" : {
+        "bits" : "0000000000000000",
+        "grouped" : "0000-0000-0000",
+        "value" : "000000000000"
+      },
+      "id" : "code-bits-0000000000000000",
+      "kind" : "code.fromBits"
+    },
+    {
+      "bits" : "0000000000000001",
+      "expect" : {
+        "bits" : "0000000000000001",
+        "grouped" : "0000-0000-0001",
+        "value" : "000000000001"
+      },
+      "id" : "code-bits-0000000000000001",
+      "kind" : "code.fromBits"
+    },
+    {
+      "bits" : "000000000000001f",
+      "expect" : {
+        "bits" : "000000000000001f",
+        "grouped" : "0000-0000-000Z",
+        "value" : "00000000000Z"
+      },
+      "id" : "code-bits-000000000000001f",
+      "kind" : "code.fromBits"
+    },
+    {
+      "bits" : "0500000000000000",
+      "expect" : {
+        "bits" : "0500000000000000",
+        "grouped" : "A000-0000-0000",
+        "value" : "A00000000000"
+      },
+      "id" : "code-bits-0500000000000000",
+      "kind" : "code.fromBits"
+    },
+    {
+      "bits" : "0000000000003039",
+      "expect" : {
+        "bits" : "0000000000003039",
+        "grouped" : "0000-0000-0C1S",
+        "value" : "000000000C1S"
+      },
+      "id" : "code-bits-0000000000003039",
+      "kind" : "code.fromBits"
+    },
+    {
+      "bits" : "0800000000000000",
+      "expect" : {
+        "bits" : "0800000000000000",
+        "grouped" : "G000-0000-0000",
+        "value" : "G00000000000"
+      },
+      "id" : "code-bits-0800000000000000",
+      "kind" : "code.fromBits"
+    },
+    {
+      "bits" : "0fffffffffffffff",
+      "expect" : {
+        "bits" : "0fffffffffffffff",
+        "grouped" : "ZZZZ-ZZZZ-ZZZZ",
+        "value" : "ZZZZZZZZZZZZ"
+      },
+      "id" : "code-bits-0fffffffffffffff",
+      "kind" : "code.fromBits"
+    },
+    {
+      "bits" : "ffffffffffffffff",
+      "expect" : {
+        "bits" : "0fffffffffffffff",
+        "grouped" : "ZZZZ-ZZZZ-ZZZZ",
+        "value" : "ZZZZZZZZZZZZ"
+      },
+      "id" : "code-bits-ffffffffffffffff",
+      "kind" : "code.fromBits"
+    },
+    {
+      "bits" : "0123456789abcdef",
+      "expect" : {
+        "bits" : "0123456789abcdef",
+        "grouped" : "28T5-CY4T-QKFF",
+        "value" : "28T5CY4TQKFF"
+      },
+      "id" : "code-bits-0123456789abcdef",
+      "kind" : "code.fromBits"
+    },
+    {
+      "expect" : {
+        "values" : [
+          "VNSJ4RQYPVMN",
+          "HVZ36ES6DW83",
+          "EMK7AW9GZ7TJ",
+          "G771ZW74NRWM",
+          "KF2RB8J4G8ZJ"
+        ]
+      },
+      "id" : "code-generate-splitmix-42",
+      "kind" : "code.generate",
+      "splitMixState" : "000000000000002a"
+    },
+    {
+      "expect" : {
+        "output" : "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783"
+      },
+      "id" : "pbkdf2-rfc7914",
+      "iterations" : 1,
+      "kind" : "pbkdf2",
+      "length" : 64,
+      "password" : "passwd",
+      "salt" : "73616c74"
+    },
+    {
+      "expect" : {
+        "output" : "abe43fcc9349249d05fb6504648928e638a4709d631bec6cf8ea1108d6e4e1c8"
+      },
+      "id" : "pbkdf2-code-1000",
+      "iterations" : 1000,
+      "kind" : "pbkdf2",
+      "length" : 32,
+      "password" : "K7QM4XRDP2AB",
+      "salt" : "656e746572636f6d2d706169722d76310102030405060708",
+      "slow" : false
+    },
+    {
+      "expect" : {
+        "output" : "d35ae0bee7dc99c787eb21e9e3bf462d77cc87097c1eebea0baa3844fe595699"
+      },
+      "id" : "pbkdf2-code-600000",
+      "iterations" : 600000,
+      "kind" : "pbkdf2",
+      "length" : 32,
+      "password" : "K7QM4XRDP2AB",
+      "salt" : "656e746572636f6d2d706169722d76310102030405060708",
+      "slow" : true
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "expect" : {
+        "advertisement" : "0102030405060708739a07e2",
+        "kc" : "abe43fcc9349249d05fb6504648928e638a4709d631bec6cf8ea1108d6e4e1c8",
+        "pairingTag" : "739a07e2"
+      },
+      "id" : "secret-fast",
+      "iterations" : 1000,
+      "kind" : "secret",
+      "nonce" : "0102030405060708",
+      "slow" : false
+    },
+    {
+      "code" : "K7QM-4XRD-P2AC",
+      "expect" : {
+        "advertisement" : "010203040506070863327ced",
+        "kc" : "f311fd1503c757c37831e6050f9ded7927397561a790854116e926b90bff7a06",
+        "pairingTag" : "63327ced"
+      },
+      "id" : "secret-fast-other-code",
+      "iterations" : 1000,
+      "kind" : "secret",
+      "nonce" : "0102030405060708",
+      "slow" : false
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "expect" : {
+        "advertisement" : "0909090909090909b4e63dbc",
+        "kc" : "c7ec78b0bcb305bf3091eedc21ce05e8901d21967b01bbe1d5b81a3a931e09d2",
+        "pairingTag" : "b4e63dbc"
+      },
+      "id" : "secret-fast-other-nonce",
+      "iterations" : 1000,
+      "kind" : "secret",
+      "nonce" : "0909090909090909",
+      "slow" : false
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "expect" : {
+        "advertisement" : "01020304050607087e503080",
+        "kc" : "d35ae0bee7dc99c787eb21e9e3bf462d77cc87097c1eebea0baa3844fe595699",
+        "pairingTag" : "7e503080"
+      },
+      "id" : "secret-production",
+      "iterations" : 600000,
+      "kind" : "secret",
+      "nonce" : "0102030405060708",
+      "slow" : true
+    },
+    {
+      "data" : "0102030405060708739a07e2",
+      "expect" : {
+        "nonce" : "0102030405060708",
+        "pairingTag" : "739a07e2"
+      },
+      "id" : "advertisement-twelve",
+      "kind" : "advertisement.parse"
+    },
+    {
+      "data" : "0102030405060708739a07",
+      "expect" : null,
+      "id" : "advertisement-eleven",
+      "kind" : "advertisement.parse"
+    },
+    {
+      "data" : "0102030405060708739a07e200",
+      "expect" : null,
+      "id" : "advertisement-thirteen",
+      "kind" : "advertisement.parse"
+    },
+    {
+      "data" : "",
+      "expect" : null,
+      "id" : "advertisement-empty",
+      "kind" : "advertisement.parse"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "expect" : {
+        "a" : "23b7bb8c91ae008711fb12846780bcdf1e065f821bdfec49f57e7c7dcd4c4823",
+        "b" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b615",
+        "kc" : "abe43fcc9349249d05fb6504648928e638a4709d631bec6cf8ea1108d6e4e1c8",
+        "kp" : "f8c6ba26d2b875a29573169a9fb9abbab85b2699201b90a7a50775dddb79bf87",
+        "pair1" : "23b7bb8c91ae008711fb12846780bcdf1e065f821bdfec49f57e7c7dcd4c4823",
+        "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6",
+        "pair3" : "584718705c0bb1488545ff840376620191ccf7415aa6b09b7bed9d51df8bb300",
+        "shared" : "7c05879de1afeaf6e128c10e8f1aa3b8607591aeda64d14038685077c157aa46"
+      },
+      "gcmNonce" : "2fb54c54d1eb03923dc72a54",
+      "id" : "handshake-v1",
+      "invite" : "01000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf0000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "inviterPrivate" : "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "handshake",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "nonce" : "0102030405060708"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "expect" : {
+        "a" : "23b7bb8c91ae008711fb12846780bcdf1e065f821bdfec49f57e7c7dcd4c4823",
+        "b" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b615",
+        "kc" : "abe43fcc9349249d05fb6504648928e638a4709d631bec6cf8ea1108d6e4e1c8",
+        "kp" : "f8c6ba26d2b875a29573169a9fb9abbab85b2699201b90a7a50775dddb79bf87",
+        "pair1" : "23b7bb8c91ae008711fb12846780bcdf1e065f821bdfec49f57e7c7dcd4c4823",
+        "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a546aad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635c8ba757fc8bb6c358f99c470ff67081152177889a2068a32f4f0abc20587e6f53846c1a70ab798d8851dbc2dbafee635ca515f8828566bf10a7adebbb8f3416c6d45f5792e3f905fd02cc53fe6608817ba47c87d8306eafcb2d30a840cd45110bc8b4a1e04cb8deb08d56b2cf769ca7cec3f63a1339f2409446c24d77d1892d8065c803565ebb208bb614937703210b",
+        "pair3" : "584718705c0bb1488545ff840376620191ccf7415aa6b09b7bed9d51df8bb300",
+        "shared" : "7c05879de1afeaf6e128c10e8f1aa3b8607591aeda64d14038685077c157aa46"
+      },
+      "gcmNonce" : "2fb54c54d1eb03923dc72a54",
+      "id" : "handshake-v2",
+      "invite" : "02000102030405060708090a0b0c0d0e0fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d1111222233334444000001a1532cb07b03414e410000000101020304050607080b53554e444159205249444501000853544f5050494e47010648415a4152440007524547524f5550000850554e435455524500044c45465400055249474854",
+      "inviterPrivate" : "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "handshake",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : {
+          "name" : "ANA",
+          "nodeId" : "1111222233334444",
+          "publicKey" : "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "startedAtMillis" : "000001a1532cb07b"
+        }
+      },
+      "nonce" : "0102030405060708"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "expect" : {
+        "loop" : {
+          "config" : {
+            "editor" : "0102030405060708",
+            "keys" : [
+              {
+                "label" : "STOPPING",
+                "urgent" : false
+              },
+              {
+                "label" : "HAZARD",
+                "urgent" : true
+              },
+              {
+                "label" : "REGROUP",
+                "urgent" : false
+              },
+              {
+                "label" : "PUNCTURE",
+                "urgent" : false
+              },
+              {
+                "label" : "LEFT",
+                "urgent" : false
+              },
+              {
+                "label" : "RIGHT",
+                "urgent" : false
+              }
+            ],
+            "name" : "SUNDAY RIDE",
+            "template" : 1,
+            "version" : 1
+          },
+          "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+          "loopId" : "000102030405060708090a0b0c0d0e0f",
+          "starter" : null
+        },
+        "pair3" : "584718705c0bb1488545ff840376620191ccf7415aa6b09b7bed9d51df8bb300"
+      },
+      "id" : "joiner-ok",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "authFailed",
+      "id" : "joiner-tampered-0",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9ed7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "authFailed",
+      "id" : "joiner-tampered-31",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6142fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "authFailed",
+      "id" : "joiner-tampered-32",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152eb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "authFailed",
+      "id" : "joiner-tampered-43",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5569ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "authFailed",
+      "id" : "joiner-tampered-44",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5468ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "authFailed",
+      "id" : "joiner-tampered-92",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635daee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "authFailed",
+      "id" : "joiner-tampered-183",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af7"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "id" : "joiner-length-59",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "authFailed",
+      "id" : "joiner-length-60",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af21"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AC",
+      "error" : "authFailed",
+      "id" : "joiner-wrong-code",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "authFailed",
+      "id" : "joiner-wrong-nonce",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0000000000000000",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "authFailed",
+      "id" : "joiner-transcript-order-swapped",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a541369ce9dbe36ae2c49589883063c199219b0b1fdbb25cd1fed6ef98266a89ea447af2a4cfb83915404fb87e9102ab861f08c5b8afe4dd039d4270aba2f7d66d39a722171e358a9205563bf4b761b5a7118bc077a382f7812adedfbadbcdbaa9e6a72ff0e88c582eef304457f2d99557de52046a6d11da3e38e3bbfc46f763c2f8c7f22cf8118c79c583570e5"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "id" : "joiner-not-an-invite",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b615e525d2a3b2002e141a432f36e1d6709bda175cc2fb446938fa3a66a8080914"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "id" : "joiner-zero-inviter-key",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "00000000000000000000000000000000000000000000000000000000000000002fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "id" : "joiner-low-order-inviter-key",
+      "iterations" : 1000,
+      "joinerPrivate" : "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "kind" : "joiner.receivePair2",
+      "nonce" : "0102030405060708",
+      "pair2" : "01000000000000000000000000000000000000000000000000000000000000002fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "expect" : {
+        "b" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b615",
+        "failedAttempts" : 1,
+        "pair2Length" : 184
+      },
+      "id" : "inviter-ok",
+      "inviterPrivate" : "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "iterations" : 1000,
+      "kind" : "inviter.receivePair1",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "nonce" : "0102030405060708",
+      "pair1" : "23b7bb8c91ae008711fb12846780bcdf1e065f821bdfec49f57e7c7dcd4c4823"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "failedAttempts" : 0,
+      "id" : "inviter-length-31",
+      "inviterPrivate" : "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "iterations" : 1000,
+      "kind" : "inviter.receivePair1",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "nonce" : "0102030405060708",
+      "pair1" : "00000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "failedAttempts" : 0,
+      "id" : "inviter-length-33",
+      "inviterPrivate" : "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "iterations" : 1000,
+      "kind" : "inviter.receivePair1",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "nonce" : "0102030405060708",
+      "pair1" : "000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "failedAttempts" : 0,
+      "id" : "inviter-zero-key",
+      "inviterPrivate" : "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "iterations" : 1000,
+      "kind" : "inviter.receivePair1",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "nonce" : "0102030405060708",
+      "pair1" : "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "code" : "K7QM-4XRD-P2AB",
+      "error" : "malformed",
+      "failedAttempts" : 0,
+      "id" : "inviter-low-order-key",
+      "inviterPrivate" : "909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "iterations" : 1000,
+      "kind" : "inviter.receivePair1",
+      "loop" : {
+        "config" : {
+          "editor" : "0102030405060708",
+          "keys" : [
+            {
+              "label" : "STOPPING",
+              "urgent" : false
+            },
+            {
+              "label" : "HAZARD",
+              "urgent" : true
+            },
+            {
+              "label" : "REGROUP",
+              "urgent" : false
+            },
+            {
+              "label" : "PUNCTURE",
+              "urgent" : false
+            },
+            {
+              "label" : "LEFT",
+              "urgent" : false
+            },
+            {
+              "label" : "RIGHT",
+              "urgent" : false
+            }
+          ],
+          "name" : "SUNDAY RIDE",
+          "template" : 1,
+          "version" : 1
+        },
+        "key" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+        "loopId" : "000102030405060708090a0b0c0d0e0f",
+        "starter" : null
+      },
+      "nonce" : "0102030405060708",
+      "pair1" : "0100000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "expect" : {
+        "bytes" : "0123b7bb8c91ae008711fb12846780bcdf1e065f821bdfec49f57e7c7dcd4c4823"
+      },
+      "frame" : {
+        "body" : "23b7bb8c91ae008711fb12846780bcdf1e065f821bdfec49f57e7c7dcd4c4823",
+        "type" : "pair1"
+      },
+      "id" : "frame-encode-pair1",
+      "kind" : "frame.encode"
+    },
+    {
+      "expect" : {
+        "bytes" : "029fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6"
+      },
+      "frame" : {
+        "body" : "9fd7ad6dcff4298dd3f96d5b1b2af910a0535b1488d7f8fabb349a982880b6152fb54c54d1eb03923dc72a5469ad0bb0bd404a80b430371cafd4af212a75633bad7ae2a1872daa44dd13b549cdf262ff50401190bc040fb7679e43635caee4eed27bbd954dbbf09c8494f8b987f600b41b6b593acb0e44557560986a9edc337f539e0288961089877afb909660f41be393856eef44e8ecbcead87711ca93494488a7bd0e9417cd43fefaa6ed9873cc497260c464d4161af6",
+        "type" : "pair2"
+      },
+      "id" : "frame-encode-pair2",
+      "kind" : "frame.encode"
+    },
+    {
+      "expect" : {
+        "bytes" : "033333333333333333333333333333333333333333333333333333333333333333"
+      },
+      "frame" : {
+        "body" : "3333333333333333333333333333333333333333333333333333333333333333",
+        "type" : "pair3"
+      },
+      "id" : "frame-encode-pair3",
+      "kind" : "frame.encode"
+    },
+    {
+      "expect" : {
+        "bytes" : "0107"
+      },
+      "frame" : {
+        "body" : "07",
+        "type" : "pair1"
+      },
+      "id" : "frame-encode-pair1-one-byte",
+      "kind" : "frame.encode"
+    },
+    {
+      "expect" : {
+        "bytes" : "0401"
+      },
+      "frame" : {
+        "reason" : "busy",
+        "type" : "refused"
+      },
+      "id" : "frame-encode-refused-busy",
+      "kind" : "frame.encode"
+    },
+    {
+      "expect" : {
+        "bytes" : "0402"
+      },
+      "frame" : {
+        "reason" : "expired",
+        "type" : "refused"
+      },
+      "id" : "frame-encode-refused-expired",
+      "kind" : "frame.encode"
+    },
+    {
+      "expect" : {
+        "bytes" : "0403"
+      },
+      "frame" : {
+        "reason" : "locked",
+        "type" : "refused"
+      },
+      "id" : "frame-encode-refused-locked",
+      "kind" : "frame.encode"
+    },
+    {
+      "expect" : {
+        "bytes" : "0404"
+      },
+      "frame" : {
+        "reason" : "used",
+        "type" : "refused"
+      },
+      "id" : "frame-encode-refused-used",
+      "kind" : "frame.encode"
+    },
+    {
+      "expect" : {
+        "bytes" : "0405"
+      },
+      "frame" : {
+        "reason" : "malformed",
+        "type" : "refused"
+      },
+      "id" : "frame-encode-refused-malformed",
+      "kind" : "frame.encode"
+    },
+    {
+      "expect" : {
+        "bytes" : "0406"
+      },
+      "frame" : {
+        "reason" : "authFailed",
+        "type" : "refused"
+      },
+      "id" : "frame-encode-refused-authFailed",
+      "kind" : "frame.encode"
+    },
+    {
+      "bytes" : "01aabb",
+      "expect" : {
+        "body" : "aabb",
+        "type" : "pair1"
+      },
+      "id" : "frame-decode-pair1",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "0201",
+      "expect" : {
+        "body" : "01",
+        "type" : "pair2"
+      },
+      "id" : "frame-decode-pair2",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "030000000000000000000000000000000000000000000000000000000000000000",
+      "expect" : {
+        "body" : "0000000000000000000000000000000000000000000000000000000000000000",
+        "type" : "pair3"
+      },
+      "id" : "frame-decode-pair3",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "0401",
+      "expect" : {
+        "reason" : "busy",
+        "type" : "refused"
+      },
+      "id" : "frame-decode-refused-busy",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "0406",
+      "expect" : {
+        "reason" : "authFailed",
+        "type" : "refused"
+      },
+      "id" : "frame-decode-refused-auth-failed",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "",
+      "error" : "malformed",
+      "id" : "frame-decode-empty",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "01",
+      "error" : "malformed",
+      "id" : "frame-decode-pair1-empty",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "02",
+      "error" : "malformed",
+      "id" : "frame-decode-pair2-empty",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "03",
+      "error" : "malformed",
+      "id" : "frame-decode-pair3-empty",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "04",
+      "error" : "malformed",
+      "id" : "frame-decode-refused-no-reason",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "0400",
+      "error" : "malformed",
+      "id" : "frame-decode-refused-reason-0",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "0407",
+      "error" : "malformed",
+      "id" : "frame-decode-refused-reason-7",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "040101",
+      "error" : "malformed",
+      "id" : "frame-decode-refused-two-bytes",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "0001",
+      "error" : "malformed",
+      "id" : "frame-decode-kind-0",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "0501",
+      "error" : "malformed",
+      "id" : "frame-decode-kind-5",
+      "kind" : "frame.decode"
+    },
+    {
+      "bytes" : "ff",
+      "error" : "malformed",
+      "id" : "frame-decode-kind-255",
+      "kind" : "frame.decode"
+    }
+  ],
+  "generatedBy" : "swift",
+  "name" : "pairing"
+}

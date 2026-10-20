@@ -1,0 +1,219 @@
+{
+  "cases" : [
+    {
+      "expect" : {
+        "encKey" : "a0577a4e4d6345fcaaf37be30883d4fb4eab81a8b29bacaef436609b9f4c3921",
+        "tagKey" : "82bb221184065c1125682ce3fcfcafa72ca9c80e0ff57983bc7d8cc3db7deec2"
+      },
+      "id" : "keys-fixtures-key",
+      "kind" : "keys",
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "expect" : {
+        "encKey" : "beaf961c5063297280d8eaee84c9c3015582e6bbb291aae9cee12ab5a9ae75e1",
+        "tagKey" : "9dac803479dde7aa0469d0e7bf840bf527ecd99f7ab4044ac2c58e237e54f80f"
+      },
+      "id" : "keys-seeded-key",
+      "kind" : "keys",
+      "rootKey" : "50f5647d2380309d432a5cd27a6b13a1a356be306e9b126d812e6299272e6df0"
+    },
+    {
+      "expect" : {
+        "encKey" : "b8196e396fdd7397b92c1e58e350d42252b390ee7d52e197c3d5dd11740e3885",
+        "tagKey" : "464cad206f010047447a37007f4d594a60091ce08b1521fbaae21dab0c9df791"
+      },
+      "id" : "keys-zero-key",
+      "kind" : "keys",
+      "rootKey" : "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "epochDay" : 0,
+      "expect" : {
+        "tag" : "3246d53c"
+      },
+      "id" : "tag-day-0",
+      "kind" : "tag",
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "epochDay" : 1,
+      "expect" : {
+        "tag" : "52555db0"
+      },
+      "id" : "tag-day-1",
+      "kind" : "tag",
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "epochDay" : 20369,
+      "expect" : {
+        "tag" : "669f4f79"
+      },
+      "id" : "tag-day-20369",
+      "kind" : "tag",
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "epochDay" : 20370,
+      "expect" : {
+        "tag" : "72f5d93f"
+      },
+      "id" : "tag-day-20370",
+      "kind" : "tag",
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "epochDay" : 20371,
+      "expect" : {
+        "tag" : "580eb47e"
+      },
+      "id" : "tag-day-20371",
+      "kind" : "tag",
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "epochDay" : 20741,
+      "expect" : {
+        "tag" : "85594f2a"
+      },
+      "id" : "tag-day-20741",
+      "kind" : "tag",
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "epochDay" : 4294967294,
+      "expect" : {
+        "tag" : "6bbcd24e"
+      },
+      "id" : "tag-day-4294967294",
+      "kind" : "tag",
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "epochDay" : 4294967295,
+      "expect" : {
+        "tag" : "cf3de272"
+      },
+      "id" : "tag-day-4294967295",
+      "kind" : "tag",
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "expect" : {
+        "currentTags" : [
+          "c67bc96e",
+          "d952febe",
+          "abaf1a06"
+        ],
+        "epochDay" : 20746,
+        "tags" : [
+          3330001262,
+          3646095038,
+          2880379398
+        ]
+      },
+      "id" : "current-2026-10-20T23:59:59Z",
+      "kind" : "current",
+      "nowMillis" : 1792540799000,
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "expect" : {
+        "currentTags" : [
+          "abaf1a06",
+          "c67bc96e",
+          "84f19f47"
+        ],
+        "epochDay" : 20747,
+        "tags" : [
+          2880379398,
+          3330001262,
+          2230427463
+        ]
+      },
+      "id" : "current-2026-10-21T00:00:00Z",
+      "kind" : "current",
+      "nowMillis" : 1792540800000,
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "expect" : {
+        "currentTags" : [
+          "3246d53c",
+          "cf3de272",
+          "52555db0"
+        ],
+        "epochDay" : 0,
+        "tags" : [
+          843502908,
+          3476939378,
+          1381326256
+        ]
+      },
+      "id" : "current-1970-01-01T00:00:00Z",
+      "kind" : "current",
+      "nowMillis" : 0,
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "expect" : {
+        "currentTags" : [
+          "3246d53c",
+          "cf3de272",
+          "52555db0"
+        ],
+        "epochDay" : 0,
+        "tags" : [
+          843502908,
+          3476939378,
+          1381326256
+        ]
+      },
+      "id" : "current-1969-12-31T23:59:59Z",
+      "kind" : "current",
+      "nowMillis" : -1000,
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "expect" : {
+        "currentTags" : [
+          "72f5d93f",
+          "669f4f79",
+          "580eb47e"
+        ],
+        "epochDay" : 20370,
+        "tags" : [
+          1928714559,
+          1721716601,
+          1477358718
+        ]
+      },
+      "id" : "current-2025-10-09T08:53:20Z",
+      "kind" : "current",
+      "nowMillis" : 1760000000000,
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "expect" : {
+        "currentTags" : [
+          "c67bc96e",
+          "d952febe",
+          "abaf1a06"
+        ],
+        "epochDay" : 20746,
+        "tags" : [
+          3330001262,
+          3646095038,
+          2880379398
+        ]
+      },
+      "id" : "current-2026-10-20T23:59:59.999Z",
+      "kind" : "current",
+      "nowMillis" : 1792540799999,
+      "rootKey" : "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    }
+  ],
+  "generatedBy" : "swift",
+  "name" : "loop-tags"
+}
