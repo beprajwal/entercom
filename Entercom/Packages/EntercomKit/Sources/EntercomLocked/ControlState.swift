@@ -61,7 +61,7 @@ public struct ControlState: Codable, Hashable, Sendable {
             return PresetDisplay(label: ref?.label ?? "KEY", urgent: ref?.urgent ?? true, value: Self.noLoopValue,
                                  pressed: false, sends: nil)
         }
-        switch LockedKeyChoice.resolve(label: ref?.label, in: keys, fallback: true) {
+        switch LockedKeyChoice.resolve(ref, in: keys, fallback: true) {
         case .none:
             return PresetDisplay(label: ref?.label ?? "KEY", urgent: ref?.urgent ?? true, value: Self.noLoopValue,
                                  pressed: false, sends: nil)
@@ -139,15 +139,20 @@ public enum LockedKeyChoice: Equatable, Sendable {
     case none
 
     /// - Parameters:
-    ///   - label: the key asked for; nil or empty: the loop's urgent key.
-    ///   - fallback: a missing label falls back to the urgent key (the
+    /// A key matches on its label *and* its urgency, so an urgent `OK` and
+    /// a plain `OK` (possible in loops saved before labels had to differ)
+    /// are never confused.
+    ///
+    /// - Parameters:
+    ///   - ref: the key asked for; nil or an empty label: the urgent key.
+    ///   - fallback: a missing key falls back to the urgent key (the
     ///     control) instead of refusing (the card, which is redrawn on
     ///     every key edit, so a missing key is a stale tap).
-    public static func resolve(label: String?, in keys: [LockedKey], fallback: Bool) -> LockedKeyChoice {
-        guard let label, !label.isEmpty else { return ControlState.defaultKey(keys).map(Self.exact) ?? .none }
-        if let key = keys.first(where: { $0.label == label }) { return .exact(key) }
+    public static func resolve(_ ref: PresetKeyRef?, in keys: [LockedKey], fallback: Bool) -> LockedKeyChoice {
+        guard let ref, !ref.label.isEmpty else { return ControlState.defaultKey(keys).map(Self.exact) ?? .none }
+        if let key = keys.first(where: { $0.label == ref.label && $0.urgent == ref.urgent }) { return .exact(key) }
         guard fallback, let urgent = ControlState.defaultKey(keys) else { return .none }
-        return .fellBack(from: label, to: urgent)
+        return .fellBack(from: ref.label, to: urgent)
     }
 }
 
