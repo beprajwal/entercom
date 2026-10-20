@@ -1,0 +1,37 @@
+Android/app/build.gradle.kts
+  s_71473cd8bef31b::t_c5dc28fdb08fb8 30-31,64-68
+Android/app/src/main/java/com/beprajwal/entercom/app/loop/KeyDraft.kt
+  s_71473cd8bef31b::t_56a02153819b7a 1-35
+Android/app/src/main/java/com/beprajwal/entercom/app/screens/InviteScreen.kt
+  s_71473cd8bef31b::t_25dc1b8ee17b7a 1-50
+Android/app/src/main/java/com/beprajwal/entercom/app/screens/JoinLoopScreen.kt
+  s_71473cd8bef31b::t_10bbbc86e94230 1-87
+Android/app/src/main/java/com/beprajwal/entercom/app/screens/LoopScreenSupport.kt
+  s_71473cd8bef31b::t_8ae8efc44f0bb0 1-84
+Android/app/src/main/java/com/beprajwal/entercom/app/screens/NoLoopScreen.kt
+  s_71473cd8bef31b::t_3c438aa44fe505 1-44
+Android/app/src/main/java/com/beprajwal/entercom/app/screens/StartLoopScreen.kt
+  s_71473cd8bef31b::t_b30d64ad1e6ad6 1-33
+Android/app/src/test/java/com/beprajwal/entercom/app/loop/KeyDraftTest.kt
+  s_71473cd8bef31b::t_e51eb146a7a197 1-58
+Android/app/src/test/java/com/beprajwal/entercom/app/screens/LoopBoardShotsTest.kt
+  s_71473cd8bef31b::t_101000c14b86d4 1-126
+Android/app/src/test/java/com/beprajwal/entercom/app/screens/LoopScreenTest.kt
+  s_71473cd8bef31b::t_c441d0250881c1 1-165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e4c05a418cf28ae9ac59ac0c41316ddf60645fa8",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
