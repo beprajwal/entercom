@@ -1,0 +1,23 @@
+Entercom/Packages/EntercomKit/Sources/FixtureKit/Fixture.swift
+  s_cc7d6cfac4ebeb::t_42e9183fc051a2 1-146
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/FixtureKitTests.swift
+  s_cc7d6cfac4ebeb::t_08aa3d196bf489 1-76
+Entercom/Packages/EntercomKit/Package.swift
+  s_cc7d6cfac4ebeb::t_ce9269c08e2b0c 37-40,43,47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "af89f04ca57778ec55d097c170506e43f861f668",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
