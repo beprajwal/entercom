@@ -60,16 +60,20 @@ struct TalkToggleIntent: SetValueIntent, LiveActivityIntent {
     }
 }
 
-/// A preset key, by its label: the card's two keys (`fallback` off: a key
-/// that was edited away is a stale tap) and C-2 (`fallback` on: the loop's
-/// urgent key stands in, and the control says so). An empty label is the
-/// loop's urgent key. Returns after the broadcast, so the BLE send completes.
+/// A preset key, by its label and urgency: the card's two keys (`fallback`
+/// off: a key that was edited away is a stale tap) and C-2 (`fallback` on:
+/// the loop's urgent key stands in, and the control says so). An empty
+/// label is the loop's urgent key. Returns after the broadcast, so the BLE
+/// send completes.
 struct SendKeyIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Send a Key"
     static let isDiscoverable = false
 
     @Parameter(title: "Key")
     var label: String
+
+    @Parameter(title: "Urgent")
+    var urgent: Bool
 
     @Parameter(title: "Fall back to the urgent key")
     var fallback: Bool
@@ -79,15 +83,17 @@ struct SendKeyIntent: LiveActivityIntent {
 
     init() {}
 
-    init(label: String, fallback: Bool, activityKey: String) {
+    init(label: String, urgent: Bool, fallback: Bool, activityKey: String) {
         self.label = label
+        self.urgent = urgent
         self.fallback = fallback
         self.activityKey = activityKey
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        _ = await LockedIntentRouter.sendKey(label: label, fallback: fallback, activityKey: activityKey)
+        let ref = label.isEmpty ? nil : PresetKeyRef(label: label, urgent: urgent)
+        _ = await LockedIntentRouter.sendKey(ref, fallback: fallback, activityKey: activityKey)
         LockedControls.reload()
         return .result()
     }

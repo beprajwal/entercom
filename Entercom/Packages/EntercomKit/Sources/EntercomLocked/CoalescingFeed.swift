@@ -56,6 +56,19 @@ public final class CoalescingFeed<Value> {
         }
     }
 
+    /// Something just went out another way (the request that started the
+    /// activity): the next delivery waits out the interval from now, and
+    /// anything pending is dropped.
+    public func markSent() {
+        if pending != nil {
+            generation += 1
+            pending?.cancel()
+            pending = nil
+        }
+        latest = nil
+        throttle.sent(at: now())
+    }
+
     /// Drops anything pending and the interval (a new loop on air).
     public func reset() {
         generation += 1

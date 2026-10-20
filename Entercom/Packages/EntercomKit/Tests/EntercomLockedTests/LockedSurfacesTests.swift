@@ -48,6 +48,15 @@ import Testing
             return canTalk ? .sent : .noRiders
         }
 
+        /// What happens while the router waits for a first link (a key
+        /// edit, a loop switch).
+        var duringLinkWait: (() -> Void)?
+
+        func awaitFirstLinkIfJustLaunched() async {
+            calls.append("wait")
+            duringLinkWait?()
+        }
+
         func lockedIntentWillAct() { calls.append("rearm") }
         func noteLoopNotReady() { calls.append("notReady") }
     }
@@ -116,47 +125,80 @@ import Testing
     @Test func anotherCardsTapIsRefused() async {
         await withApp { app in
             #expect(await LockedIntentRouter.setTalking(true, activityKey: "CARD-OLD") == .wrongLoop)
-            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: false, activityKey: "CARD-OLD") == .wrongLoop)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "HAZARD", urgent: true), fallback: false, activityKey: "CARD-OLD") == .wrongLoop)
             #expect(!app.calls.contains("tap") && !app.calls.contains { $0.hasPrefix("key") })
             // A control passes no key.
-            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: true) == .sent)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "HAZARD", urgent: true), fallback: true) == .sent)
         }
     }
 
     @Test func keysAreSentByLabelNotIndex() async {
         await withApp { app in
-            #expect(await LockedIntentRouter.sendKey(label: "REGROUP", fallback: false) == .sent)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "REGROUP", urgent: false), fallback: false) == .sent)
             #expect(app.calls.last == "key 2")
             // The keys were edited: REGROUP moved to index 0.
             app.loopKeys = [LockedKey(index: 0, label: "REGROUP", urgent: false),
                             LockedKey(index: 1, label: "HAZARD", urgent: true)]
             LockedIntentRouter.resetForTesting()
-            #expect(await LockedIntentRouter.sendKey(label: "REGROUP", fallback: false) == .sent)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "REGROUP", urgent: false), fallback: false) == .sent)
             #expect(app.calls.last == "key 0")
         }
     }
 
     @Test func aGoneKeyOnTheCardIsRefusedOnTheControlFallsBack() async {
         await withApp { app in
-            #expect(await LockedIntentRouter.sendKey(label: "PUNCTURE", fallback: false) == .noSuchKey)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "PUNCTURE", urgent: false), fallback: false) == .noSuchKey)
             #expect(!app.calls.contains { $0.hasPrefix("key") })
-            #expect(await LockedIntentRouter.sendKey(label: "PUNCTURE", fallback: true) == .sent)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "PUNCTURE", urgent: false), fallback: true) == .sent)
             #expect(app.calls.last == "key 1") // the urgent key
             LockedIntentRouter.resetForTesting()
-            #expect(await LockedIntentRouter.sendKey(label: nil, fallback: true) == .sent)
+            #expect(await LockedIntentRouter.sendKey(nil, fallback: true) == .sent)
             #expect(app.calls.last == "key 1") // unconfigured: the urgent key
+        }
+    }
+
+    @Test func sameLabelKeysAreToldApartByUrgency() async {
+        await withApp { app in
+            app.loopKeys = [LockedKey(index: 0, label: "OK", urgent: true),
+                            LockedKey(index: 1, label: "OK", urgent: false)]
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "OK", urgent: false), fallback: false) == .sent)
+            #expect(app.calls.last == "key 1")
+            // The other OK isn't debounced by the first.
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "OK", urgent: true), fallback: false) == .sent)
+            #expect(app.calls.last == "key 0")
+        }
+    }
+
+    @Test func theKeyIsResolvedAfterTheLinkWait() async {
+        await withApp { app in
+            // The keys were edited while the router waited: REGROUP moved.
+            app.duringLinkWait = {
+                app.loopKeys = [LockedKey(index: 0, label: "REGROUP", urgent: false),
+                                LockedKey(index: 1, label: "HAZARD", urgent: true)]
+            }
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "REGROUP", urgent: false), fallback: false) == .sent)
+            #expect(app.calls.suffix(2) == ["wait", "key 0"])
+        }
+    }
+
+    @Test func aLoopSwitchDuringTheLinkWaitRefusesTheCardsKey() async {
+        await withApp { app in
+            app.duringLinkWait = { app.activityKey = "CARD-B" }
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "HAZARD", urgent: true), fallback: false,
+                                                     activityKey: "CARD-A") == .wrongLoop)
+            #expect(!app.calls.contains { $0.hasPrefix("key") })
         }
     }
 
     @Test func aRepeatedKeyIsDebounced() async {
         await withApp { app in
-            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: false) == .sent)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "HAZARD", urgent: true), fallback: false) == .sent)
             app.advance(0.2)
-            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: false) == .unchanged)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "HAZARD", urgent: true), fallback: false) == .unchanged)
             // Another key isn't held up.
-            #expect(await LockedIntentRouter.sendKey(label: "STOPPING", fallback: false) == .sent)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "STOPPING", urgent: false), fallback: false) == .sent)
             app.advance(0.4)
-            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: false) == .sent)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "HAZARD", urgent: true), fallback: false) == .sent)
             #expect(app.calls.filter { $0 == "key 1" }.count == 2)
         }
     }
@@ -164,7 +206,7 @@ import Testing
     @Test func noRidersComesBackFromTheApp() async {
         await withApp { app in
             app.canTalk = false
-            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: false) == .noRiders)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "HAZARD", urgent: true), fallback: false) == .noRiders)
         }
     }
 
@@ -172,7 +214,7 @@ import Testing
         await withApp { app in
             app.readiness = .noLoop
             #expect(await LockedIntentRouter.setTalking(true) == .noLoop)
-            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: true) == .noLoop)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "HAZARD", urgent: true), fallback: true) == .noLoop)
             #expect(!app.calls.contains("tap") && !app.calls.contains("rearm"))
         }
     }
@@ -180,7 +222,7 @@ import Testing
     @Test func anUnreadableLoopIsReportedOnce() async {
         await withApp { app in
             app.readiness = .notReady
-            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: false) == .loopNotReady)
+            #expect(await LockedIntentRouter.sendKey(PresetKeyRef(label: "HAZARD", urgent: true), fallback: false) == .loopNotReady)
             #expect(app.calls == ["prepare", "notReady"])
         }
     }
@@ -245,11 +287,18 @@ import Testing
     }
 
     @Test func keyChoices() {
-        #expect(LockedKeyChoice.resolve(label: "REGROUP", in: Self.keys, fallback: false) == .exact(Self.keys[2]))
-        #expect(LockedKeyChoice.resolve(label: "GONE", in: Self.keys, fallback: false) == .none)
-        #expect(LockedKeyChoice.resolve(label: "GONE", in: Self.keys, fallback: true) == .fellBack(from: "GONE", to: Self.keys[1]))
-        #expect(LockedKeyChoice.resolve(label: "", in: Self.keys, fallback: false) == .exact(Self.keys[1]))
-        #expect(LockedKeyChoice.resolve(label: "GONE", in: [], fallback: true) == .none)
+        func ref(_ label: String, _ urgent: Bool = false) -> PresetKeyRef { PresetKeyRef(label: label, urgent: urgent) }
+        #expect(LockedKeyChoice.resolve(ref("REGROUP"), in: Self.keys, fallback: false) == .exact(Self.keys[2]))
+        #expect(LockedKeyChoice.resolve(ref("GONE"), in: Self.keys, fallback: false) == .none)
+        #expect(LockedKeyChoice.resolve(ref("GONE"), in: Self.keys, fallback: true) == .fellBack(from: "GONE", to: Self.keys[1]))
+        #expect(LockedKeyChoice.resolve(ref(""), in: Self.keys, fallback: false) == .exact(Self.keys[1]))
+        #expect(LockedKeyChoice.resolve(nil, in: Self.keys, fallback: false) == .exact(Self.keys[1]))
+        #expect(LockedKeyChoice.resolve(ref("GONE"), in: [], fallback: true) == .none)
+        // Label and urgency must both match.
+        #expect(LockedKeyChoice.resolve(ref("HAZARD", false), in: Self.keys, fallback: false) == .none)
+        let twins = [LockedKey(index: 0, label: "OK", urgent: true), LockedKey(index: 1, label: "OK", urgent: false)]
+        #expect(LockedKeyChoice.resolve(ref("OK", false), in: twins, fallback: false) == .exact(twins[1]))
+        #expect(LockedKeyChoice.resolve(ref("OK", true), in: twins, fallback: false) == .exact(twins[0]))
     }
 
     @Test func keyRefsKeepLabelAndUrgencyInTheirID() {
@@ -419,6 +468,19 @@ import Testing
         rig.now = rig.now.addingTimeInterval(1)
         rig.feed.submit("new 3")
         #expect(rig.delivered.last == "new 3")
+    }
+
+    @Test func aSeededThrottleHoldsTheNextUpdate() async {
+        let rig = Rig()
+        rig.feed.submit("A")
+        rig.feed.submit("B") // pending
+        rig.now = rig.now.addingTimeInterval(1)
+        rig.feed.markSent() // the activity was just requested with its content
+        #expect(!rig.feed.isPending)
+        rig.feed.submit("C")
+        #expect(rig.delivered == ["A"] && rig.feed.isPending) // not back to back
+        await rig.settle()
+        #expect(rig.delivered == ["A", "C"])
     }
 
     @Test func anImmediateSendDropsAnOlderPendingOneCleanly() async {

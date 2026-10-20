@@ -55,6 +55,9 @@ public protocol LockedTalkActions: AnyObject {
     /// A preset key by its index in the loop's six; returns once the
     /// broadcast is done, so the process stays up for the BLE send.
     func sendKey(_ index: Int) async -> LockedTalkOutcome
+    /// Just after a headless launch the radios have only started: wait a
+    /// moment for a first link before a key goes out to nobody.
+    func awaitFirstLinkIfJustLaunched() async
     /// An intent is about to act: the card can be re-armed from here (a
     /// `LiveActivityIntent` may start a Live Activity in the background).
     func lockedIntentWillAct()
@@ -92,23 +95,28 @@ public enum LockedIntentRouter {
         }
     }
 
-    /// A key from the card (by its label: a key edit or another loop never
-    /// sends a different key) or the SEND A KEY control (which may fall
-    /// back to the loop's urgent key when its key is gone).
-    public static func sendKey(label: String?, fallback: Bool, activityKey: String? = nil) async -> LockedTalkOutcome {
+    /// A key from the card (by label and urgency: a key edit or another
+    /// loop never sends a different key) or the SEND A KEY control (which
+    /// may fall back to the loop's urgent key when its key is gone).
+    public static func sendKey(_ ref: PresetKeyRef?, fallback: Bool, activityKey: String? = nil) async -> LockedTalkOutcome {
         switch await ready(activityKey: activityKey) {
         case .refused(let outcome):
             return outcome
         case .ready(let app):
+            await app.awaitFirstLinkIfJustLaunched()
+            // The wait may have let the loop or its keys change: check the
+            // card again and resolve the key only now.
+            if let activityKey, !activityKey.isEmpty, activityKey != app.activityKey { return .wrongLoop }
             let key: LockedKey
-            switch LockedKeyChoice.resolve(label: label, in: app.loopKeys, fallback: fallback) {
+            switch LockedKeyChoice.resolve(ref, in: app.loopKeys, fallback: fallback) {
             case .none: return .noSuchKey
             case .exact(let exact): key = exact
             case .fellBack(_, let urgent): key = urgent
             }
+            let id = PresetKeyRef(key).id
             let at = now()
-            if let last = lastKeyAt[key.label], at.timeIntervalSince(last) < keyDebounce { return .unchanged }
-            lastKeyAt[key.label] = at
+            if let last = lastKeyAt[id], at.timeIntervalSince(last) < keyDebounce { return .unchanged }
+            lastKeyAt[id] = at
             return await app.sendKey(key.index)
         }
     }

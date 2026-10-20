@@ -60,7 +60,7 @@ public struct PastLoop: Hashable, Sendable, Codable, Identifiable {
     }
 
     /// Its keys as a template, nil only if the record was damaged.
-    public var template: LoopTemplate? { try? LoopTemplate(id: templateId, keys: keys) }
+    public var template: LoopTemplate? { try? LoopTemplate(decoding: templateId, keys: keys) }
 }
 
 public enum LoopLibraryError: Error, Equatable, Sendable {

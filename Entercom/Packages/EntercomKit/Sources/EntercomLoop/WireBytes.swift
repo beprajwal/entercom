@@ -109,7 +109,7 @@ enum ConfigWire {
         }
         guard let id = TemplateID(rawValue: rawTemplate) else { throw .unknownTemplate(rawTemplate) }
         do {
-            return try LoopConfig(name: name, template: LoopTemplate(id: id, keys: keys), version: version, editor: editor)
+            return try LoopConfig(name: name, template: LoopTemplate(decoding: id, keys: keys), version: version, editor: editor)
         } catch {
             throw .invalidConfig(error)
         }
