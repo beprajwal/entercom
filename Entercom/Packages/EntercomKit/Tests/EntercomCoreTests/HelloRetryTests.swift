@@ -291,6 +291,103 @@ import EntercomLoop
         #expect(replayed.value <= count * catchUps)
     }
 
+    /// Keeps the messengers' clock (hello answer rate limit) in step with
+    /// virtual time for `seconds`. Call while the scheduler is held.
+    static func ticking(_ sim: MeshSim, seconds: Int = 200) {
+        let clock = sim.clock
+        for tick in 1 ... 2 * seconds {
+            sim.scheduler.schedule(at: .milliseconds(500 * tick), tag: 98) { clock.advance(by: 0.5) }
+        }
+    }
+
+    static func has(_ sim: MeshSim, _ node: Int, _ ids: Set<UInt64>) async -> Bool {
+        await sim[node].events.wait { events in
+            Set(MessengerTests.received(events).map(\.msgId)).isSuperset(of: ids)
+        }
+    }
+
+    @Test func bothSidesCatchUpAfterEverythingIsLostBothWaysFor40s() async throws {
+        // Regression (review probe): both nodes hold presets; every frame,
+        // both ways, is lost for 40 s. Afterwards both verify and each gets
+        // the other's presets.
+        let sim = MeshSim(count: 2)
+        var fromOne: Set<UInt64> = [], fromTwo: Set<UInt64> = []
+        for i in 0 ..< 5 { fromOne.insert(try await sim[1].messenger.broadcast(.preset, payload: Data("A\(i)".utf8)).msgId) }
+        for i in 0 ..< 3 { fromTwo.insert(try await sim[2].messenger.broadcast(.preset, payload: Data("B\(i)".utf8)).msgId) }
+        let scheduler = sim.scheduler
+        sim.radio.dropFrames { _, _, _ in scheduler.now <= .seconds(40) }
+        scheduler.hold()
+        Self.ticking(sim)
+        sim.connect(1, 2)
+        scheduler.release()
+        #expect(await sim.idle())
+        #expect(sim[1].messenger.isVerified(NodeID(2)) && sim[2].messenger.isVerified(NodeID(1)))
+        #expect(await Self.has(sim, 2, fromOne))
+        #expect(await Self.has(sim, 1, fromTwo))
+    }
+
+    @Test func aLinkThatFlapsMidCatchUpStillDeliversEverything() async throws {
+        // Regression (review probe): 1's first hello is lost, so 2 drops the
+        // start of a paced catch-up; the link then drops at 1.2 s and comes
+        // back at 1.5 s. All 20 presets must still reach 2.
+        let sim = MeshSim(count: 2, replayPacing: .milliseconds(100))
+        var ids: Set<UInt64> = []
+        for i in 0 ..< 20 { ids.insert(try await sim[1].messenger.broadcast(.preset, payload: Data("A\(i)".utf8)).msgId) }
+        let dropper = HelloDropper(1)
+        sim.radio.dropFrames { from, to, frame in from == 1 && to == 2 && dropper.drop(frame) }
+        let radio = sim.radio
+        sim.scheduler.hold()
+        Self.ticking(sim)
+        sim.scheduler.schedule(at: .milliseconds(1200), tag: 97) { radio.disconnect(1, 2) }
+        sim.scheduler.schedule(at: .milliseconds(1500), tag: 97) { radio.connect(1, 2) }
+        sim.connect(1, 2)
+        sim.scheduler.release()
+        #expect(await sim.idle())
+        #expect(await Self.has(sim, 2, ids))
+    }
+
+    @Test func presetsRelayedOverAStrandedHopStillArrive() async throws {
+        // Regression (review probe): line 1 – 2 – 3, with everything 2 sends
+        // 3 lost for 25 s. 1's presets at 3 s reach 2 but not 3; once the
+        // stranded 2 – 3 link recovers, 3 must still get all of them.
+        let sim = MeshSim(count: 3)
+        let scheduler = sim.scheduler
+        sim.radio.dropFrames { from, to, _ in from == 2 && to == 3 && scheduler.now <= .seconds(25) }
+        let one = sim[1].messenger
+        scheduler.hold()
+        Self.ticking(sim)
+        scheduler.spawn(at: .seconds(3), tag: 96) {
+            for i in 0 ..< 3 { _ = try? await one.broadcast(.preset, payload: Data("L\(i)".utf8)) }
+        }
+        sim.connectLine()
+        scheduler.release()
+        #expect(await sim.idle())
+        let got = await sim[3].events.wait { events in
+            MessengerTests.received(events).filter { $0.type == .preset }.count >= 3
+        }
+        #expect(got)
+    }
+
+    @Test func aOneWayLinkWithAFullStoreRunsFewCatchUps() async throws {
+        // 1 holds 200 presets; nothing it sends reaches 2. While 1's retry
+        // task runs unconfirmed, answers to 2's hellos only undo claims:
+        // catch-ups start at verification and at 1's back-off resends.
+        let sim = MeshSim(count: 2)
+        for i in 0 ..< Messenger.reliableCapacity {
+            _ = try await sim[1].messenger.broadcast(.preset, payload: Data("S\(i)".utf8))
+        }
+        sim.radio.dropFrames { from, to, _ in from == 1 && to == 2 }
+        sim.scheduler.hold()
+        Self.ticking(sim)
+        sim.connect(1, 2)
+        sim.scheduler.release()
+        #expect(await sim.idle())
+        // The first, one per back-off resend (6), and one when the retry
+        // task ends for the answers since its last resend: 8, not ~18.
+        let catchUps = await sim[1].messenger.catchUpsStarted
+        #expect(catchUps <= 2 + Messenger.helloRetryWaits(interval: Messenger.helloRetryInterval).count - (Messenger.helloAttempts - 1))
+    }
+
     @Test func replayClaimsStayBoundedOnALinkThatNeverConfirms() async throws {
         // 1 verifies 2 (2's hello arrives) but nothing 1 sends ever reaches
         // 2: the link never confirms, and every reliable message 1 sends is
