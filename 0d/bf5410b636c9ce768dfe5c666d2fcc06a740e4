@@ -1,0 +1,23 @@
+Android/loop/src/main/java/com/beprajwal/entercom/loop/Loop.kt
+  s_cc7d6cfac4ebeb::t_386cf3e0c8e975 1-280
+Android/loop/src/test/java/com/beprajwal/entercom/loop/LoopFixtures.kt
+  s_cc7d6cfac4ebeb::t_a2fc06a88a4b08 1-43
+Android/loop/src/test/java/com/beprajwal/entercom/loop/LoopModelTest.kt
+  s_cc7d6cfac4ebeb::t_dc0f8b570fc9b5 1-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0dbf5410b636c9ce768dfe5c666d2fcc06a740e4",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
