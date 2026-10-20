@@ -243,6 +243,19 @@ public final class DuckCycle: AudioOutput {
         await chain.enqueue { [weak self] in await self?.yieldNow() }.value
     }
 
+    /// The app is leaving the front (scene `.inactive`, before
+    /// `.background`): end a cycle now rather than after the tail, so the
+    /// mics restart while the app is still in the foreground (a background
+    /// restart after deactivate / activate is the risky path). Same steps
+    /// as `yieldMic()`, no PTT: an item in progress pauses, the session is
+    /// restored, and the item resumes unducked. Returns once done (at once
+    /// if no cycle is under way).
+    public func finishNow() async {
+        guard isActive else { return }
+        EntercomLog.audio.notice("duck: finishing now (leaving the foreground)")
+        await chain.enqueue { [weak self] in await self?.yieldNow() }.value
+    }
+
     /// A PTT press: `yieldMic()`, then `begin` only if the press is still
     /// held (`stillHeld`). Released meanwhile, nothing starts (nothing is
     /// recorded or sent) and the clip plays on unducked. Returns whether
@@ -336,8 +349,10 @@ public final class DuckCycle: AudioOutput {
             return
         }
         pending = nil
-        if engines.micBusy || engines.otherOutputBusy {
-            EntercomLog.audio.notice("duck: mic or output busy after pausing: playing unducked")
+        if engines.micBusy || engines.otherOutputBusy || !engines.mayDuck {
+            // A press, a window or an earcon began, or the app left the
+            // front, while the mics paused.
+            EntercomLog.audio.notice("duck: mic or output busy, or app not in front, after pausing: playing unducked")
             return bypass(item)
         }
         hold = session.acquireHold()
@@ -452,8 +467,9 @@ public final class DuckCycle: AudioOutput {
         await waitForQuiet()
         guard phase == .yielding else { return } // abandoned meanwhile
         if engines?.otherOutputBusy == true {
-            // The press can't wait longer: stop the earcon rather than
-            // change the category under its engine.
+            // The press (or the move to the background) can't wait
+            // longer: stop the earcon rather than change the category
+            // under its engine.
             EntercomLog.audio.notice("duck: earcon outlasted the wait; stopping it for the yield")
             engines?.stopOtherOutput()
         }
