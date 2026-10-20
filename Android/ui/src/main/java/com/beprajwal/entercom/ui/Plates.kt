@@ -285,6 +285,7 @@ sealed interface PttState {
 object PttSpeech {
     const val START = "Start talking"
     const val STOP = "Stop talking"
+    const val CANCEL = "Cancel talking"
 
     /** "On air, 7 seconds left" (whole seconds, rounded down). */
     fun onAir(remaining: Float): String {
@@ -374,13 +375,10 @@ fun PttPlate(
                     true
                 }
                 if (enabled) {
-                    customActions = listOf(
-                        if (held.value) {
-                            CustomAccessibilityAction(PttSpeech.STOP) { stop(); true }
-                        } else {
-                            CustomAccessibilityAction(PttSpeech.START) { start(); true }
-                        },
-                    )
+                    customActions = if(held.value) listOf(
+                        CustomAccessibilityAction(PttSpeech.STOP) { stop(); true },
+                        CustomAccessibilityAction(PttSpeech.CANCEL) { cancel(); true },
+                    ) else listOf(CustomAccessibilityAction(PttSpeech.START) { start(); true })
                 }
             }
             .pointerInput(enabled) {

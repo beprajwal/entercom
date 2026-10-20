@@ -87,7 +87,7 @@ class PttPlateTest {
         val config = node.fetchSemanticsNode().config
         assertEquals("On air, 7 seconds left", config[SemanticsProperties.StateDescription])
         assertEquals(PttSpeech.STOP, config[SemanticsActions.OnClick].label)
-        assertEquals(listOf(PttSpeech.STOP), config[SemanticsActions.CustomActions].map { it.label })
+        assertEquals(listOf(PttSpeech.STOP,PttSpeech.CANCEL), config[SemanticsActions.CustomActions].map { it.label })
         node.performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf("down", "up"), events)
     }
@@ -98,7 +98,7 @@ class PttPlateTest {
         assertEquals(PttSpeech.START, start.label)
         start.action()
         rule.waitForIdle()
-        val stop = plate().fetchSemanticsNode().config[SemanticsActions.CustomActions].single()
+        val stop = plate().fetchSemanticsNode().config[SemanticsActions.CustomActions].single{it.label==PttSpeech.STOP}
         assertEquals(PttSpeech.STOP, stop.label)
         stop.action()
         assertEquals(listOf("down", "up"), events)
@@ -130,6 +130,13 @@ class PttPlateTest {
         plate().performSemanticsAction(SemanticsActions.OnClick)
         shown=false;rule.waitForIdle()
         assertEquals(listOf("down","cancel","down","cancel"),events)
+    }
+    @Test fun accessibleCancelRetiresHoldOnceWithoutSending() {
+        rule.setContent{FieldRadioTheme{PttPlate(PttState.Idle(),{events+="down"},{events+="send"},onCancel={events+="cancel"})}}
+        plate().performSemanticsAction(SemanticsActions.OnClick)
+        val cancel=plate().fetchSemanticsNode().config[SemanticsActions.CustomActions].single{it.label==PttSpeech.CANCEL}
+        rule.runOnIdle{cancel.action();cancel.action()}
+        assertEquals(listOf("down","cancel"),events)
     }
 
 }

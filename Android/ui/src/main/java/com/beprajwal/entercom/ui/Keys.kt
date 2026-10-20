@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,12 +36,18 @@ fun KeyPlateGrid(
     enabled: Boolean = true,
     columns: Int = 3,
     gap: Dp = Spacing.keyGap,
+    labelMaxLines: Int = 1,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
         for (row in keys.chunked(columns)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Row(Modifier.fillMaxWidth().then(if(labelMaxLines>1)Modifier.height(IntrinsicSize.Min) else Modifier), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 for (key in row) {
-                    PlateButton(
+                    if(labelMaxLines>1)PlateButton(onClick={onKey(key)},
+                        modifier=Modifier.weight(1f).fillMaxHeight(),
+                        variant=if(key.urgent)PlateVariant.Urgent else PlateVariant.Neutral,enabled=enabled) {
+                        RadioText(key.label,Modifier.padding(vertical=8.dp),textAlign=TextAlign.Center,
+                            maxLines=labelMaxLines)
+                    } else PlateButton(
                         text = key.label,
                         onClick = { onKey(key) },
                         variant = if (key.urgent) PlateVariant.Urgent else PlateVariant.Neutral,
