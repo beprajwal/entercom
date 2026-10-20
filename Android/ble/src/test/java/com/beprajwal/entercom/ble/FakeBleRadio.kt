@@ -68,6 +68,10 @@ class FakeBleRadio : BleRadio {
         calls += "disconnect $address"
     }
 
+    override fun disconnectCentral(address: String) {
+        calls += "disconnectCentral $address"
+    }
+
     override fun requestMtu(address: String, mtu: Int) {
         calls += "requestMtu $address $mtu"
     }
