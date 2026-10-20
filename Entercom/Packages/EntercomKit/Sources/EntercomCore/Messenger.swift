@@ -169,10 +169,11 @@ public struct BroadcastResult: Sendable, Equatable {
 /// hello also proves the peer dropped whatever we replayed to it meanwhile
 /// (unverified link), so the holder claims that replay made for it are
 /// undone and the catch-up runs again behind our answer — or, if a
-/// catch-up to that link is still running, once it ends. A link gets at
-/// most `maxCatchUps` catch-ups per incarnation, so a one-way link (its
-/// peer never hears us, and keeps saying hello) costs a bounded number of
-/// re-runs. Claims are kept only for stored messages,
+/// catch-up to that link is still running, once it ends (one running, at
+/// most one queued). A back-off resend on a verified, unconfirmed link does
+/// the same: the peer hasn't verified us, so it dropped what we sent. A
+/// one-way link's cost stays bounded by the answer rate limit and the
+/// back-off schedule. Claims are kept only for stored messages,
 /// at most as many as the store holds.
 ///
 /// **Freshness.** A sealer rejects authentic frames older than its window
@@ -208,9 +209,6 @@ public actor Messenger {
     public static let helloBackoffCap: Duration = .seconds(30)
     /// No hello resends on a link this long after it came up.
     public static let helloGiveUp: Duration = .seconds(120)
-    /// Most catch-up replays to one incarnation of a link: the first, plus
-    /// re-runs after answered hellos (bounds a one-way link's cost).
-    public static let maxCatchUps = 4
     /// Least time between answers to hellos on one verified link.
     public static let helloAnswerInterval: TimeInterval = 2
     /// How long ACKs are gathered (per destination: one direct peer, or the
@@ -376,8 +374,6 @@ public actor Messenger {
     /// A hello was answered during that link's running catch-up (claims
     /// undone): the catch-up runs again when it ends, for this generation.
     private var replayAgain: [LinkID: UInt64] = [:]
-    /// Catch-ups started on each link, for the generation given.
-    private var catchUps: [LinkID: (generation: UInt64, count: Int)] = [:]
     /// Our hello on each link, so that link's replay can follow it.
     private var hellos: [LinkID: Task<Void, Never>] = [:]
     /// Our ACKs not yet sent, by destination (see `queueAck`).
@@ -402,6 +398,8 @@ public actor Messenger {
     public private(set) var helloRetries = 0
     /// msgIds currently claimed for `link`'s peer (see `replayClaims`).
     func replayClaimCount(on link: LinkID) -> Int { replayClaims[link]?.count ?? 0 }
+    /// Catch-up replays started (each link's first, and re-runs).
+    private(set) var catchUpsStarted = 0
     /// Hellos sent back for a hello on an already-verified link.
     public private(set) var helloAnswersSent = 0
     /// Frames other than hello that arrived on a not-yet-verified link and
@@ -612,6 +610,7 @@ public actor Messenger {
             replayClaims[info.id] = nil
             peerConfirmed.remove(info.id)
             helloRetryTasks.removeValue(forKey: info.id)?.cancel()
+            replayAgain[info.id] = nil
             if sealer != nil {
                 // Sealed: the radio's name for the peer is only a claim. The
                 // link joins `peers` when that node's hello opens on it.
@@ -655,7 +654,7 @@ public actor Messenger {
             peerConfirmed.remove(id)
             helloRetryTasks.removeValue(forKey: id)?.cancel()
             replayAgain[id] = nil
-            catchUps[id] = nil
+            replaying[id] = nil
             if unverified.removeValue(forKey: id) != nil {
                 linkGenerations[id] = nil
                 hellos[id] = nil
@@ -1042,8 +1041,6 @@ public actor Messenger {
     /// only then do we know who the peer is, and so what it already has.
     private func startReplay(to link: LinkID, peer: NodeID, now: TimeInterval) {
         guard let generation = linkGenerations[link], !isReplaying(to: link) else { return }
-        let started = catchUps[link].flatMap { $0.generation == generation ? $0.count : nil } ?? 0
-        guard started < Self.maxCatchUps else { return }
         // Snapshot now, newest first: the catch-up is what we held when the peer said hello.
         let msgIds = replayStore.newestFirst(now: now)
             .filter { !$0.holders.contains(peer) }
@@ -1051,7 +1048,7 @@ public actor Messenger {
         guard !msgIds.isEmpty else { return }
         let hello = hellos[link]
         replaying[link] = generation
-        catchUps[link] = (generation, started + 1)
+        catchUpsStarted += 1
         pendingTasks += 1
         Task {
             await hello?.value // our hello goes first: the peer learns who we are before the catch-up
@@ -1244,8 +1241,24 @@ public actor Messenger {
             guard backoff else { return true }
         }
         helloRetries += 1
-        await sendHello(to: link, recipient: recipient)
-        if verified, linkGenerations[link] == generation { await sendLinkPresence(to: link) }
+        guard verified, let node = peers[link]?.nodeId else {
+            await sendHello(to: link, recipient: recipient)
+            return true
+        }
+        // Verified but unconfirmed this long: the peer hasn't verified us, so
+        // it dropped what we sent. As for an answer: undo its claims, and
+        // the catch-up follows this hello (or re-runs after the current one).
+        let now = monotonicSeconds()
+        peerDroppedOurFrames(on: link, node: node, now: now)
+        let previous = hellos[link]
+        let hello = Task {
+            await previous?.value
+            await self.sendHello(to: link, recipient: recipient)
+            if self.linkGenerations[link] == generation { await self.sendLinkPresence(to: link) }
+        }
+        hellos[link] = hello
+        startReplay(to: link, peer: node, now: now)
+        await hello.value
         return true
     }
 
@@ -1269,13 +1282,8 @@ public actor Messenger {
         if let last = helloAnswers[link], now - last < Self.helloAnswerInterval { return }
         helloAnswers[link] = now
         helloAnswersSent += 1
-        for msgId in replayClaims.removeValue(forKey: link) ?? [] {
-            replayStore.modify(msgId, now: now) { _ = $0.holders.remove(node) }
-        }
-        // A catch-up still running carries on (the `startReplay` after this
-        // won't start a second one) and runs again once it ends.
+        peerDroppedOurFrames(on: link, node: node, now: now)
         let generation = linkGenerations[link]
-        if isReplaying(to: link) { replayAgain[link] = generation }
         let previous = hellos[link]
         pendingTasks += 1
         hellos[link] = Task {
@@ -1284,6 +1292,16 @@ public actor Messenger {
             if self.linkGenerations[link] == generation { await self.sendLinkPresence(to: link) }
             self.taskFinished()
         }
+    }
+
+    /// `node`, on verified `link`, hasn't verified us: it dropped what we
+    /// sent there. Its claims are undone; a catch-up still running carries
+    /// on (no second one starts) and runs again once it ends.
+    private func peerDroppedOurFrames(on link: LinkID, node: NodeID, now: TimeInterval) {
+        for msgId in replayClaims.removeValue(forKey: link) ?? [] {
+            replayStore.modify(msgId, now: now) { _ = $0.holders.remove(node) }
+        }
+        if isReplaying(to: link) { replayAgain[link] = linkGenerations[link] }
     }
 
     /// Our presence with ttl 1 on `link` alone: right after a hello there,
