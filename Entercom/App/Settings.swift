@@ -34,7 +34,7 @@ enum Settings {
     }
 
     static var displayName: String {
-        get { defaults.string(forKey: "displayName") ?? "RIDER-\(nodeId.description.suffix(4).uppercased())" }
+        get { defaults.string(forKey: "displayName") ?? CallSign.generated(for: nodeId) }
         set { defaults.set(newValue, forKey: "displayName") }
     }
 
@@ -95,5 +95,23 @@ enum Settings {
     static var wakeWord: Bool {
         get { defaults.object(forKey: "wakeWord") as? Bool ?? false }
         set { defaults.set(newValue, forKey: "wakeWord") }
+    }
+}
+
+/// A radio-style call sign made from a node ID (e.g. "KILO-42"): the name a
+/// phone goes by until its owner sets one, and how we refer to a node whose
+/// name hasn't arrived yet. The same node always gets the same call sign.
+enum CallSign {
+    private static let words = [
+        "ALFA", "BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT", "GOLF", "HOTEL",
+        "INDIA", "JULIETT", "KILO", "LIMA", "MIKE", "NOVEMBER", "OSCAR", "PAPA",
+        "QUEBEC", "ROMEO", "SIERRA", "TANGO", "UNIFORM", "VICTOR", "WHISKEY",
+        "XRAY", "YANKEE", "ZULU",
+    ]
+
+    static func generated(for node: NodeID) -> String {
+        let word = words[Int(node.raw % UInt64(words.count))]
+        let number = (node.raw / UInt64(words.count)) % 100
+        return String(format: "%@-%02llu", word, number)
     }
 }
