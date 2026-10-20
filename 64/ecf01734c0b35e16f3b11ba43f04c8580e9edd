@@ -1,0 +1,21 @@
+Android/app/src/main/java/com/beprajwal/entercom/app/screens/JoinLoopScreen.kt
+  s_71473cd8bef31b::t_a8031cf1989160 31-32
+Android/app/src/test/java/com/beprajwal/entercom/app/screens/LoopScreenTest.kt
+  s_71473cd8bef31b::t_6afe4595c66740 132-141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "64ecf01734c0b35e16f3b11ba43f04c8580e9edd",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
