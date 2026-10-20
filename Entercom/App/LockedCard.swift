@@ -180,7 +180,9 @@ final class LockedCard {
             startedAt = now
             Self.noteStart(now, key: info.activityKey)
             shown = content
-            feed?.reset()
+            // The request was this content's update: the next one waits
+            // out the interval rather than firing right behind it.
+            feed?.markSent()
             watch(started)
             armRenewal()
             EntercomLog.lifecycle.notice("lock screen card: started")
