@@ -1,0 +1,21 @@
+Entercom/App/TalkView.swift
+  s_cc7d6cfac4ebeb::t_0f98484885d760 100-106
+Entercom/App/SettingsView.swift
+  s_cc7d6cfac4ebeb::t_d5407e55af349e 95-96,100-102,104-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a791076ef5b2c61b86fb4166f50d5cb15dc04ce3",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
