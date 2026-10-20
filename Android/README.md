@@ -6,12 +6,12 @@ The Android port of EntercomKit, module for module (spec: `docs/superpowers/spec
 
 | Module | Mirrors | What |
 |---|---|---|
-| `core` | EntercomCore | Bytes and CRC-16, the 32-byte envelope, payload codecs (text preset, hello, presence, ack, voice clip), dedup cache, roster, loop tags, the `PayloadSealer` interface |
+| `core` | EntercomCore | Bytes and CRC-16, the 32-byte envelope, payload codecs (text preset, hello, presence, ack, voice clip), dedup cache, roster, loop tags, the `PayloadSealer` interface; the message layer: `Messenger` (relay, reliable tier, store-and-forward, sealing, verified links, hello retry, freshness), the `Transport` seam, `LoopbackTransport`, `CompositeTransport`, `ExpiringStore` and the `EntercomLog` channels |
 | `ui` | `Theme.swift`, `LoopUI.swift`, `ScreenScaffold.swift` | The Field Radio design system in Compose (spec §10): colour tokens (System / Light / Dark), Chakra Petch and Fragment Mono, spacing, and the shared components (plates, LCD, headers, scaffold, rockers, key grid, member plates, QR, camera overlays) |
 | `catalog` | — | Debug-only app showing every `ui` component in every state, light and dark, plus a static T1 Talk screen for comparing against the A6 boards |
 | `loop` | EntercomLoop | HKDF and AES-GCM helpers, `LoopCipher`, the loop model, invites v1/v2, loop config and loop end messages, pairing code, PBKDF2 secret, X25519 handshake and frames |
 
-Both are pure JVM code: no `android.*` imports (`./gradlew check` enforces it), so the host-JVM unit tests exercise exactly what ships. Crypto is JCA plus Tink for X25519 and Ed25519 (spec §4). The `ble`, `voice`, `listen` and `app` modules come in later milestones.
+`core` and `loop` are pure JVM code (`core` on `kotlinx-coroutines-core`): no `android.*` imports (`./gradlew check` enforces it), so the host-JVM unit tests exercise exactly what ships. Crypto is JCA plus Tink for X25519 and Ed25519 (spec §4). The `ble`, `voice`, `listen` and `app` modules come in later milestones.
 
 ## Tests
 
@@ -23,6 +23,14 @@ export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
 ```
 
 The suites read the golden vectors in `../fixtures/` (Gradle passes the path as the `entercom.fixtures` system property): every case must match byte for byte, rejections included. Each module also carries the Swift unit tests ported one for one.
+
+The messenger suites (`core`'s `MessengerTest`, `RelayTest`, `ReliableTest`, `HelloRetryTest`, `PropertyTest`, …) run on `kotlinx-coroutines-test` virtual time: every messenger, transport and the mesh simulator (`MeshSim`, in `core`'s test sources, sealing with the real `LoopCipher`) share one `StandardTestDispatcher`, so a relay wait or a two-minute hello back-off costs nothing and every run repeats exactly. `TestSupport.kt` has the rules: `runMeshTest` (stops every transport when the body ends), a foreground `mesh()` scope for run loops and recorders (never `backgroundScope`, whose work `advanceUntilIdle()` skips), `until { }` for waiting and `idle()` for "nothing left to happen".
+
+One test runs on a phone rather than the host: `PayloadVectorsDeviceTest` checks `payloads.json`'s trimming cases on Android's ICU-backed regex. Pair the phone for wireless debugging, `adb connect <ip>:<port>`, then:
+
+```bash
+./gradlew :core:connectedDebugAndroidTest   # report: core/build/reports/androidTests/connected/debug/index.html
+```
 
 ## Regenerating the golden vectors
 

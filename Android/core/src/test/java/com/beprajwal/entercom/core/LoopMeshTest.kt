@@ -161,7 +161,7 @@ class LoopMeshTest {
     /** The simulator's loop as its starter, node 1, holds it. */
     private fun starterLoop(): Loop {
         val pair = Ed25519Sign.KeyPair.newKeyPair()
-        val starter = LoopStarter(pair.publicKey, NodeId(1u), "N1", System.currentTimeMillis().toULong())
+        val starter = LoopStarter(pair.publicKey, NodeId(1u), "N1", wallNowMillis().toULong())
         return Loop(
             LoopId.of(ByteArray(16) { 0x1D })!!, MeshSim.loopKey,
             LoopConfig("SUNDAY RIDE", LoopTemplate.RIDE, 1u, NodeId(1u)), starter, pair.privateKey,

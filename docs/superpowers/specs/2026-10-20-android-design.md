@@ -53,9 +53,9 @@ All modules are `com.android.library` (the app is `com.android.application`) so 
 |---|---|
 | `actor Messenger` | `class Messenger` whose state is confined to one `CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))`; every public suspend entry point `withContext`s onto it |
 | `AsyncStream<TransportEvent>` (single consumer, finishes after `stop()`) | `Channel<TransportEvent>(UNLIMITED)` exposed as `ReceiveChannel`; closed by `stop()` |
-| `MessengerEvent` stream | `SharedFlow<MessengerEvent>` (replay 0, extra buffer, `DROP_OLDEST` never — suspend) |
-| Injectable `sleep`, `relayDelay`, clocks | Injectable `suspend (Duration) -> Unit` (default `delay`), `Random`, `Clock { monotonicMillis(); wallMillis() }`; tests use `runTest` + `StandardTestDispatcher`, whose virtual time replaces the Swift `VirtualScheduler` |
-| `nonisolated` lock-backed queries (`isVerified`, `isSolePath`) | `@Volatile` immutable snapshot maps written by the Messenger scope, read from any thread |
+| `MessengerEvent` stream | `ReceiveChannel<MessengerEvent>` (a `Channel(UNLIMITED)`, single consumer, closed when `run()` ends — Swift's stream finishes too and yields from synchronous code); the app wraps it with `receiveAsFlow()` if it wants a `Flow` |
+| Injectable `sleep`, `relayDelay`, clocks | No injectable sleeper: the messenger waits with plain `delay()` on its own dispatcher, and tests inject a `StandardTestDispatcher`, whose virtual time replaces the Swift `VirtualScheduler` (it fires the earliest wait only once nothing else is runnable). Clocks are lambdas, `monotonicSeconds: () -> Double` and `wallClockMillis: () -> Long` (as A1's `Roster`/`DedupCache` take seconds); `core`'s default monotonic clock is `System.nanoTime() / 1e9`, and `app` passes `SystemClock.elapsedRealtime()`. Durations are `Long` milliseconds (`delay`'s unit), relay delay and ACK jitter `() -> Long` |
+| `nonisolated` lock-backed queries (`isVerified`, `isSolePath`) | A `ReachabilityView` as in Swift: a lock-guarded copy written by the Messenger on every change, read from any thread; counters are `@Volatile`, `pendingTasks` an `AtomicInteger` |
 | `DispatchQueue("entercom.ble")` confining CoreBluetooth | One `HandlerThread("entercom.ble")` → `Handler`; every GATT / scan / advertise callback and every public call `post`s onto it. All BLE state lives on that thread |
 | `@MainActor` audio and playback classes | `Dispatchers.Main.immediate`; `AudioRecord` read loop on its own thread feeding the `InputRing` |
 | `Task` cancellation | structured `Job`s; a stopped transport cancels its scope |
@@ -191,6 +191,8 @@ Decided (user, 2026-10-20): build A8 on (1) first, as BETA — no model to ship,
 
 | File | Cases |
 |---|---|
+| `messenger.json` | every `Messenger` constant (ms and s as integers); `hops(ttl:)` for ttl 0…9, 200, 255; `helloRetryWaits` for 1 000, 20 and 5 000 ms; the relay rule on a preset sealed under the simulator's loop key with a fixed nonce: relayed (ttl 7), replayed (ttl 7 + flag) and capped-from-200 copies, all still opening |
+| `mesh-graphs.json` | the 41 graphs `PropertyTests` draws (30 sealed, 10 plaintext, 1 repeat), edges sorted, with each graph's seed and message count (504 over the sealed set), so the Kotlin property suite runs the same meshes |
 | `crc16.json` | `"123456789"` → 0x29B1, empty, 30 random headers |
 | `envelope.json` | the M1 golden sample; one envelope per type 1–7 with ttl 8, replayed flag, 0-byte and 65 535-byte payloads; `decodeHeader` on type 200; error cases tooShort / badCRC / unsupportedVersion / unknownType / lengthMismatch (both directions) |
 | `payloads.json` | text preset (plain, urgent, 16-byte UTF-8 boundary, 17-byte error, empty error); hello (ASCII, multibyte trimmed to 32, bound form); presence (new form 0 / 3 / 16 / 20 neighbours, bare form, bad count); ack (1, 32, 0 error, 33 error, length error); voice clip (3 packets, 0 packets, trailing-byte error) |
