@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- No Material: a bare window on the night chassis until Compose draws. -->
+    <style name="Theme.Catalog" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/surface_dark</item>
+    </style>
+</resources>
