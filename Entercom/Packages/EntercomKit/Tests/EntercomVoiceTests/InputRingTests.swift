@@ -78,4 +78,25 @@ import Testing
         #expect(clip.last == 31_999)
         #expect(ring.audioNow == Double(35_200) / 16_000)
     }
+
+    @Test func aMarkNeverReachesBeforeTheRunStart() {
+        let ring = InputRing(seconds: 2, preRollSeconds: 0.3, capSeconds: 1)
+        ring.append([Float](repeating: 9, count: 10_000))
+        ring.noteRunStart() // the engine restarted after a call
+        ring.append([Float](repeating: 1, count: 1_000))
+        #expect(ring.mark() == .init(start: 10_000, tappedAt: 11_000))
+        ring.append([Float](repeating: 1, count: 9_000))
+        // Long into the run: the full pre-roll again.
+        #expect(ring.mark() == .init(start: 15_200, tappedAt: 20_000))
+    }
+
+    @Test func piecesCarryTheirStartFrames() {
+        let ring = InputRing(seconds: 2, preRollSeconds: 0.1, capSeconds: 1)
+        ring.append((0..<3_200).map(Float.init))
+        let mark = ring.mark()
+        ring.append((3_200..<8_000).map(Float.init))
+        let pieces = ring.cutPieces(mark, skipAfterTap: 1_000)
+        #expect(pieces.map(\.start) == [1_600, 4_200])
+        #expect(pieces[1].samples.first == 4_200)
+    }
 }

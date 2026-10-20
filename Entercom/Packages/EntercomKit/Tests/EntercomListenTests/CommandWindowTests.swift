@@ -1,6 +1,7 @@
-import EntercomLoop
-import Testing
 @testable import EntercomListen
+import EntercomLoop
+import EntercomVoice
+import Testing
 
 private let ride = KeyMatcher(labels: LoopTemplate.ride.keys.map(\.label))
 private let trek = KeyMatcher(labels: LoopTemplate.trek.keys.map(\.label))

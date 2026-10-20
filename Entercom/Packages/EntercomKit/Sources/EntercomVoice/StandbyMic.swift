@@ -95,12 +95,23 @@ public final class StandbyMic {
         /// Media services were reset: wait for the app to re-apply the
         /// category (`resume(.mediaReset)`).
         case mediaReset
+        /// The plate's recorder has the input (standby wasn't live when PTT
+        /// was pressed): no retry may start a second engine under it.
+        case ptt
     }
 
     public private(set) var state: State = .off
     /// The clip being cut, if any.
     public private(set) var clip: InputRing.Mark?
     public let ring: InputRing
+    /// When our own speaker sounded during the clip, on the ring's clock,
+    /// cut out of it like a command window's clip (a hazard read out while
+    /// the rider talks is not sent back to the loop).
+    private var ownAudio = OwnAudioTimeline()
+    /// Polled every `ownAudioPoll` while a clip is cut, if set.
+    public var isOwnAudioPlaying: (() -> Bool)?
+    public var ownAudioPoll: Duration = .milliseconds(50)
+    private var ownAudioTask: Task<Void, Never>?
 
     private let input: any StandbyInput
     private let holds: StandbyHolds
@@ -149,20 +160,41 @@ public final class StandbyMic {
     /// Whether this holds an audio session hold.
     public var holdsSession: Bool { hold != nil }
 
-    /// A loop is on air with MIC STANDBY on (and WAKE off): run; otherwise stop.
-    public func setWanted(_ on: Bool) {
-        guard on != wanted || (on && Self.isFailed(state)) else { return }
+    /// A loop is on air with MIC STANDBY on (and WAKE off): run; otherwise
+    /// stop. With `retry` (the app is in the foreground) a standby that is
+    /// wanted but stopped — a failed start, or an interruption whose
+    /// `.ended` never came (iOS doesn't always send it) — is started again.
+    public func setWanted(_ on: Bool, retry: Bool = false) {
+        if on, wanted {
+            if retry { recover() }
+            return
+        }
+        guard on != wanted else { return }
         wanted = on
         if on {
             EntercomLog.standby.notice("standby wanted")
             startIfAllowed()
         } else {
             EntercomLog.standby.notice("standby off")
-            clip = nil
+            cancelClip()
+            interrupted = false
             input.stop()
             releaseHold()
             state = .off
         }
+    }
+
+    /// Wanted but stopped (failed, or still marked interrupted): try again
+    /// now — the app is in the foreground, or the session was just
+    /// re-activated, so any interruption is over. Pauses still hold it.
+    public func recover() {
+        guard wanted, !paused, Self.isFailed(state) || state == .interrupted else { return }
+        EntercomLog.standby.notice("standby recovering from \(String(describing: self.state), privacy: .public)")
+        if interrupted {
+            interrupted = false
+            holds.reactivate()
+        }
+        startIfAllowed()
     }
 
     /// Stops the engine for something else that needs the input; the hold
@@ -188,9 +220,10 @@ public final class StandbyMic {
     /// A call or Siri began: the system stopped the engine and deactivated
     /// the session. A clip being cut keeps what the ring got so far.
     public func interruptionBegan() {
-        guard !interrupted else { return }
+        // Latched only while wanted: a stale latch would keep a later
+        // standby from ever starting.
+        guard wanted, !interrupted else { return }
         interrupted = true
-        guard wanted else { return }
         input.stop()
         state = .interrupted
         EntercomLog.standby.notice("standby interrupted")
@@ -199,7 +232,7 @@ public final class StandbyMic {
     public func interruptionEnded() {
         guard interrupted else { return }
         interrupted = false
-        guard wanted else { return }
+        guard wanted, !paused else { return }
         holds.reactivate()
         EntercomLog.standby.notice("standby interruption ended")
         startIfAllowed()
@@ -221,8 +254,27 @@ public final class StandbyMic {
     public func beginClip() -> Bool {
         guard state == .running else { return false }
         clip = ring.mark()
+        ownAudio.reset()
+        if let isOwnAudioPlaying {
+            noteOwnAudio(playing: isOwnAudioPlaying())
+            let poll = ownAudioPoll
+            ownAudioTask?.cancel()
+            ownAudioTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: poll)
+                    guard let self, self.clip != nil, let check = self.isOwnAudioPlaying else { return }
+                    self.noteOwnAudio(playing: check())
+                }
+            }
+        }
         EntercomLog.standby.notice("standby clip begin at \(self.clip?.tappedAt ?? 0)")
         return true
+    }
+
+    /// Our own audio started or stopped now (on the ring's audio clock).
+    public func noteOwnAudio(playing: Bool) {
+        guard clip != nil else { return }
+        ownAudio.mark(playing: playing, at: ring.audioNow)
     }
 
     /// TALK tapped again (or the 10 s cap): the clip so far, or nil if none
@@ -231,12 +283,22 @@ public final class StandbyMic {
     public func endClip(skipAfterTap: Int = 0) -> [Float]? {
         guard let mark = clip else { return nil }
         clip = nil
-        let samples = ring.cut(mark, skipAfterTap: skipAfterTap)
+        ownAudioTask?.cancel()
+        ownAudioTask = nil
+        let samples = ring.cutPieces(mark, skipAfterTap: skipAfterTap).flatMap { piece in
+            ownAudio.removingOwnAudio(from: piece.samples, startingAt: Double(piece.start) / InputRing.sampleRate,
+                                      sampleRate: InputRing.sampleRate)
+        }
+        ownAudio.reset()
         EntercomLog.standby.notice("standby clip end: \(samples.count) frames")
         return samples
     }
 
-    public func cancelClip() { clip = nil }
+    public func cancelClip() {
+        clip = nil
+        ownAudioTask?.cancel()
+        ownAudioTask = nil
+    }
 
     // MARK: -
 
@@ -252,6 +314,7 @@ public final class StandbyMic {
         if let current = hold, !holds.isCurrent(current) { hold = nil }
         if hold == nil { hold = holds.acquire() }
         input.stop()
+        ring.noteRunStart()
         do {
             try input.start(feeding: ring) { [weak self] in self?.engineStopped() }
             state = .running

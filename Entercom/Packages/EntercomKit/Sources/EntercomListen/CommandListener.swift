@@ -1,3 +1,4 @@
+import EntercomVoice
 import Foundation
 
 /// What opened a command window.
