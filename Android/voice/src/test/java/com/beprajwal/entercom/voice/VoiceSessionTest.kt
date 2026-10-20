@@ -1,0 +1,104 @@
+package com.beprajwal.entercom.voice
+
+import com.beprajwal.entercom.core.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.test.*
+import org.junit.Assert.*
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class VoiceSessionTest {
+    private class Rig(val scope:TestScope) {
+        val output=FakeAudioOutput()
+        val errors=mutableListOf<String>()
+        val pending=ArrayDeque<CompletableDeferred<FloatArray>>()
+        var decodes=0
+        val codec=object:CodecPort {
+            override suspend fun encode(samples:FloatArray)=listOf(byteArrayOf(0x48))
+            override suspend fun decode(packets:List<ByteArray>):FloatArray {
+                decodes++;return if(pending.isEmpty())FloatArray(packets[0][1].toInt()) else pending.removeFirst().await()
+            }
+        }
+        val queue=PlaybackQueue(output)
+        var cuePlays=0
+        var onSentHook:()->Unit={}
+        var onCancelHook:()->Unit={}
+        val cues=EarconPlayer(object:EarconOutput {
+            override fun play(samples:FloatArray,onComplete:(PlaybackOutcome)->Unit){cuePlays++;onComplete(PlaybackOutcome.NaturalEnd)}
+            override fun stop(){}
+        })
+        var broadcasts=0;var failSend=false;val sent=mutableListOf<BroadcastResult>();var cancelled=0
+        val session=VoiceSession(scope,codec,queue,cues,{broadcasts++;if(failSend)error("transport");BroadcastResult(7u,0,0)},
+            {_,result->sent+=result;onSentHook()},errors::add,{cancelled++;onCancelHook()})
+        fun start(epoch:Long=1){session.startLoop(epoch,NodeId(1u))}
+        fun clip(n:Int=10,sender:ULong=2u,codec:UByte=1u,frame:UByte=20u)=receive(MessageType.VOICE_CLIP,VoiceClip(codec,frame,listOf(byteArrayOf(0x48,n.toByte()))).encoded(),sender)
+        fun preset(text:String,urgent:Boolean=false)=receive(MessageType.PRESET,TextPreset(text,urgent).payload)
+        fun receive(type:MessageType,payload:ByteArray,sender:ULong=2u){session.receive(Envelope(type,msgId=9u,senderId=NodeId(sender),timestampMillis=0u,payload=payload))}
+    }
+    @Test fun receivedClipDecodesAndOwnReplayedEnvelopeNeverPlays()=runTest {
+        val r=Rig(this);r.start();r.clip(sender=1u);runCurrent();assertEquals(0,r.decodes)
+        r.clip();runCurrent();assertEquals(listOf("clip10@0"),r.output.log);r.session.close()
+    }
+    @Test fun normalPresetWaitsForDecodeButUrgentBypassesBarrier()=runTest {
+        val r=Rig(this);val wait=CompletableDeferred<FloatArray>();r.pending+=wait;r.start();r.clip();runCurrent()
+        r.preset("REGROUP");r.preset("HAZARD",true)
+        assertEquals(listOf("say:Hazard"),r.output.log)
+        wait.complete(FloatArray(10));runCurrent();r.output.finishCurrent()
+        assertEquals("clip10@0",r.output.log.last());r.output.finishCurrent()
+        assertEquals("say:Regroup",r.output.log.last());r.session.close()
+    }
+    @Test fun singleDecodeWorkerKeepsClipOrder()=runTest {
+        val r=Rig(this);val wait=CompletableDeferred<FloatArray>();r.pending+=wait;r.start();r.clip(10);r.clip(20);runCurrent()
+        assertEquals(1,r.decodes);wait.complete(FloatArray(10));runCurrent();assertEquals(2,r.decodes)
+        r.output.finishCurrent();assertEquals("clip20@0",r.output.log.last());r.session.close()
+    }
+    @Test fun decodeFailureReleasesNormalPresetBarrier()=runTest {
+        val r=Rig(this);val wait=CompletableDeferred<FloatArray>();r.pending+=wait;r.start();r.clip();r.preset("REGROUP");runCurrent()
+        wait.completeExceptionally(IllegalStateException("bad clip"));runCurrent()
+        assertEquals(listOf("say:Regroup"),r.output.log);assertEquals(1,r.errors.size);r.session.close()
+    }
+    @Test fun oldLoopDecodeCannotPlayIntoReplacement()=runTest {
+        val r=Rig(this);val wait=CompletableDeferred<FloatArray>();r.pending+=wait;r.start();r.clip();runCurrent()
+        r.start(2);wait.complete(FloatArray(10));runCurrent();assertTrue(r.output.log.isEmpty());r.session.close()
+    }
+    @Test fun invalidFormatNeverReachesDecoder()=runTest {
+        val r=Rig(this);r.start();r.clip(codec=2u);r.clip(frame=40u);runCurrent()
+        assertEquals(0,r.decodes);assertEquals(2,r.errors.size);r.session.close()
+    }
+    @Test fun sendUsesActualBroadcastResultAndNeverLocalPlayback()=runTest {
+        val r=Rig(this);r.start();r.session.sendRecorded(1,listOf(byteArrayOf(0x48)));runCurrent()
+        assertEquals(listOf(BroadcastResult(7u,0,0)),r.sent);assertTrue(r.output.log.isEmpty());r.session.close()
+    }
+    @Test fun failedBroadcastHasNoSentSuccessAndOldEpochDoesNotSend()=runTest {
+        val r=Rig(this);r.start();r.failSend=true;r.session.sendRecorded(1,listOf(byteArrayOf(0x48)))
+        r.session.sendRecorded(0,listOf(byteArrayOf(0x48)));assertTrue(r.sent.isEmpty());assertEquals(1,r.broadcasts)
+        assertEquals(1,r.errors.size);r.session.close()
+    }
+    @Test fun pendingBoundDropsOldestAndUrgentStillAdmittedOnce()=runTest {
+        val r=Rig(this);val wait=CompletableDeferred<FloatArray>();r.pending+=wait;r.start();r.clip();runCurrent()
+        repeat(45){r.preset("REGROUP")};assertTrue(r.session.pendingCount<=40)
+        r.preset("HAZARD",true);assertEquals(1,r.output.log.count{it=="say:Hazard"})
+        wait.complete(FloatArray(10));runCurrent();assertTrue(r.session.pendingCount<=40);assertTrue(r.errors.isNotEmpty());r.session.close()
+    }
+    @Test fun stopCancelsRecorderFlushesAndIgnoresArrivals()=runTest {
+        val r=Rig(this);r.start();r.clip();runCurrent();r.session.stop();r.clip();runCurrent()
+        assertTrue(r.queue.isIdle);assertTrue(r.cancelled>0);assertEquals(1,r.decodes);r.session.close()
+    }
+    @Test fun sentCallbackSwitchCannotPlayOldSentCue()=runTest {
+        val r=Rig(this);r.start();r.onSentHook={r.start(2)}
+        r.session.sendRecorded(1,listOf(byteArrayOf(0x48)))
+        assertEquals(0,r.cuePlays);r.session.close()
+    }
+    @Test fun cancellationCallbackReplacementCannotHaveItsQueueFlushedByOldReset()=runTest {
+        val r=Rig(this);r.start();var once=true
+        r.onCancelHook={if(once){once=false;r.start(2);r.queue.enqueueClip(FloatArray(20))}}
+        r.session.stop();assertFalse(r.queue.isIdle);assertEquals("clip20@0",r.output.log.last());r.session.close()
+    }
+    @Test fun focusPauseCallbackReplacementCannotInterruptNewRecorder()=runTest {
+        val r=Rig(this);r.start();r.clip();runCurrent();var interrupted=0
+        r.output.onPause={r.output.onPause=null;r.start(2)}
+        r.session.focusChanged(FocusChange.LossTransient){interrupted++}
+        assertEquals(0,interrupted);r.session.close()
+    }
+
+}

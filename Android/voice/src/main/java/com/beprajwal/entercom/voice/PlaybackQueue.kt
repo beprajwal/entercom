@@ -4,9 +4,11 @@ package com.beprajwal.entercom.voice
 class PlaybackQueue(
     private val output: AudioOutput,
     private val onDiagnostic: (PlaybackOutcome) -> Unit = {},
+    private val maxPending: Int = 40,
 ) {
+    init { require(maxPending>0) }
     private sealed interface Item {
-        class Clip(val samples: FloatArray, var from: Int = 0) : Item
+        class Clip(val samples: FloatArray, var from: Int = 0, val protected: Boolean = false) : Item
         class Speech(val text: String) : Item
     }
     private val pending = mutableListOf<Item>()
@@ -32,7 +34,7 @@ class PlaybackQueue(
             if (clip != null) {
                 current = null
                 generation++ // Retire before pause can report cancellation, now or on a later owner turn.
-                val parked = Item.Clip(clip.samples, clip.from)
+                val parked = Item.Clip(clip.samples, clip.from, true)
                 // Reserve arrival order before a reentrant pause callback can enqueue another hazard.
                 pending.add(urgentAhead, Item.Speech(text))
                 pending.add(urgentAhead + 1, parked)
@@ -69,7 +71,7 @@ class PlaybackQueue(
         generation++
         when (old) {
             is Item.Clip -> {
-                val parked = Item.Clip(old.samples, old.from)
+                val parked = Item.Clip(old.samples, old.from, true)
                 pending.add(urgentAhead, parked)
                 parked.from = output.pauseClip().coerceIn(old.from, old.samples.size)
             }
@@ -88,7 +90,21 @@ class PlaybackQueue(
 
     private inline fun mutate(action: () -> Unit) {
         mutations++
-        try { action() } finally { mutations--; drive() }
+        try { action(); boundPending() } finally { mutations--; drive() }
+    }
+
+    /** Keep decoded PCM bounded while preserving current/resumable audio and queued hazards. */
+    private fun boundPending() {
+        var dropped=false
+        while(pending.size>maxPending || pending.sumOf { (it as? Item.Clip)?.samples?.size?.toLong() ?: 0L }>maxPending.toLong()*161280) {
+            var index=pending.indices.firstOrNull { it>=urgentAhead && (pending[it] as? Item.Clip)?.protected!=true }
+            if(index==null)index=pending.indices.lastOrNull { (pending[it] as? Item.Clip)?.protected!=true }
+            if(index==null)break
+            pending.removeAt(index)
+            if(index<urgentAhead)urgentAhead--
+            dropped=true
+        }
+        if(dropped)onDiagnostic(PlaybackOutcome.Failed("VOICE QUEUE FULL · PENDING AUDIO DROPPED"))
     }
 
     /** Iteration handles outputs that complete synchronously, without nested starts or idle callbacks. */
