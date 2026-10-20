@@ -196,6 +196,38 @@ final class FakeRadio: Transport, @unchecked Sendable {
         #expect(r.ble.sent.isEmpty)
     }
 
+    /// Equal priorities: the link up longest wins, and a radio that
+    /// re-raises its link goes to the back.
+    @Test func equalPrioritiesPreferTheLinkUpLongest() async throws {
+        let a = FakeRadio(), b = FakeRadio()
+        let composite = CompositeTransport([(a, priority: 1), (b, priority: 1)])
+        let events = EventRecorder(composite.events)
+        composite.start()
+        defer { composite.stop() }
+        let aLink = LinkID("a-9"), bLink = LinkID("b-9")
+        func flush(_ radio: FakeRadio, _ link: LinkID) async -> Bool {
+            let marker = Data(UUID().uuidString.utf8)
+            radio.deliver(marker, on: link)
+            return await events.wait { Self.frames($0).contains { $0.1 == marker } }
+        }
+        b.up(bLink, peer: Self.nine)
+        #expect(await flush(b, bLink))
+        a.up(aLink, peer: Self.nine)
+        #expect(await flush(a, aLink))
+        try await composite.send(Data([1]), to: Self.logical)
+        #expect(b.sent.map(\.link) == [bLink])
+        #expect(a.sent.isEmpty)
+
+        // b drops and comes back: a has been up longest now.
+        b.down(bLink)
+        b.up(bLink, peer: Self.nine)
+        #expect(await flush(b, bLink))
+        try await composite.send(Data([2]), to: Self.logical)
+        #expect(a.sent.map(\.link) == [aLink])
+        #expect(b.sent.count == 1)
+        #expect(Self.ups(await events.events).count == 1) // never a logical flap
+    }
+
     @Test func failedSendFailsOverToTheOtherRadioOnce() async throws {
         let r = Rig()
         #expect(await Self.upBoth(r))

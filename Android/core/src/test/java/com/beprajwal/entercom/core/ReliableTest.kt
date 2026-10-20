@@ -298,6 +298,24 @@ class ReliableTest {
         )
     }
 
+    /** Unsealed, the delivered envelope's payload is the app's own copy: changing it can't change what is stored and replayed. */
+    @Test
+    fun theDeliveredPayloadIsACopy() = runMeshTest {
+        val (t, m, rec) = scripted().let { Triple(it.t, it.m, it.rec) }
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        assertTrue(up(listOf(l1), t, m))
+        t.emit(TransportEvent.Frame(l1, frame(msgId = 940u, sender = 9u)))
+        assertTrue(until { received(rec.events).size == 1 })
+        received(rec.events).single().payload.fill(0x58)
+        assertTrue(idle(m) { t.emittedFrames })
+
+        assertTrue(upWithHello(l2, 7u, t, m))
+        assertTrue(idle(m) { t.emittedFrames })
+        val replayed = sent(t, l2, MessageType.PRESET).single()
+        assertTrue(replayed.payload.contentEquals(Presets.left.payload))
+    }
+
     @Test
     fun storedFrameWithTTLOneIsNotReplayed() = runMeshTest {
         val (t, m, rec) = scripted().let { Triple(it.t, it.m, it.rec) }

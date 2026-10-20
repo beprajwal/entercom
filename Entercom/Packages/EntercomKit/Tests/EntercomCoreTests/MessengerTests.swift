@@ -569,6 +569,19 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         #expect(!m.isSolePath(NodeID(7)))
     }
 
+    /// A presence from a node that isn't a direct neighbour never makes
+    /// another node look reachable around us.
+    @Test func aNonNeighbourPresenceNeverReachesTheSolePathView() async throws {
+        let (t, m) = await Self.coverageRig()
+        #expect(m.isSolePath(NodeID(3)))
+        // Node 7, heard via node 2 but not linked to us, lists node 3.
+        t.emit(.frame(Self.l2, try Self.presence(from: 7, msgId: 885, neighbours: [3])))
+        #expect(await idle(m) { t.emittedFrames })
+        #expect(await m.currentRoster.contains { $0.nodeId == NodeID(7) })
+        #expect(m.isSolePath(NodeID(3)))
+        #expect(m.isSolePath(NodeID(7)))
+    }
+
     /// Neighbours must learn quickly that we lost a link, or they would keep
     /// skipping that node on our behalf.
     @Test func linkDownSendsAPresenceWithoutThatNeighbour() async throws {

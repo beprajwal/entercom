@@ -1,6 +1,7 @@
 package com.beprajwal.entercom.core
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -81,13 +82,16 @@ class CompositeTransport(
      * Starts every member, entirely under [lock], so a concurrent [stop]
      * happens either before (nothing starts) or after (everything started is
      * stopped). Members' `start()` must not call back into the composite
-     * synchronously.
+     * synchronously, and must not block on another thread that calls into it
+     * ([linkCount], [send], [suspend] …): that thread would wait for [lock],
+     * which `start()` holds, and the two would deadlock.
      */
     override fun start() {
         lock.withLock {
             if (started || stopped) return
             started = true
-            val scope = CoroutineScope(SupervisorJob() + pumpContext).also { pumps = it }
+            val handler = CoroutineExceptionHandler { _, e -> EntercomLog.lifecycle.notice("composite: uncaught in a pump: $e") }
+            val scope = CoroutineScope(SupervisorJob() + pumpContext + handler).also { pumps = it }
             members.forEachIndexed { index, member ->
                 val channel = member.transport.events
                 scope.launch { for (event in channel) handle(event, index) }

@@ -2,9 +2,11 @@ package com.beprajwal.entercom.core
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -14,6 +16,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
@@ -179,7 +182,9 @@ class Messenger(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
 ) {
     private val job = SupervisorJob()
-    private val scope = CoroutineScope(job + dispatcher)
+    private val scope = CoroutineScope(
+        job + dispatcher + CoroutineExceptionHandler { _, e -> EntercomLog.messenger.notice("uncaught in a messenger task: $e") },
+    )
     private val out = Channel<MessengerEvent>(Channel.UNLIMITED)
 
     /** Single consumer; closed once `run()` ends. */
@@ -346,6 +351,11 @@ class Messenger(
      * Consumes transport events until the transport stops, then closes
      * [events]. Also drives the presence timer for exactly that long. Call
      * once, from a long-lived coroutine.
+     *
+     * To end it, stop the transport; never cancel the coroutine running
+     * `run()`. Stopping lets the loop drain what the radio already delivered
+     * and close [events]; cancelling it skips that, the way an iOS app never
+     * cancels `Messenger.run()` either.
      */
     suspend fun run() {
         withContext(dispatcher) {
@@ -366,7 +376,14 @@ class Messenger(
                 null
             }
             try {
-                for (event in transport.events) handle(event)
+                var drained = 0
+                for (event in transport.events) {
+                    handle(event)
+                    // A long burst of buffered events (a catch-up arriving) must
+                    // not starve the relays and ACKs it spawns: let them in
+                    // every so often, as Swift's actor hop on each event does.
+                    if (++drained % EVENTS_PER_YIELD == 0) yield()
+                }
             } finally {
                 stopped = true
                 timer?.cancel()
@@ -427,7 +444,13 @@ class Messenger(
      * of its tracking entry. Throws [EnvelopeEncodeException] for a payload
      * over [maxPayload].
      */
-    suspend fun broadcast(type: MessageType, payload: ByteArray): BroadcastResult = withContext(dispatcher) {
+    suspend fun broadcast(type: MessageType, payload: ByteArray): BroadcastResult =
+        // NonCancellable: a caller cancelled mid-send (a ViewModel going away)
+        // must not cut a frame off on the air or skip the holder bookkeeping;
+        // Swift's broadcast never cancels its sends either. (Not `scope.async`:
+        // once `run()` has ended that scope runs nothing, and a broadcast racing
+        // the stop would fail with a cancellation instead of "not delivered".)
+        withContext(dispatcher + NonCancellable) {
         // Counted like a spawned task while it sends.
         pending.incrementAndGet()
         try {
@@ -649,7 +672,9 @@ class Messenger(
             lowTTLFirstCopies.insert(raw.msgId, Waiting(true), now)
         }
 
-        val envelope = Envelope.from(raw.copy(payload = payload))
+        // Unsealed, `payload` is `raw`'s own array, which is stored and relayed:
+        // hand the app a copy it can't change them through.
+        val envelope = Envelope.from(raw.copy(payload = if (sealer == null) payload.copyOf() else payload))
         if (envelope == null) {
             // A type from a newer build: heard and relayed, never delivered,
             // and not a decode failure.
@@ -1130,9 +1155,9 @@ class Messenger(
         val now = monotonicSeconds()
         peerDroppedOurFrames(link, node, now)
         val previous = hellos[link]
-        // Not counted in `pendingTasks`: safe only because the retry task
-        // running this (counted) joins it below before it can finish.
-        val hello = scope.launch {
+        // Counted like every other hello task, so a retry task cancelled while
+        // it waits here can't leave an uncounted send behind.
+        val hello = counted {
             previous?.join()
             sendHello(link, recipient)
             if (linkGenerations[link] == generation) sendLinkPresence(link)
@@ -1422,6 +1447,9 @@ class Messenger(
         /** Sealed: ttl-1 first copies remembered, and for how long. */
         const val LOW_TTL_CAPACITY = 256
         const val LOW_TTL_MAX_AGE_SECONDS = 60.0
+
+        /** Transport events `run()` handles back to back before it lets spawned tasks run. */
+        internal const val EVENTS_PER_YIELD = 32
 
         private val rng = SecureRandom()
 

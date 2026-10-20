@@ -211,6 +211,39 @@ class CompositeTransportTest {
         assertTrue(r.ble.sent.isEmpty())
     }
 
+    /** Equal priorities: the link up longest wins, and a radio that re-raises its link goes to the back. */
+    @Test
+    fun equalPrioritiesPreferTheLinkUpLongest() = runMeshTest {
+        val a = FakeRadio()
+        val b = FakeRadio()
+        val composite = CompositeTransport(
+            listOf(CompositeTransport.Member(a, 1), CompositeTransport.Member(b, 1)),
+            pumpContext = StandardTestDispatcher(testScheduler),
+        )
+        val events = EventRecorder(mesh(), composite.events)
+        composite.start()
+        onTeardown { composite.stop() }
+        val aLink = LinkId("a-9")
+        val bLink = LinkId("b-9")
+        b.up(bLink, nine)
+        testScheduler.runCurrent()
+        a.up(aLink, nine)
+        testScheduler.runCurrent()
+        composite.send(byteArrayOf(1), logical)
+        assertEquals(listOf(bLink), b.sent.map { it.first })
+        assertTrue(a.sent.isEmpty())
+
+        // b drops and comes back: a has been up longest now.
+        b.down(bLink)
+        testScheduler.runCurrent()
+        b.up(bLink, nine)
+        testScheduler.runCurrent()
+        composite.send(byteArrayOf(2), logical)
+        assertEquals(listOf(aLink), a.sent.map { it.first })
+        assertEquals(1, b.sent.size)
+        assertEquals(1, linkUps(events.events).size) // never a logical flap
+    }
+
     @Test
     fun failedSendFailsOverToTheOtherRadioOnce() = runMeshTest {
         val r = Rig(this)
