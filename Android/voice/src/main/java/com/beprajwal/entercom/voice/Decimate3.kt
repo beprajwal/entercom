@@ -6,7 +6,7 @@ import kotlin.math.sin
 
 /** 48 kHz → 16 kHz: a normalized 31-tap Hamming-windowed sinc at 6.4 kHz. */
 object Decimate3 {
-    private val taps = DoubleArray(31) { i ->
+    internal val taps = DoubleArray(31) { i ->
         val x = i - 15
         val cutoff = 6_400.0 / 48_000
         val sinc = if (x == 0) 2 * cutoff else sin(2 * PI * cutoff * x) / (PI * x)
