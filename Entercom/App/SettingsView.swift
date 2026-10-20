@@ -92,12 +92,22 @@ struct SettingsView: View {
     }
 
     private var footer: some View {
-        VStack(spacing: 4) {
+        // One short line: version and node, then the credits link (44 pt).
+        HStack(spacing: 12) {
             Text("ENTERCOM \(Self.version) · NODE \(model.nodeId.description.suffix(4).uppercased())")
                 .font(Theme.machineFont(12))
                 .foregroundStyle(Theme.inkMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
             Button("SOUND CREDITS") { showCredits = true }
-                .buttonStyle(LinkButtonStyle())
+                .font(Theme.operatorFont(13))
+                .tracking(2)
+                .underline()
+                .foregroundStyle(Theme.ink)
+                .buttonStyle(.plain)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .frame(maxWidth: .infinity)
     }
