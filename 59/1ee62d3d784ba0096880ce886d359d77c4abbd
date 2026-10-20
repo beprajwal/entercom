@@ -1,0 +1,21 @@
+SPIKE-01-ble-throughput.md
+  s_cc7d6cfac4ebeb::t_70cc2397aa1c62 60-64,71-72,74-76
+spikes/AwareProbe/MeasureCore/Sources/MeasureCore/RunStats.swift
+  s_cc7d6cfac4ebeb::t_cee8c952cca523 37-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "591ee62d3d784ba0096880ce886d359d77c4abbd",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
