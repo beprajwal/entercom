@@ -29,8 +29,11 @@ import Foundation
 ///   another radio still reaches stays up without a flap — and its frames
 ///   are dropped, without waiting for the radio itself to notice it is in
 ///   the background (MPC can take a long time to report `.notConnected`).
-///   A `SuspendableTransport` member is also paused. `resume(member:)`
-///   resumes it and re-raises whatever links it still reports up.
+///   A `SuspendableTransport` member is also paused: it drops its links
+///   itself and raises them again after `resume(member:)`, so the
+///   composite forgets them (a queued `linkDown` can't be outrun by a
+///   re-raise). A plain member's links that are still up are re-raised on
+///   `resume(member:)`.
 ///
 /// Concurrency: one pump task per member consumes its events; all state is
 /// read and written only under `lock`, and logical events are yielded under
@@ -139,6 +142,12 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
             for key in nodeOf.keys.filter({ $0.member == index }) {
                 if let node = removeRouteLocked(key) { downIfEmptyLocked(node) }
             }
+            // A pausable radio tears its links down itself and raises them
+            // again on resume: forget them, so resume can't re-raise a link
+            // whose `linkDown` is still queued in its stream.
+            if members[index].transport is any SuspendableTransport {
+                for key in memberLinks.keys where key.member == index { memberLinks[key] = nil }
+            }
             return members[index].transport
         }
         guard let suspendedRadio else { return }
@@ -201,8 +210,13 @@ public final class CompositeTransport: Transport, @unchecked Sendable {
             switch event {
             case .linkUp(let info):
                 let key = Key(member: member, link: info.id)
+                if suspended.contains(member) {
+                    // A paused radio raising a link is a stale event; a
+                    // plain member's link is remembered for `resume`.
+                    if !(members[member].transport is any SuspendableTransport) { memberLinks[key] = info }
+                    return
+                }
                 memberLinks[key] = info
-                guard !suspended.contains(member) else { return }
                 upLocked(key, info)
             case .linkDown(let id):
                 let key = Key(member: member, link: id)
