@@ -1,0 +1,21 @@
+Android/loop/src/main/java/com/beprajwal/entercom/loop/LoopCipher.kt
+  s_cc7d6cfac4ebeb::t_d9c78869b413e0 1-132
+Android/loop/src/test/java/com/beprajwal/entercom/loop/LoopCipherTest.kt
+  s_cc7d6cfac4ebeb::t_f368340bec6b2c 1-210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b198026d26adf01aa01c5154072f5606c5d3d422",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
