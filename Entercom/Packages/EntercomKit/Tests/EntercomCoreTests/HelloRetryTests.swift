@@ -113,15 +113,67 @@ import EntercomLoop
         }
     }
 
-    @Test func aStrangerIsTriedTenTimesThenLeftAlone() async {
+    @Test func aStrangerIsTriedForTwoMinutesThenLeftAlone() async {
         // Node 2 is in another loop: its hellos never open for node 1, and
-        // 1's never for 2. Each side gives up after `helloAttempts`.
+        // 1's never for 2. Each side gives up after `helloGiveUp`: the 1 s
+        // round, then a few back-off resends.
         let sim = MeshSim(count: 2, sealer: { $0 == 1 ? MeshSim.loopSealer : LoopMeshTests.otherLoop })
         sim.connect(1, 2)
         #expect(await sim.idle())
-        #expect(await sim[1].messenger.helloRetries == Messenger.helloAttempts - 1)
-        #expect(sim.radio.transmissions.filter { $0.from == 1 && Self.isHello($0.frame) }.count == Messenger.helloAttempts)
+        let waits = Messenger.helloRetryWaits(interval: Messenger.helloRetryInterval)
+        #expect(waits.count == Messenger.helloAttempts - 1 + 6) // back-off: 2, 4, 8, 16, 30, 30 s
+        #expect(waits.reduce(.zero, +) <= Messenger.helloGiveUp)
+        #expect(await sim[1].messenger.helloRetries == waits.count)
+        #expect(sim.radio.transmissions.filter { $0.from == 1 && Self.isHello($0.frame) }.count == waits.count + 1)
         #expect(await sim[1].messenger.currentPeers.isEmpty)
+    }
+
+    @Test func aLinkWhoseHellosAreAllLostFor15sStillVerifiesBothSides() async {
+        // Every hello, both ways, is lost for the first 15 s — longer than
+        // the 1 s round (`helloAttempts`). The link stays up, so the back-off
+        // retries must still verify it on both sides afterwards.
+        let sim = MeshSim(count: 2)
+        let scheduler = sim.scheduler
+        sim.radio.dropFrames { _, _, frame in Self.isHello(frame) && scheduler.now <= .seconds(15) }
+        sim.connect(1, 2)
+        #expect(await sim.settle())
+        #expect(sim[1].messenger.isVerified(NodeID(2)))
+        #expect(sim[2].messenger.isVerified(NodeID(1)))
+        #expect(sim.scheduler.now > .seconds(15))
+        #expect(sim.scheduler.now <= .seconds(45))
+        #expect(await sim.idle()) // retries stop once verified and confirmed
+    }
+
+    @Test func aVerifiedButUnconfirmedLinkKeepsSayingHello() async {
+        // 2's hellos reach 1 (1 verifies 2 at once), but everything 1 sends
+        // 2 is lost for 15 s, so 2 never verifies 1 in the 1 s round. 2's
+        // back-off retries are answered by 1 once the path is clear.
+        let sim = MeshSim(count: 2)
+        let scheduler = sim.scheduler
+        sim.radio.dropFrames { from, to, _ in from == 1 && to == 2 && scheduler.now <= .seconds(15) }
+        sim.connect(1, 2)
+        #expect(await sim.settle())
+        #expect(sim[2].messenger.isVerified(NodeID(1)))
+        #expect(await sim.idle())
+    }
+
+    @Test func replayClaimsStayBoundedOnALinkThatNeverConfirms() async throws {
+        // 1 verifies 2 (2's hello arrives) but nothing 1 sends ever reaches
+        // 2: the link never confirms, and every reliable message 1 sends is
+        // claimed for it. The claims must not outgrow what can be replayed.
+        let sim = MeshSim(count: 2)
+        sim.radio.dropFrames { from, to, _ in from == 1 && to == 2 }
+        sim.connect(1, 2)
+        #expect(await eventually { sim[1].messenger.isVerified(NodeID(2)) })
+        sim.scheduler.hold() // no retry (and so no answer clearing claims) meanwhile
+        for i in 0 ..< 3 * Messenger.reliableCapacity {
+            _ = try await sim[1].messenger.broadcast(.preset, payload: Data("P\(i)".utf8))
+        }
+        let claims = await sim[1].messenger.replayClaimCount(on: SimTransport.link(to: 2))
+        sim.scheduler.release()
+        #expect(claims > 0)
+        #expect(claims <= Messenger.reliableCapacity)
+        sim.shutdown()
     }
 
     final class WeakBox: @unchecked Sendable {
