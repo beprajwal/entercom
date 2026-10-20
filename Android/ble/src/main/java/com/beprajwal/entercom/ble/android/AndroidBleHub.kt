@@ -368,7 +368,7 @@ class AndroidBleHub internal constructor(
                 if (scanCallback !== this) return@dispatch
                 safe(Unit) {
                     val uuids = result.scanRecord?.serviceUuids?.mapTo(mutableSetOf()) { it.uuid }.orEmpty()
-                    for (endpoint in scans.keys.toList()) if (endpoint.current() && (endpoint.definition.service in uuids || scanServices.size == 1)) {
+                    for (endpoint in scans.keys.toList()) if (endpoint.current() && (endpoint.definition.service in uuids || (uuids.isEmpty() && scanServices.size == 1 && endpoint.definition.service in scanServices))) {
                         endpoint.listener.onScanResult(result.device.address, result.rssi)
                     }
                 }
