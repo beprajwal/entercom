@@ -1,0 +1,21 @@
+.github/dependabot.yml
+  s_cc7d6cfac4ebeb::t_6eb58d7a19e02f 1-28
+.github/pull_request_template.md
+  s_cc7d6cfac4ebeb::t_5de8d83d23ab36 1-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "89f7288d010548c905b6b8c382a1d81841d46e4e",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
