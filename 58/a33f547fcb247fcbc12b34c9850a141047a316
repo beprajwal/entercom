@@ -1,0 +1,25 @@
+Android/loop/src/main/java/com/beprajwal/entercom/loop/Pairing.kt
+  s_cc7d6cfac4ebeb::t_395423ac314d55 1-240
+Android/loop/src/main/java/com/beprajwal/entercom/loop/PairingFrame.kt
+  s_cc7d6cfac4ebeb::t_1fdc38b1b4d2f0 1-55
+Android/loop/src/test/java/com/beprajwal/entercom/loop/PairingFrameTest.kt
+  s_cc7d6cfac4ebeb::t_46935abd138b95 1-50
+Android/loop/src/test/java/com/beprajwal/entercom/loop/PairingTest.kt
+  s_cc7d6cfac4ebeb::t_fdb9d749faa545 1-317
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "58a33f547fcb247fcbc12b34c9850a141047a316",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
