@@ -67,9 +67,9 @@ class TalkReducerTest {
 
     @Test fun transportAcceptanceDoesNotCountAsAckAndDeliveryRewritesTail() {
         val original = sent(label = "A · B", urgent = true)
-        assertEquals(LcdLine("12:03 YOU · A · B · ✓0/2", true), original.lines.single())
+        assertEquals(LcdLine("12:03 YOU · A · B · ✓0/2", true,"12:03 YOU, A · B, 0 of 2 members acknowledged"), original.lines.single())
         val updated = reduce(original, MessengerEvent.Delivery(10uL, 1, 3))
-        assertEquals(LcdLine("12:03 YOU · A · B · ✓1/3", true), updated.lines.single())
+        assertEquals(LcdLine("12:03 YOU · A · B · ✓1/3", true,"12:03 YOU, A, B, 1 of 3 members acknowledged"), updated.lines.single())
         assertEquals("12:03 YOU · A · B · ✓0/2", original.lines.single().text)
         assertEquals("12:03 YOU · A · B · NO MEMBERS", reduce(updated, MessengerEvent.Delivery(10uL, 0, 0)).lines.single().text)
         assertEquals("12:03 YOU · WAIT · NO MEMBERS", sent(attempted = 0, delivered = 0).lines.single().text)
@@ -114,4 +114,11 @@ class TalkReducerTest {
         assertEquals("06:42 abcd · WAIT", custom.reduce(TalkState(), received(), wall, us).lines.single().text)
         assertEquals("06:42 YOU · WAIT · ✓0/1", custom.sent(TalkState(), BroadcastResult(10uL, 1, 1), "WAIT", false, wall).lines.single().text)
     }
+    @Test fun voiceFailureAppearsAsDiagnosticWithoutSentDeliveryProgress() {
+        val reducer=TalkReducer({"12:00"})
+        val state=reducer.diagnostic(TalkState(),"VOICE DECODE FAILED",0)
+        assertEquals("12:00 VOICE DECODE FAILED",state.lines.single().text)
+        assertTrue(state.sent.isEmpty())
+    }
+
 }
