@@ -1,0 +1,43 @@
+Android/app/src/main/java/com/beprajwal/entercom/JoinScreen.kt
+  s_71473cd8bef31b::t_e89df615e51fe5 1-33
+Android/app/src/main/java/com/beprajwal/entercom/MainActivity.kt
+  s_71473cd8bef31b::t_e06ea9f9e81279 3-10,12-27,29-168
+Android/app/src/main/java/com/beprajwal/entercom/PresetSpeaker.kt
+  s_71473cd8bef31b::t_13eb7cf626b3ac 1-68
+Android/app/src/main/java/com/beprajwal/entercom/TalkScreen.kt
+  s_71473cd8bef31b::t_56c5bd947802d4 1-41
+Android/app/src/test/java/com/beprajwal/entercom/MainActivityTest.kt
+  s_71473cd8bef31b::t_327868882a39a9 1-31
+Android/app/src/test/java/com/beprajwal/entercom/PresetSpeakerTest.kt
+  s_71473cd8bef31b::t_0099ba6510287b 1-41
+Android/catalog/src/main/java/com/beprajwal/entercom/catalog/Pages.kt
+  s_71473cd8bef31b::t_7f90d67a7d378e 366
+Android/ui/src/main/java/com/beprajwal/entercom/ui/Members.kt
+  s_71473cd8bef31b::t_8e42fe1c0e5d02 94
+Android/ui/src/main/java/com/beprajwal/entercom/ui/Plates.kt
+  s_71473cd8bef31b::t_f6e41d7ff906a5 279
+Android/ui/src/main/java/com/beprajwal/entercom/ui/Theme.kt
+  s_71473cd8bef31b::t_f67702de2a38a2 30
+Android/ui/src/test/java/com/beprajwal/entercom/ui/ComponentBehaviourTest.kt
+  s_71473cd8bef31b::t_4697a19b66b59e 87,128
+Android/ui/src/test/java/com/beprajwal/entercom/ui/PttPlateTest.kt
+  s_71473cd8bef31b::t_739200ff06cecb 118
+Entercom/App/TalkView.swift
+  s_71473cd8bef31b::t_89eb756e3676f3 120,301
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "272afb10403059433085da9cd86810c8fd1a7e78",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
