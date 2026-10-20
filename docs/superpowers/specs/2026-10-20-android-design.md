@@ -271,11 +271,11 @@ Android equivalents — simpler, because focus and ducking are per request, not 
 ## 8. Pairing over BLE on Android
 
 Same protocol, both roles, over `BlePairingRadio`:
-- **Inviter** (L3 shows QR + code): a second `BluetoothGattServer` service (`E5C0DE02-0101-…`) in the same server as the loop service, ADVERT read answers `nonce · pairingTag`, RX notify / TX write, chunked; a joiner subscribing to RX is a link. The pairing service is added to the same advertisement only if it fits (two 128-bit UUIDs don't fit a 31-byte legacy advert) → **advertise the pairing service UUID in the scan response** instead; iOS joiners scan by the pairing UUID and iOS reports scan-response UUIDs. Verified in A4 on device (risk: the Unisoc advertiser's scan-response support).
+- **Inviter** (L3 shows QR + code): a second `BluetoothGattServer` service (`E5C0DE02-0101-…`) in the same server as the loop service, ADVERT read answers `nonce · pairingTag`, RX notify / TX write, chunked; a joiner subscribing to RX is a link. The pairing service is added to the same advertisement only if it fits (two 128-bit UUIDs don't fit a 31-byte legacy advert) → **advertise the pairing service UUID in the scan response** instead; iOS joiners scan by the pairing UUID and iOS reports scan-response UUIDs. Host-tested shared advertisement planning is implemented; actual Unisoc scan-response discovery beside live loop traffic remains A4 Task 15 device evidence.
 - **Joiner** (L4 typed code): scan for the pairing UUID, connect to each phone found, read ADVERT (`ProbeLog` 15 s), disconnect; derive Kc per nonce off the main thread; `connect(to:)` the match, subscribe, PAIR1 → PAIR2 → L4 confirm → PAIR3. Guest state machine ported verbatim.
-- **QR join:** CameraX `ImageAnalysis` + ZXing `core` `MultiFormatReader` (offline, no GMS); the `entercom://join/` URL opens the app from A3 (paste-invite debug join) and also from any camera app via an intent-filter (scheme `entercom`, host `join`). Paste / type the invite text is also offered (the Mac path).
+- **QR join:** CameraX `ImageAnalysis` + ZXing `core` `QRCodeReader` (offline, no GMS); the `entercom://join/` URL opens the confirmation flow from in-app paste or any camera app via an intent-filter (scheme `entercom`, host `join`). Paste / type the invite text is also offered (the Mac path).
 - **QR show:** ZXing `QRCodeWriter`, EC level M, rendered on the paper plate.
-- Both pairing roles run beside the loop's `BleTransport` on the same GATT server and the same `entercom.ble` thread; a joiner has no loop yet, so only the pairing radio runs.
+- Both pairing roles share a process-owned physical GATT server, advertiser and scanner with the loop transport. Platform work is serialized on the hub's BLE executor; endpoint callbacks recheck session generations when delivered to loop/pairing lanes. Pairing can run while another saved loop remains on air; confirmation persists membership before replacing that runtime. Releasing a pairing lease never shuts down the loop lease.
 
 ## 9. Lock-screen and hands-off surfaces (Android-native)
 
@@ -325,7 +325,7 @@ Run at the end of A3 and again at A5/A7; bench at 1 m unless noted.
 4. **Store-and-forward** (A3): quit the app on the realme, send two presets from A, reopen → both spoken, A's lines go to `✓`.
 5. **Foreign loop** (A3): a fourth device in another loop takes no link (`ForeignPeers`), realme logs the ban.
 6. **Locked iPhone** (A3): lock the iPhone whose node ID is higher than the realme's; the pair links within 35 s (lonely fallback), presets flow; repeat with the lower-ID iPhone (links at once). Lock the realme (screen off, FGS on): same.
-7. **Pairing by code** (A4): realme shows the code, iPhone types it → joins; iPhone shows the code, realme types it → joins; wrong code five times → locked; a decoy phone showing another code is skipped.
+7. **Pairing by code** (A4): realme shows the code, iPhone types it → joins; iPhone shows the code, realme types it → joins; five valid PAIR1 disclosures without confirmation exhaust the host quota → locked; unrelated wrong codes fail tag matching and do not charge that quota; a decoy phone showing another code is skipped.
 8. **Pairing by QR** (A4): realme scans the iPhone's QR; iPhone scans the realme's.
 9. **Config edit** (A4): EDIT KEYS on the realme updates the iPhone and the Mac; and the reverse.
 10. **End / leave** (A4): the starter (iPhone) ends → realme shows LP4, key gone; the realme as starter ends → iPhones show LP4; a forged end from a member is ignored everywhere.
@@ -344,7 +344,7 @@ Each produces a working, testable increment, its own PR(s), and a GitHub issue u
 | A1 (#69) | **Core codecs + crypto + golden vectors** | `Android/` Gradle project; `core` (bytes, CRC, envelope, payloads, dedup, roster, loop tags, sealer interface, transport interfaces, loopback) and `loop` (HKDF, LoopCipher, loop model, invites, config/end messages, pairing code/secret/crypto/inviter/joiner/frames); Swift `FixtureWriter` + `fixtures/*.json`; Kotlin suites consume them | `swift test` and `./gradlew test` green on the Mac; every fixture file has a Kotlin consumer |
 | A2 (#70) | **Messenger + mesh simulator** | `Messenger`, `CompositeTransport`, `MeshSim` on virtual time; relay / reliable / freshness / sealing / property / loop-mesh / composite suites ported | the ported suites pass with the same bounds as Swift (full mesh of 6 = 5 transmissions, ring = 6, tail = 4; ACK bounds; 504-message property test) |
 | A3 (#71) | **BLE transport + first interop** | `ble` module (`BleTransport`, chunker, link rules, selector, foreign peers), `OnAirService` skeleton, a debug Talk screen (presets only, paste-invite join, roster, LCD); `MediaCodec` Opus spike on the realme: `opus.json` decoded, `opus-android.json` produced and checked on the Mac | Merge gate: host tests, lint/import guard, app and device-test APK builds, Swift tests and fixture drift checks pass. Device completion is separate: interop items 1–6 pass with measured results; it does not block merging or A4/A5. |
-| A4 (#72) | **Loops: pairing, library, screens** | `BlePairingRadio`, host/guest, QR show/scan, `LoopStore` over Keystore, `LoopLibrary`; screens L1–L5, LP1–LP5, K1 (after boards) | interop 7–10 pass |
+| A4 (#72) | **Loops: pairing, library, screens** | `BlePairingRadio`, host/guest, QR show/scan, `LoopStore` over Keystore, `LoopLibrary`; screens L1–L5, LP1–LP5, K1 (after boards) | Host merge gate: JVM suites, lint/import guards, app/instrumentation APK builds, Swift regressions and fixture drift pass. Device signoff: measured interop 7–10 plus persistence/shared-advertiser/lock probes in A4 Task 15; pending device evidence does not block merge or A5–A8. |
 | A5 (#73) | **Voice** | `voice` module: `MediaCodec` Opus (CSD handling, 48 → 16 kHz, TOC check, decode-only path + `VOICE SEND UNSUPPORTED`), `InputRing` + `AudioRecord` feeder, `PlaybackQueue`, `AudioTrack` output, TTS, earcons, audio focus; T1 hold-to-talk | interop 11 passes; `opus.json` (instrumentation) and `earcons.json` consumed; `opus-android.json` passes on the Mac |
 | A6 (#74) | **Full UI** | Compose theme, all boards implemented (T1 complete, S1, P1, I1), System/Light/Dark, copy parity | screen-by-screen review against the boards on the realme |
 | A7 (#75) | **Background, notification, tiles, earbud** | FGS types, wake lock + exemption, Doze test, realme checklist, N1, Q1/Q2, `MediaSession`, `LockedTalkState` port | interop 12–14 pass; 1 h locked at 4 bars |
@@ -404,3 +404,8 @@ cd Android && ./gradlew test                                          # JVM unit
 ./gradlew :voice:connectedDebugAndroidTest                            # Opus fixtures on the realme (A3/A5)
 ./gradlew :app:installDebug && adb shell am start -n com.beprajwal.entercom/.MainActivity
 ```
+
+
+### A4 end-confirmation copy follow-up for Apple
+
+Android LP3 now states the actual delivery scope: phones that hear the signed ending delete their key; this phone stays on air for 30 seconds; phones out of range may still keep the loop. Keep this honest wording in the corresponding Apple confirmation in a follow-up. A4 does not change the Swift implementation or claim universal key deletion. Android keeps a visible KEY NOT DELETED storage-recovery error until a complete save succeeds.
