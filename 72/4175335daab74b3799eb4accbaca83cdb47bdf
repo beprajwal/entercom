@@ -1,0 +1,31 @@
+Android/app/build.gradle.kts
+  s_71473cd8bef31b::t_ea5d58929ab411 16,59-61
+Android/app/src/androidTest/java/com/beprajwal/entercom/app/storage/LoopStoreDeviceTest.kt
+  s_71473cd8bef31b::t_07d3e187b3a482 1-67
+Android/app/src/main/java/com/beprajwal/entercom/app/storage/AndroidLoopStore.kt
+  s_71473cd8bef31b::t_1d04d4d3d61f38 1-12
+Android/app/src/main/java/com/beprajwal/entercom/app/storage/KeystoreLoopKeys.kt
+  s_71473cd8bef31b::t_cedbac82c84fac 1-166
+Android/app/src/test/java/com/beprajwal/entercom/app/storage/KeystoreLoopKeysTest.kt
+  s_71473cd8bef31b::t_40e0e6a11c9580 1-133
+docs/superpowers/plans/2026-10-20-android-a4.md
+  s_71473cd8bef31b::t_d85b2b2a521c8d 88-92,98-102,108-114,120-124,164-168,329-341
+docs/superpowers/specs/2026-10-20-android-design.md
+  s_71473cd8bef31b::t_1d36a766ac790d 227-230
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "724175335daab74b3799eb4accbaca83cdb47bdf",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
