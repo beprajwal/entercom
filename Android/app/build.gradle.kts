@@ -1,0 +1,46 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "com.beprajwal.entercom"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.beprajwal.entercom"
+        minSdk = 33
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures { compose = true }
+    testOptions { unitTests.isIncludeAndroidResources = true }
+
+    lint {
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "OldTargetApi")
+        warningsAsErrors = true
+    }
+}
+
+kotlin {
+    compilerOptions { allWarningsAsErrors.set(true) }
+}
+
+dependencies {
+    implementation(project(":ui"))
+    implementation(project(":core"))
+    implementation(project(":loop"))
+    implementation(project(":ble"))
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.15.1")
+}

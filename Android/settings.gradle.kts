@@ -21,3 +21,6 @@ include(":ui", ":catalog")
 
 // Platform Opus codec and pure signal helpers (A3).
 include(":voice")
+
+// The installable Entercom app (A3).
+include(":app")
