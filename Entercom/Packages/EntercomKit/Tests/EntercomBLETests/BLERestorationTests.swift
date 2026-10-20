@@ -32,10 +32,17 @@ import Testing
         #expect(BLERestoration.peripheralIdentifier == "com.beprajwal.entercom.peripheral")
     }
 
-    @Test func connectsOlderThanTheTimeoutAreStale() {
-        let started: [Int: TimeInterval] = [1: 100, 2: 95, 3: 89.9, 4: 50]
-        #expect(BLERestoration.staleConnects(started, now: 100) == [3, 4])
-        #expect(BLERestoration.staleConnects(started, now: 100, timeout: 4) == [2, 3, 4])
-        #expect(BLERestoration.staleConnects([Int: TimeInterval](), now: 100).isEmpty)
+    @Test func onlyStuckOrRestoredConnectsTimeOut() {
+        typealias P = BLERestoration.PendingConnect
+        let pending: [Int: P] = [
+            1: P(started: 100, connected: true, restored: false),   // young
+            2: P(started: 95, connected: true, restored: false),
+            3: P(started: 89.9, connected: true, restored: false),  // stuck mid-GATT
+            4: P(started: 50, connected: false, restored: true),    // restored, never came
+            5: P(started: 0, connected: false, restored: false),    // pending, out of range: armed
+        ]
+        #expect(BLERestoration.staleConnects(pending, now: 100) == [3, 4])
+        #expect(BLERestoration.staleConnects(pending, now: 100, timeout: 4) == [2, 3, 4])
+        #expect(BLERestoration.staleConnects([Int: P](), now: 100).isEmpty)
     }
 }
