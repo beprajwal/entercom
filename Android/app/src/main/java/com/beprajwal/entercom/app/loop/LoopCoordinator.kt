@@ -61,6 +61,7 @@ class LoopCoordinator(
     private val mutable = MutableStateFlow(LoopState())
     val state: StateFlow<LoopState> = mutable.asStateFlow()
     private val commands = Mutex()
+    private val origins = ArrayDeque<LoopRoute>()
     private var runtimeRunning = false
     private var runningLoopId: LoopId? = null
     private val namesByNode = linkedMapOf<NodeId, String>()
@@ -127,12 +128,30 @@ class LoopCoordinator(
     }
 
     suspend fun openStart(like: LoopId? = null) = command {
+        if (mutable.value.route != LoopRoute.Start) origins.addLast(mutable.value.route)
         val past = like?.let { id -> mutable.value.library.past.firstOrNull { it.loopId == id } }
         val draft = past?.template?.let { StartDraft(past.name, it) }
         mutable.value = mutable.value.copy(route = LoopRoute.Start, error = uiError(null), startDraft = draft)
     }
 
     suspend fun navigate(route: LoopRoute) = command { mutable.value = mutable.value.copy(route = route, error = uiError(null)) }
+
+    /** UI history stays with the service, never a Bundle or a secret-bearing navigation argument. */
+    suspend fun openRoute(route: LoopRoute) = command {
+        val next = route.validated(mutable.value.library)
+        if (next != mutable.value.route) origins.addLast(mutable.value.route)
+        mutable.value = mutable.value.copy(route = next, error = uiError(null))
+    }
+    suspend fun back() = command {
+        val current = mutable.value.route
+        var next: LoopRoute? = null
+        while (origins.isNotEmpty() && next == null) {
+            val candidate = origins.removeLast()
+            if (candidate != current && candidate.validated(mutable.value.library) == candidate) next = candidate
+        }
+        mutable.value = mutable.value.copy(route = next ?: if (mutable.value.library.active != null) LoopRoute.Talk else LoopRoute.NoLoop,
+            error = uiError(null), startDraft = null)
+    }
 
     suspend fun removePast(id: LoopId): Boolean = command {
         commit(mutable.value.library.removePast(id), "COULDN'T REMOVE HISTORY · STORAGE ERROR")
