@@ -1,0 +1,19 @@
+docs/superpowers/plans/2026-10-20-android-a1.md
+  s_cc7d6cfac4ebeb::t_82bb34db22126a 174-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4216d0a6602fdb44a1c5b753bdf2a9ac39f6abb7",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
