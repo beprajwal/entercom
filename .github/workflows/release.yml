@@ -1,5 +1,14 @@
 # Release on a v* tag (make release VERSION=x.y.z pushes one).
 #
+# MANUAL ONLY FOR NOW: Actions billing on this account blocks every job, so
+# the tag trigger is switched off to avoid failing runs. To release, push the
+# tag and run the workflow on it: `gh workflow run release.yml --ref v1.2.0`
+# (a run on a v* tag publishes; on a branch it is a dry run). To re-enable
+# once Actions billing works, restore this trigger above workflow_dispatch:
+#
+#   push:
+#     tags: ["v*"]
+#
 #   Android  signed release APK (keystore from the ANDROID_* secrets), sideload with adb
 #   macOS    ad-hoc signed Entercom.app zip (no paid Apple account: no Developer ID, no notarization)
 #   iOS      no IPA (unsignable without a paid account): the notes say how to build from source
@@ -13,12 +22,10 @@
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       version:
-        description: Version for the dry run (nothing is published)
+        description: Version for a dry run from a branch (ignored when run on a v* tag, which publishes)
         required: true
         default: 0.0.0
 
@@ -56,13 +63,14 @@ jobs:
       - name: Version
         id: version
         env:
-          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_VERSION: ${{ inputs.version }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT" == push ]]; then
+          # A run on a v* tag (pushed, or dispatched with --ref vX.Y.Z) publishes.
+          if [[ "$REF" == refs/tags/v* ]]; then
             tag="$REF_NAME"; version="${tag#v}"; publish=true
           else
             version="$INPUT_VERSION"; tag="v$version"; publish=false
