@@ -50,6 +50,60 @@ Not yet run: iPhone-as-central while locked (Send test needs a tap, so it needs 
 
 For iOS↔Apple-peer, BLE GATT clears every throughput/latency/discovery bar by 10×+ margins, including with the iPhone locked — the backgrounded-peripheral make-or-break holds. Headroom is large enough that Codec2 3200 needs no downgrade. **Proceed toward the mesh layer on the iOS side**, but the primary question (iOS↔Android) remains open until Android hardware exists; iOS↔Android is where MTU and connection-interval limits will actually bite.
 
+## Results — Android (SPIKE-01b, 2026-10-20)
+
+Android probe: `spikes/BLEProbeAndroid` (Kotlin, package `com.beprajwal.bleprobe`), same GATT contract, chunk format, terminator and CSV as BLEProbe/blepeer. Android device: realme C51 (RMX3830), Android 15, Unisoc T612. Bench at ~1 m, 180 B chunks, 5 ms gap for SEND TEST. Android central requests MTU 517, `CONNECTION_PRIORITY_HIGH` and 2M PHY; Android↔Mac negotiated **ATT MTU 517 (512 B payload), 2M PHY** both ways.
+
+| Metric | Android↔Mac | iOS↔Android | Verdict (Android↔Mac) |
+|---|---|---|---|
+| Throughput, Mac central → Android peripheral (TX write-without-response) | 160–178 kbps, 0% loss (3 × 500)† | iPhone central → Android: UNTESTED | **Pass** |
+| Throughput, Android peripheral → Mac central (RX notify) | 159–179 kbps, 0% loss (4 × 500) | Android → iPhone central: UNTESTED | **Pass** |
+| Throughput, Android central → peripheral (TX write-without-response) | UNTESTED (blocked, see below) | Android central → iPhone: UNTESTED | — |
+| 1.5 KB blob (9×180 B, no gap) | Mac→Android 9/9, ≤ 0.18–0.27 s*; Android→Mac 9/9, ~0.07–0.09 s‡ | UNTESTED | **Pass** |
+| Text message (1×100 B) | Mac→Android 1/1, ≤ 0.15–0.18 s* | UNTESTED | **Pass** |
+| Discovery→connected, foreground (Mac central finds Android) | 1.7–2.6 s | iPhone finds Android: UNTESTED; Android finds iPhone: UNTESTED | **Pass** |
+| Discovery / throughput, iPhone screen locked | n/a | UNTESTED | — |
+| Discovery / throughput, Android screen locked (foreground service keeps the link) | UNTESTED | UNTESTED | — |
+| Range / walk-away, reconnect unaided | UNTESTED | UNTESTED | — |
+
+\* Same upper bound as the iOS↔Mac table: the receiver's clock starts on the CTRL write and blepeer sleeps 150 ms before the first chunk. The Android sender waits for the CTRL write response instead of sleeping, so Android-as-sender blob/text numbers will read lower than iOS/Mac-as-sender ones for the same air time.
+† A first run at 79 kbps was excluded: the Android side was sending notifications at the same time (auto mode on), so the link carried both directions.
+‡ Notify direction: the receiver (central) starts its clock on the first chunk, so this excludes the first chunk's air time.
+
+**Android central → Mac peripheral could not be measured.** The Entercom Mac app was running and advertising its own service (`E5C0DE02-…`). macOS put that UUID in the advert as an incomplete list and dropped blepeer's `E5C0DE01-…`, so the Android scan never saw the probe. Rerun with the Entercom Mac app quit. Expect the same problem on a backgrounded iPhone: iOS moves service UUIDs into the Apple "overflow area" when the app is not foreground, and Android's service-UUID scan filter can't match it. **Android central + locked iPhone peripheral is the pairing most likely to fail**, so test it on purpose.
+
+Latency column in the Android CSV is 0: cross-device clocks are unsynced (the same caveat as above).
+
+### Device test script: iPhone ↔ realme
+
+Both apps show one screen. On iOS, the iPhone app is **BLEProbe**: pick a role, then press **Start**. On Android, the realme app is **BLEProbe**: press **PERIPHERAL** or **CENTRAL**, and **STOP** to switch roles. Data always flows central → peripheral on TX. The Android app can also send as peripheral (notify on RX); the iPhone peripheral cannot send. Keep **Auto** unticked on the realme for the bench runs; it fires a SEND TEST every 10 s and would mix both directions.
+
+Bench, 1 m, both screens on:
+
+1. **iPhone central → Android peripheral.** realme: STOP, then PERIPHERAL. iPhone: Central (sender), then Start. Wait for "connected" on both. Write down the iPhone's "MTU … · Xs to connect".
+   iPhone: tap **Send test** (500 × 180) three times, ~10 s apart. Then tap **Blob 1.5 KB** twice and **Text 100 B** twice.
+   Read the realme's "last run" line (recv/expected · loss · kbps · seconds).
+2. **Android peripheral → iPhone central (notify).** Same connection. On the realme, tap SEND TEST twice, then BLOB and TEXT. Read the iPhone's "recv … · loss … · kbps" line.
+3. **Android central → iPhone peripheral.** realme: STOP. iPhone: kill and reopen the app, choose Peripheral (receiver), then Start. realme: CENTRAL. Wait for "connected"; note "Xs to connect" on the realme.
+   realme: tap SEND TEST three times, then BLOB twice and TEXT twice. Read the iPhone's line.
+
+Locked:
+
+4. Repeat step 3, but lock the iPhone before pressing CENTRAL on the realme. If the realme never connects within 90 s, that's the iOS overflow-area limitation: record it as a fail and the most important finding.
+   If it does connect, tick **Auto** on the realme. The iPhone stays locked and keeps receiving a 500-chunk run every 10 s. Unlock after a minute and read the iPhone's last run.
+5. Repeat step 1 with the realme locked (power button) and **Auto** ticked. The realme peripheral keeps notifying the iPhone every 10 s. Read the iPhone's numbers.
+
+Walk-away (Auto ticked on whichever side is sending):
+
+6. Leave one phone on a table. Walk the other away outdoors with line of sight. Note the live kbps every ~10 m until it reads 0 and the state shows "disconnected". Then walk back and note the distance where "connected" returns without touching either app.
+
+Collect the numbers:
+
+- realme: `adb -s <device> pull /sdcard/Android/data/com.beprajwal.bleprobe/files/bleprobe.csv`, plus `adb logcat -s BLEProbe` for the event log (every closed run is also logged as `CSV …`).
+- iPhone: Export → share the CSV.
+
+The `run…-mtuN` label carries the negotiated max write/notify payload (ATT MTU − 3, capped at 512) on both platforms.
+
 ## Test matrix
 
 Pairings: iPhone↔Android (primary), Android↔Android and iPhone↔iPhone (baselines).
