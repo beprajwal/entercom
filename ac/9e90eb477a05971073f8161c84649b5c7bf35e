@@ -1,0 +1,27 @@
+Android/app/src/main/java/com/beprajwal/entercom/locked/ControlState.kt
+  s_71473cd8bef31b::t_0b33f645890aa3 1-60
+Android/app/src/main/java/com/beprajwal/entercom/locked/LockedTalkState.kt
+  s_71473cd8bef31b::t_f2bd4ad6f30ccb 1-146
+Android/app/src/main/java/com/beprajwal/entercom/locked/LockedTypes.kt
+  s_71473cd8bef31b::t_0873d1dff9157f 1-55
+Android/app/src/test/java/com/beprajwal/entercom/locked/ControlStateTest.kt
+  s_71473cd8bef31b::t_872517723e8930 1-62
+Android/app/src/test/java/com/beprajwal/entercom/locked/LockedTalkStateTest.kt
+  s_71473cd8bef31b::t_9b3d6e2f1aa8c7 1-162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ac9e90eb477a05971073f8161c84649b5c7bf35e",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
