@@ -98,25 +98,39 @@ final class FakeHolds {
 
     @Test func pausedForAnotherInputKeepsTheHold() {
         mic.setWanted(true)
-        mic.pause()
+        mic.pause(.commandWindow)
         #expect(mic.state == .paused)
         #expect(!input.running)
         #expect(holds.holds == 1) // so it can restart from the background
         #expect(!mic.beginClip())
-        mic.pause()
-        mic.resume()
+        mic.pause(.commandWindow)
+        mic.resume(.commandWindow)
         #expect(mic.state == .running)
         #expect(input.starts == 2 && holds.holds == 1)
-        mic.resume() // once
+        mic.resume(.commandWindow) // once
         #expect(input.starts == 2)
     }
 
+    /// A command window ending in the middle of a category change must not
+    /// start the engine before the category is set.
+    @Test func pausesAreCountedByReason() {
+        mic.setWanted(true)
+        mic.pause(.commandWindow)
+        mic.pause(.sessionChange)
+        mic.resume(.commandWindow)
+        #expect(mic.state == .paused)
+        #expect(!input.running)
+        #expect(mic.isPaused(.sessionChange) && !mic.isPaused(.commandWindow))
+        mic.resume(.sessionChange)
+        #expect(mic.state == .running)
+    }
+
     @Test func wantedWhilePausedStartsOnResume() {
-        mic.pause()
+        mic.pause(.sessionChange)
         mic.setWanted(true)
         #expect(mic.state == .paused)
         #expect(input.starts == 0)
-        mic.resume()
+        mic.resume(.sessionChange)
         #expect(mic.state == .running)
     }
 
@@ -160,7 +174,8 @@ final class FakeHolds {
         mic.sessionHoldsWereReset()
         #expect(mic.state == .paused)
         #expect(!input.running)
-        mic.resume()
+        #expect(mic.isPaused(.mediaReset))
+        mic.resume(.mediaReset)
         #expect(mic.state == .running)
         #expect(holds.holds == 1)
         mic.setWanted(false)
@@ -172,8 +187,8 @@ final class FakeHolds {
         #expect(mic.beginClip())
         mic.setWanted(false)
         #expect(mic.endClip() == nil)
-        mic.pause()
-        mic.resume()
+        mic.pause(.commandWindow)
+        mic.resume(.commandWindow)
         #expect(mic.state == .off) // not wanted: resume starts nothing
         #expect(input.starts == 1)
     }
