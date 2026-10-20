@@ -39,6 +39,11 @@ kotlin {
 }
 
 dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    // The mesh simulator seals with the real LoopCipher (`:loop` depends on
+    // `:core`'s main sources only, so there is no cycle).
+    testImplementation(project(":loop"))
     testImplementation("com.google.code.gson:gson:2.11.0")
 }
