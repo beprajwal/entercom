@@ -297,8 +297,8 @@ object PttSpeech {
  * The hold-to-talk plate (iOS `PTTPlate`): 112 dp, chamfer 16, Chakra 24 bold
  * +5. [onPress] fires on touch down and [onRelease] once every finger has
  * lifted, wherever it slid to (as iOS). A hold that is interrupted (the plate
- * is disabled or leaves the screen) still ends with [onRelease], so the radio
- * never sticks on air.
+ * is disabled or leaves the screen) calls [onCancel], which defaults to [onRelease]
+ * for existing callers. A recorder can abandon a canceled hold without sending it.
  *
  * For TalkBack and switch access the plate is a toggle: the first activation
  * (or the "Start talking" action) presses, the second ("Stop talking")
@@ -311,6 +311,7 @@ fun PttPlate(
     onRelease: () -> Unit,
     modifier: Modifier = Modifier,
     interactionSource: MutableInteractionSource? = null,
+    onCancel: () -> Unit = onRelease,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -318,6 +319,7 @@ fun PttPlate(
     val enabled = state !is PttState.Disabled
     val press by rememberUpdatedState(onPress)
     val release by rememberUpdatedState(onRelease)
+    val cancelPress by rememberUpdatedState(onCancel)
     val c = FieldRadio.colors
     val onAir = state is PttState.OnAir
     val colors = if (onAir) PlateColors(c.urgent, c.urgentInk) else PlateColors(c.pttFill, c.pttInk)
@@ -336,16 +338,19 @@ fun PttPlate(
     fun stop() {
         if (held.value) { held.value = false; release() }
     }
+    fun cancel() {
+        if (held.value) { held.value = false; cancelPress() }
+    }
     LaunchedEffect(enabled, onAir) {
         when {
-            !enabled -> stop()
+            !enabled -> cancel()
             // The clip ended by itself (10 s cap): nothing left to stop.
             onAir -> sawOnAir.value = true
             sawOnAir.value -> { sawOnAir.value = false; held.value = false }
         }
     }
     DisposableEffect(Unit) {
-        onDispose { if (held.value) { held.value = false; release() } }
+        onDispose { cancel() }
     }
 
     PlateSurface(
@@ -385,7 +390,7 @@ fun PttPlate(
                     val interaction = PressInteraction.Press(down.position)
                     // tryEmit: a MutableInteractionSource buffers, so this never drops.
                     source.tryEmit(interaction)
-                    press()
+                    start()
                     var lifted = false
                     try {
                         // Held until every finger is up, even off the plate or under a
@@ -393,14 +398,15 @@ fun PttPlate(
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             if (event.changes.none { it.pressed }) {
-                                lifted = true
+                                // Compose marks synthetic ACTION_CANCEL changes consumed.
+                                lifted = event.changes.none { it.isConsumed }
                                 break
                             }
                         }
                     } finally {
                         // Also on cancellation: disabled mid-hold, or the plate left composition.
                         source.tryEmit(if (lifted) PressInteraction.Release(interaction) else PressInteraction.Cancel(interaction))
-                        release()
+                        if (lifted) stop() else cancel()
                     }
                 }
             },
