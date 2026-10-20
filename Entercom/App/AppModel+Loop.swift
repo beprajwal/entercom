@@ -254,6 +254,7 @@ extension AppModel {
             return
         }
         closeCode(to: .loop)
+        lockedApply(.ended(by: nil, at: Date()))
         stopTransport()
         playback.flush()
         loopError = nil
@@ -277,6 +278,7 @@ extension AppModel {
         }
         loopError = nil
         closeCode(to: .myLoops)
+        lockedApply(.ended(by: loop.starter?.name ?? displayName.uppercased(), at: Date()))
         pttUp()
         playback.flush()
         clearTraffic()
@@ -299,6 +301,7 @@ extension AppModel {
     /// phone relays it too; anything else is dropped and counted.
     func receivedEnd(_ payload: Data, on messenger: Messenger) {
         guard let id = library.activeId else { return }
+        let starter = loop?.starter?.name
         var next = library
         let past: PastLoop?
         do {
@@ -318,6 +321,7 @@ extension AppModel {
             saveLater()
         }
         closeCode(to: .loopEnded(id))
+        lockedApply(.ended(by: starter ?? "THE STARTER", at: Date()))
         pttUp()
         playback.flush()
         clearTraffic()
