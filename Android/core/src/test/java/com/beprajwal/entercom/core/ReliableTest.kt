@@ -85,6 +85,46 @@ class ReliableTest {
         }.toSet()
 
         suspend fun hops(node: ULong, m: Messenger): Int? = m.currentRoster().firstOrNull { it.nodeId == NodeId(node) }?.hops
+
+        fun receivedAt(node: MeshSim.Node): List<Envelope> = received(node.events.events)
+
+        /** ACK envelopes acknowledging [msgId] that crossed the simulated air (relayed copies included). */
+        fun ackTransmissions(sim: MeshSim, msgId: ULong): List<Pair<SimRadio.Transmission, Envelope>> =
+            sim.radio.transmissions.mapNotNull { tx ->
+                val envelope = MeshSim.opened(tx.frame) ?: return@mapNotNull null
+                if (envelope.type != MessageType.ACK) return@mapNotNull null
+                if (runCatching { Ack.decode(envelope.payload) }.getOrNull()?.contains(msgId) != true) return@mapNotNull null
+                tx to envelope
+            }
+
+        /** Waits until [node]'s roster lists exactly [nodes]. */
+        suspend fun TestScope.rosterLists(node: MeshSim.Node, nodes: Set<Int>): Boolean =
+            until { node.messenger.currentRoster().map { it.nodeId.raw.toInt() }.toSet() == nodes }
+
+        /** ACK envelopes that crossed the air acknowledging any of [msgIds]. */
+        fun ackTransmissionCount(sim: MeshSim, msgIds: Set<ULong>): Int = sim.radio.transmissions.count { tx ->
+            val e = MeshSim.opened(tx.frame)
+            e != null && e.type == MessageType.ACK && (runCatching { Ack.decode(e.payload) }.getOrNull() ?: emptyList()).any { it in msgIds }
+        }
+
+        /** Node 1 sends a preset once every node knows every other; returns its ACK transmissions once all members have acked. */
+        suspend fun TestScope.ackCostOfOnePreset(sim: MeshSim, members: Int): Int {
+            assertTrue(sim.settle())
+            assertTrue(rosterLists(sim[1], (2..members + 1).toSet()))
+            assertTrue(sim.idle())
+            val result = sim[1].messenger.broadcast(MessageType.PRESET, Presets.hazard.payload)
+            assertTrue(waitFor(sim[1].events) { deliveries(it, result.msgId).lastOrNull()?.acked == members })
+            assertTrue(sim.idle())
+            assertEquals(Delivery(result.msgId, members, members), deliveries(sim[1].events.events, result.msgId).last())
+            return ackTransmissionCount(sim, setOf(result.msgId))
+        }
+
+        /**
+         * Line 1 – … – n, preset from 1: member k is k − 1 hops out. Member 2
+         * acks straight back (1 transmission). Member k ≥ 3 floods with ttl k:
+         * k − 1 transmissions back to 1 and min(n − k, k) onward. For n = 6: 21.
+         */
+        fun lineAckBound(n: Int): Int = 1 + (3..n).sumOf { (it - 1) + minOf(n - it, it) }
     }
 
     // ACKs (scripted)
@@ -474,5 +514,274 @@ class ReliableTest {
         assertEquals(ids, replayed.sorted())
         // Never back to the neighbour it came from, nor its originator.
         assertTrue(sent(t, l1, MessageType.PRESET).isEmpty())
+    }
+
+    // ACKs and sender tracking (simulator)
+
+    @Test
+    fun lineOfFourAcksBackToTheSender() = runMeshTest {
+        val sim = MeshSim.line(this, 4)
+        assertTrue(sim.settle())
+        assertTrue(rosterLists(sim[1], setOf(2, 3, 4)))
+        assertTrue(sim.idle())
+
+        val result = sim[1].messenger.broadcast(MessageType.PRESET, Presets.hazard.payload)
+        val done = Delivery(result.msgId, 3, 3)
+        assertTrue(waitFor(sim[1].events) { deliveries(it).lastOrNull() == done })
+        assertTrue(sim.idle())
+
+        // Once at send with nothing acked, then once per new ACK.
+        val seen = deliveries(sim[1].events.events, result.msgId)
+        assertEquals(listOf(0, 1, 2, 3), seen.map { it.acked })
+        assertTrue(seen.all { it.expected == 3 })
+        for (i in 2..4) assertEquals("node $i", listOf(result.msgId), receivedAt(sim[i]).map { it.msgId })
+        // Each member originated exactly one ACK for it: the direct peer at ttl 1
+        // to the sender only, the others at (hops travelled + 1).
+        val acks = ackTransmissions(sim, result.msgId)
+        val ackIds = acks.groupBy({ it.second.senderId }, { it.second.msgId }).mapValues { it.value.toSet() }
+        assertEquals(setOf(NodeId(2u), NodeId(3u), NodeId(4u)), ackIds.keys)
+        assertTrue(ackIds.values.all { it.size == 1 })
+        val originals = acks.filter { it.first.from == it.second.senderId.raw.toInt() }
+        val ttls = originals.groupBy({ it.first.from }, { it.second.ttl.toInt() }).mapValues { it.value.toSet() }
+        assertEquals(mapOf(2 to setOf(1), 3 to setOf(3), 4 to setOf(4)), ttls)
+        assertEquals(listOf(1), originals.filter { it.first.from == 2 }.map { it.first.to })
+    }
+
+    @Test
+    fun expectedExcludesMembersSilentForOverAMinute() = runMeshTest {
+        val sim = MeshSim.line(this, 3)
+        assertTrue(sim.settle())
+        assertTrue(rosterLists(sim[1], setOf(2, 3)))
+        assertTrue(sim.idle())
+
+        // Member 3 drops off and goes silent; member 2 stays fresh.
+        sim.disconnect(2, 3)
+        assertTrue(sim.settle())
+        assertTrue(sim.idle())
+        sim.advance(61.0)
+        sim[2].messenger.tickPresence()
+        assertTrue(sim.idle())
+        assertEquals(2, sim[1].messenger.currentRoster().size) // 3 is still listed, just stale
+
+        val result = sim[1].messenger.broadcast(MessageType.PRESET, Presets.stopping.payload)
+        assertTrue(waitFor(sim[1].events) { deliveries(it, result.msgId).size == 2 })
+        assertTrue(sim.idle())
+        assertEquals(
+            listOf(Delivery(result.msgId, 0, 1), Delivery(result.msgId, 1, 1)),
+            deliveries(sim[1].events.events, result.msgId),
+        )
+    }
+
+    @Test
+    fun acksAreRelayedButNeverDeliveredOrTrackedElsewhere() = runMeshTest {
+        val sim = MeshSim.line(this, 4)
+        assertTrue(sim.settle())
+        assertTrue(rosterLists(sim[1], setOf(2, 3, 4)))
+        assertTrue(sim.idle())
+
+        val result = sim[1].messenger.broadcast(MessageType.PRESET, Presets.regroup.payload)
+        assertTrue(waitFor(sim[1].events) { deliveries(it).lastOrNull()?.acked == 3 })
+        assertTrue(sim.idle())
+
+        // Member 4's ACK reached member 1 only through relays at 3 and 2.
+        val fromFour = ackTransmissions(sim, result.msgId).filter { it.second.senderId == NodeId(4u) }
+        assertEquals(setOf("4>3", "3>2", "2>1"), fromFour.map { "${it.first.from}>${it.first.to}" }.toSet())
+        for (node in sim.nodes) {
+            assertTrue("node ${node.number}", receivedAt(node).all { it.type == MessageType.PRESET })
+            if (node.number != 1) assertTrue("node ${node.number}", deliveries(node.events.events).isEmpty())
+        }
+    }
+
+    // Store-and-forward (simulator)
+
+    @Test
+    fun partitionCatchesUpOnReconnect() = runMeshTest {
+        val sim = MeshSim.line(this, 4)
+        assertTrue(sim.settle())
+        assertTrue(rosterLists(sim[1], setOf(2, 3, 4)))
+        assertTrue(sim.idle())
+
+        sim.disconnect(2, 3) // {1, 2} | {3, 4}
+        assertTrue(sim.settle())
+        val result = sim[1].messenger.broadcast(MessageType.PRESET, Presets.hazard.payload)
+        assertTrue(RelayTest.run { waitForReceived(sim, listOf(2)) })
+        assertTrue(sim.idle())
+        assertTrue(receivedAt(sim[3]).isEmpty())
+        assertTrue(receivedAt(sim[4]).isEmpty())
+        assertEquals(Delivery(result.msgId, 1, 3), deliveries(sim[1].events.events).last())
+
+        sim.connect(2, 3)
+        assertTrue(RelayTest.run { waitForReceived(sim, listOf(3, 4)) })
+        assertTrue(waitFor(sim[1].events) { deliveries(it).lastOrNull()?.acked == 3 })
+        assertTrue(sim.idle())
+        for (i in 2..4) assertEquals("node $i", listOf(result.msgId), receivedAt(sim[i]).map { it.msgId })
+        assertEquals(listOf(0, 1, 2, 3), deliveries(sim[1].events.events, result.msgId).map { it.acked })
+        // Node 2 stored it as it arrived straight from 1 (ttl 8) and replays it
+        // over the new link as a relay (ttl − 1); node 3 relays it on to 4.
+        val tx = sim.transmissions(result.msgId)
+        val replayed = Envelope.decodeHeader(tx.first { it.from == 2 && it.to == 3 }.frame)
+        assertEquals(Messenger.DEFAULT_TTL.toInt() - 1, replayed.ttl.toInt())
+        assertTrue(replayed.isReplayed)
+        // The relay of a replayed frame stays marked as replayed.
+        assertTrue(Envelope.decodeHeader(tx.first { it.from == 3 && it.to == 4 }.frame).isReplayed)
+        // So it never refreshed the originator in 3's or 4's roster.
+        assertTrue(tx.filter { it.from == 1 }.none { Envelope.decodeHeader(it.frame).isReplayed })
+    }
+
+    /** A loop config message is reliable like a preset — delivered, acked, stored and replayed to a member who was cut off when it went out. */
+    @Test
+    fun loopConfigIsDeliveredAckedStoredAndReplayed() = runMeshTest {
+        val sim = MeshSim.line(this, 3)
+        assertTrue(sim.settle())
+        assertTrue(rosterLists(sim[1], setOf(2, 3)))
+        assertTrue(sim.idle())
+
+        sim.disconnect(2, 3)
+        assertTrue(sim.settle())
+        val config = "opaque config bytes".encodeToByteArray()
+        val result = sim[1].messenger.broadcast(MessageType.LOOP_CONFIG, config)
+        assertTrue(RelayTest.run { waitForReceived(sim, listOf(2)) })
+        assertTrue(waitFor(sim[1].events) { deliveries(it, result.msgId).lastOrNull()?.acked == 1 })
+        assertTrue(sim.idle())
+        assertTrue(receivedAt(sim[3]).isEmpty())
+
+        sim.connect(2, 3)
+        assertTrue(RelayTest.run { waitForReceived(sim, listOf(3)) })
+        assertTrue(waitFor(sim[1].events) { deliveries(it, result.msgId).lastOrNull()?.acked == 2 })
+        assertTrue(sim.idle())
+        for (i in 2..3) {
+            val got = receivedAt(sim[i])
+            assertEquals("node $i", listOf(result.msgId), got.map { it.msgId })
+            assertEquals(MessageType.LOOP_CONFIG, got.first().type)
+            assertTrue(got.first().payload.contentEquals(config))
+            assertEquals(NodeId(1u), got.first().senderId) // the editor check needs the originator
+        }
+        assertTrue(Envelope.decodeHeader(sim.transmissions(result.msgId).first { it.from == 2 && it.to == 3 }.frame).isReplayed)
+    }
+
+    /** In-sync peers re-linking replay nothing: each knows the other holds it. */
+    @Test
+    fun inSyncPeersRelinkingReplayNothing() = runMeshTest {
+        val sim = MeshSim.line(this, 3)
+        assertTrue(sim.settle())
+        assertTrue(rosterLists(sim[1], setOf(2, 3)))
+        assertTrue(sim.idle())
+        val result = sim[1].messenger.broadcast(MessageType.PRESET, Presets.left.payload)
+        assertTrue(waitFor(sim[1].events) { deliveries(it).lastOrNull()?.acked == 2 })
+        assertTrue(sim.idle())
+        val before = sim.transmissions(result.msgId).size
+
+        // Both ends of a flapped link replay what they hold to each other.
+        sim.disconnect(1, 2)
+        assertTrue(sim.settle())
+        sim.connect(1, 2)
+        assertTrue(sim.settle())
+        assertTrue(sim.idle())
+
+        val replays = sim.transmissions(result.msgId).drop(before).map { "${it.from}>${it.to}" }
+        assertTrue(replays.toString(), replays.isEmpty())
+        for (i in 1..3) {
+            val expected = if (i == 1) emptyList() else listOf(result.msgId)
+            assertEquals("node $i", expected, receivedAt(sim[i]).map { it.msgId })
+        }
+        assertEquals(listOf(0, 1, 2), deliveries(sim[1].events.events, result.msgId).map { it.acked })
+    }
+
+    @Test
+    fun carriedPresetExpiresByOriginAgeNotLocalStoreTime() = runMeshTest {
+        val sim = MeshSim(this, 3)
+        val result = sim[1].messenger.broadcast(MessageType.PRESET, Presets.hazard.payload)
+        sim.advance(9.0 * 60)
+        // 1 carries it to 2 at 9 min: still fresh, so 2 delivers and stores it.
+        sim.connect(1, 2)
+        assertTrue(RelayTest.run { waitForReceived(sim, listOf(2)) })
+        assertTrue(sim.idle())
+        sim.disconnect(1, 2)
+        assertTrue(sim.settle())
+        sim.advance(2.0 * 60) // 11 min since 1 sent it, 2 min since 2 stored it
+        sim.connect(2, 3)
+        assertTrue(sim.settle())
+        assertTrue(sim.idle())
+        assertEquals(listOf(result.msgId), receivedAt(sim[2]).map { it.msgId })
+        assertTrue(receivedAt(sim[3]).isEmpty())
+        assertTrue(sim.transmissions(result.msgId).all { it.to != 3 })
+    }
+
+    // ACK cost
+
+    @Test
+    fun fullMeshOfSixAcksOverDirectLinksOnly() = runMeshTest {
+        val sim = MeshSim(this, 6)
+        sim.connectFullMesh()
+        val count = ackCostOfOnePreset(sim, members = 5)
+        println("ACK transmissions, full mesh of 6: $count")
+        // Every member is the sender's direct peer: one ttl-1 ACK each.
+        assertEquals(5, count)
+    }
+
+    @Test
+    fun lineOfSixAcksWithinTheHopLimitedBound() = runMeshTest {
+        val sim = MeshSim.line(this, 6)
+        val count = ackCostOfOnePreset(sim, members = 5)
+        println("ACK transmissions, line of 6: $count bound ${lineAckBound(6)}")
+        assertEquals(21, lineAckBound(6))
+        assertTrue(count <= lineAckBound(6))
+    }
+
+    /**
+     * {1, 2} and {3, 4, 5, 6} (both lines) merge over 2 – 3 while 1 holds
+     * S = 20 presets the right side missed. Each of the |B| = 4 members batches
+     * its ACKs into ⌈S/32⌉ = 1 envelope; an envelope floods at most once over
+     * each link in each direction, so its cost is ≤ 2E = 10 for the merged
+     * line's E = 5 links. Bound: 4 × 1 × 10 = 40.
+     */
+    @Test
+    fun partitionMergeBatchesAcks() = runMeshTest {
+        val sim = MeshSim(this, 6, replayPacing = 0, ackWindow = 300)
+        sim.connect(1, 2)
+        for (i in 3 until 6) sim.connect(i, i + 1)
+        assertTrue(sim.settle())
+        assertTrue(sim.idle())
+        val ids = mutableSetOf<ULong>()
+        repeat(20) { ids += sim[1].messenger.broadcast(MessageType.PRESET, Presets.regroup.payload).msgId }
+        assertTrue(RelayTest.run { waitForReceived(sim, listOf(2), 20) })
+        assertTrue(sim.idle())
+        val before = ackTransmissionCount(sim, ids)
+
+        sim.connect(2, 3)
+        assertTrue(RelayTest.run { waitForReceived(sim, 3..6, 20) })
+        assertTrue(waitFor(sim[1].events) { events -> ids.all { deliveries(events, it).lastOrNull()?.acked == 5 } })
+        assertTrue(sim.idle())
+        val merge = ackTransmissionCount(sim, ids) - before
+        val bound = 4 * ((20 + 31) / 32) * (2 * 5)
+        println("ACK transmissions, partition merge S=20 |B|=4: $merge bound $bound")
+        assertTrue(merge <= bound)
+    }
+
+    @Test
+    fun joiningNodeGetsEachMissingPresetOncePerNeighbour() = runMeshTest {
+        val sim = MeshSim(this, 4)
+        sim.connect(1, 2)
+        sim.connect(1, 3)
+        sim.connect(2, 3)
+        assertTrue(sim.settle())
+        assertTrue(rosterLists(sim[1], setOf(2, 3)))
+        assertTrue(sim.idle())
+        val result = sim[1].messenger.broadcast(MessageType.PRESET, Presets.hazard.payload)
+        assertTrue(waitFor(sim[1].events) { deliveries(it).lastOrNull()?.acked == 2 })
+        assertTrue(sim.idle())
+        val amongThree = sim.transmissions(result.msgId).size
+
+        // Member 4 arrives within range of all three at once.
+        for (i in 1..3) sim.connect(i, 4)
+        assertTrue(RelayTest.run { waitForReceived(sim, listOf(4)) })
+        assertTrue(sim.idle())
+        val toFour = sim.transmissions(result.msgId).filter { it.to == 4 }.map { it.from }
+        println("copies of the missing preset sent to the joining node (K = 3): ${toFour.size}")
+        assertTrue(toFour.size <= 3)
+        assertEquals(toFour.toSet().size, toFour.size) // each neighbour at most once
+        assertEquals(listOf(result.msgId), receivedAt(sim[4]).map { it.msgId })
+        // And nobody replays it among 1, 2, 3, who all hold it.
+        assertEquals(amongThree, sim.transmissions(result.msgId).count { it.to != 4 && it.from != 4 })
     }
 }
