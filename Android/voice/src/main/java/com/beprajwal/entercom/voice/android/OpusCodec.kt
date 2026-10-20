@@ -103,7 +103,7 @@ object OpusCodec {
             check(bytes.size % 2 == 0) { "Opus output contains a partial PCM16 sample" }
             val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             val samples = FloatArray(bytes.size / 2) { buffer.short / 32_768f }
-            return if (outputRate == 48_000) Decimate3.apply48k(samples) else samples
+            return if (outputRate == 48_000) Decimate3.apply(samples) else samples
         } finally {
             codec.release()
         }

@@ -14,11 +14,11 @@ object Decimate3 {
     }.let { kernel -> val sum = kernel.sum(); DoubleArray(kernel.size) { kernel[it] / sum } }
 
     /** Centered convolution with zero extension; discards any incomplete output sample. */
-    fun apply48k(samples: FloatArray): FloatArray = FloatArray(samples.size / 3) { i ->
+    fun apply(samples48k: FloatArray): FloatArray = FloatArray(samples48k.size / 3) { i ->
         var value = 0.0
         for (k in taps.indices) {
             val index = i * 3 + k - 15
-            if (index in samples.indices) value += samples[index] * taps[k]
+            if (index in samples48k.indices) value += samples48k[index] * taps[k]
         }
         value.toFloat()
     }
