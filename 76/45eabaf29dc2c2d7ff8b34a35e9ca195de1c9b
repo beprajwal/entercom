@@ -1,0 +1,27 @@
+Android/voice/src/main/java/com/beprajwal/entercom/voice/InputRing.kt
+  s_71473cd8bef31b::t_68c43044032b41 19-20,25-26
+Android/voice/src/main/java/com/beprajwal/entercom/voice/StandbyMic.kt
+  s_71473cd8bef31b::t_a900e2d804f228 1-165
+Android/voice/src/main/java/com/beprajwal/entercom/voice/VoiceRecorder.kt
+  s_71473cd8bef31b::t_4df7007f8c6059 1-138
+Android/voice/src/test/java/com/beprajwal/entercom/voice/StandbyMicTest.kt
+  s_71473cd8bef31b::t_0f43138b11d126 1-146
+Android/voice/src/test/java/com/beprajwal/entercom/voice/VoiceRecorderTest.kt
+  s_71473cd8bef31b::t_df96cb985a4e62 1-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7645eabaf29dc2c2d7ff8b34a35e9ca195de1c9b",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
