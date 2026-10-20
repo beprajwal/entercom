@@ -1,0 +1,39 @@
+Android/voice/build.gradle.kts
+  s_71473cd8bef31b::t_efed39ef0b8782 56
+Android/voice/src/androidTest/AndroidManifest.xml
+  s_71473cd8bef31b::t_2aa84678551dc3 1-3
+Android/voice/src/androidTest/java/com/beprajwal/entercom/voice/AudioRecordDeviceTest.kt
+  s_71473cd8bef31b::t_9bc6a3d98450c0 1-52
+Android/voice/src/main/java/com/beprajwal/entercom/voice/AudioRecordWorker.kt
+  s_71473cd8bef31b::t_4c034495e09a46 1-148
+Android/voice/src/main/java/com/beprajwal/entercom/voice/Decimate3.kt
+  s_71473cd8bef31b::t_3ba90c2a30d1b5 9
+Android/voice/src/main/java/com/beprajwal/entercom/voice/InputStatus.kt
+  s_71473cd8bef31b::t_76ee880c4e2d46 1-24
+Android/voice/src/main/java/com/beprajwal/entercom/voice/StreamingDecimate3.kt
+  s_71473cd8bef31b::t_3563a928e38520 1-23
+Android/voice/src/main/java/com/beprajwal/entercom/voice/android/AndroidStandbyInput.kt
+  s_71473cd8bef31b::t_f358453450155a 1-80
+Android/voice/src/test/java/com/beprajwal/entercom/voice/AudioRecordWorkerTest.kt
+  s_71473cd8bef31b::t_0ad1b9ac805ad6 1-132
+Android/voice/src/test/java/com/beprajwal/entercom/voice/InputStatusTest.kt
+  s_71473cd8bef31b::t_f6867c2ec21913 1-86
+Android/voice/src/test/java/com/beprajwal/entercom/voice/StreamingDecimate3Test.kt
+  s_71473cd8bef31b::t_a1f4528ef42f25 1-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6f49fcede4428478217536a8a7580d58969ce192",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

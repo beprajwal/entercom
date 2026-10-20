@@ -1,0 +1,37 @@
+Android/voice/src/main/java/com/beprajwal/entercom/voice/Earcon.kt
+  s_71473cd8bef31b::t_9cbe53525891ae 1-4
+Android/voice/src/main/java/com/beprajwal/entercom/voice/EarconSynth.kt
+  s_71473cd8bef31b::t_f045a36e87b9c2 1-53
+Android/voice/src/test/java/com/beprajwal/entercom/voice/EarconSynthTest.kt
+  s_71473cd8bef31b::t_74958eb0d7fe43 1-32
+Android/voice/src/test/java/com/beprajwal/entercom/voice/EarconVectorsTest.kt
+  s_71473cd8bef31b::t_d2c37649b38dc0 1-26
+Entercom/Packages/EntercomKit/Tests/EntercomVoiceTests/FixturesEarconsTests.swift
+  s_71473cd8bef31b::t_263cdad08335d2 1-32
+fixtures/earcons.json
+  s_36ec2685cb0eef::t_583a65fa05d9a3 1-138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ee0ef69689eef817611b0fa06cc2f693113ae94f",
+  "prompts": {},
+  "sessions": {
+    "s_36ec2685cb0eef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a15990-328d-7563-b573-389798d22bcd",
+        "model": "unknown"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    },
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

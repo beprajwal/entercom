@@ -1,0 +1,23 @@
+Android/voice/src/main/java/com/beprajwal/entercom/voice/AudioFocus.kt
+  s_71473cd8bef31b::t_527be7f6486630 1-59
+Android/voice/src/main/java/com/beprajwal/entercom/voice/android/AndroidAudioFocus.kt
+  s_71473cd8bef31b::t_cbf17789ca2f2f 1-46
+Android/voice/src/test/java/com/beprajwal/entercom/voice/AudioFocusTest.kt
+  s_71473cd8bef31b::t_dc8ba45bfd971c 1-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "645f9e0e0f5586811438c723da2547786dd6bf26",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
