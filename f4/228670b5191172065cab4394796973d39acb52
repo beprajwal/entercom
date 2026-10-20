@@ -1,0 +1,33 @@
+Entercom/Packages/EntercomKit/Package.swift
+  s_cc7d6cfac4ebeb::t_fadaf90bb0e145 7,20,34-36,45
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/OnAirAttributes.swift
+  s_cc7d6cfac4ebeb::t_1121e3b0e62e1b 1-17
+Entercom/Packages/EntercomKit/Tests/EntercomLockedTests/LockedTalkStateTests.swift
+  s_cc7d6cfac4ebeb::t_a613b066714feb 1-318
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/LockedTalkState.swift
+  s_4b4b3f15c0e49f::t_83036e55197b9a 1-383
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f4228670b5191172065cab4394796973d39acb52",
+  "prompts": {},
+  "sessions": {
+    "s_4b4b3f15c0e49f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a916f27dfec649091",
+        "model": "unknown"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    },
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
