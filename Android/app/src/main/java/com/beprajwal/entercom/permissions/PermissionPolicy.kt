@@ -1,5 +1,8 @@
 package com.beprajwal.entercom.permissions
 
+import com.beprajwal.entercom.Strings
+import kotlinx.coroutines.flow.asStateFlow
+
 object PermissionPolicy {
     /** Rationale=false is also the untouched state; it is never sufficient evidence of permanent denial. */
     fun canRequestAgain(askedBefore: Boolean, shouldShowRationale: Boolean): Boolean = !askedBefore || shouldShowRationale
@@ -25,5 +28,45 @@ object PermissionPolicy {
             !snapshot.notificationsGranted && canRequestAgain(NoticeKind.NOTIFICATIONS_DENIED)))
         if (!snapshot.cameraGranted) add(notice(NoticeKind.CAMERA_DENIED, canRequestAgain(NoticeKind.CAMERA_DENIED)))
         if (!snapshot.batteryExempt) add(notice(NoticeKind.BATTERY_OPTIMIZED, false))
+    }
+}
+
+/** Retain with the route owner, or restore only [BatteryPrompt]; no loop keys belong in saved state. */
+class BatteryExplanationController(
+    private val store: BatteryExplanationStore,
+    private val readExempt: () -> Boolean,
+    restoredPrompt: BatteryPrompt = BatteryPrompt.NOT_SHOWN,
+) {
+    private val mutable = kotlinx.coroutines.flow.MutableStateFlow(BatteryExplanationState(restoredPrompt))
+    val state: kotlinx.coroutines.flow.StateFlow<BatteryExplanationState> = mutable.asStateFlow()
+
+    fun beforeFirstOnAir(): BatteryPrompt {
+        if (mutable.value.prompt == BatteryPrompt.NOT_SHOWN) {
+            mutable.value = BatteryExplanationState(if (readExempt() || store.wasExplained()) BatteryPrompt.FINISHED else BatteryPrompt.EXPLANATION)
+        }
+        return mutable.value.prompt
+    }
+    fun request(launch: () -> Unit): Boolean {
+        if (mutable.value.prompt != BatteryPrompt.EXPLANATION) return false
+        if (readExempt()) { mutable.value = BatteryExplanationState(BatteryPrompt.FINISHED); return false }
+        if (!saveExplanation()) return false
+        mutable.value = BatteryExplanationState(BatteryPrompt.REQUESTING)
+        launch()
+        return true
+    }
+    fun continueWithoutExemption(): Boolean {
+        if (mutable.value.prompt != BatteryPrompt.EXPLANATION || !saveExplanation()) return false
+        mutable.value = BatteryExplanationState(BatteryPrompt.FINISHED)
+        return true
+    }
+    fun returnedFromSystem() {
+        if (mutable.value.prompt == BatteryPrompt.REQUESTING) mutable.value = BatteryExplanationState(BatteryPrompt.FINISHED)
+    }
+    private fun saveExplanation(): Boolean = try {
+        store.markExplained()
+        true
+    } catch (_: IllegalStateException) {
+        mutable.value = BatteryExplanationState(BatteryPrompt.EXPLANATION, Strings.BATTERY_SAVE_FAILED)
+        false
     }
 }

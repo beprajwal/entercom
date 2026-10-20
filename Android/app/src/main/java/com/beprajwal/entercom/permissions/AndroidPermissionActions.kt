@@ -62,6 +62,7 @@ class AndroidPermissionActions(
             RecoveryAction.REQUEST_NOTIFICATIONS -> measured.notificationsGranted
             RecoveryAction.REQUEST_CAMERA -> measured.cameraGranted
             RecoveryAction.ENABLE_BLUETOOTH -> measured.canUseBluetooth
+            RecoveryAction.REQUEST_BATTERY_EXEMPTION -> measured.batteryExempt
             else -> false
         }
         if (satisfied) { onFinished(measured); return null }
@@ -111,8 +112,13 @@ class AndroidPermissionActions(
     }
 
     private fun fallback(pending: PermissionRequestState.Pending): Boolean {
-        if (pending.ticket.action != RecoveryAction.APP_SETTINGS) try {
-            launchIntent(intent(RecoveryAction.APP_SETTINGS))
+        val alternatives = when (pending.ticket.action) {
+            RecoveryAction.REQUEST_BATTERY_EXEMPTION -> listOf(RecoveryAction.BATTERY_SETTINGS, RecoveryAction.APP_SETTINGS)
+            RecoveryAction.APP_SETTINGS -> emptyList()
+            else -> listOf(RecoveryAction.APP_SETTINGS)
+        }
+        for (action in alternatives) try {
+            launchIntent(intent(action))
             pending.runtime = false
             return true
         } catch (_: ActivityNotFoundException) { } catch (_: SecurityException) { }
@@ -120,10 +126,14 @@ class AndroidPermissionActions(
         onGuidance("OPEN ENTERCOM IN APP SETTINGS · PERMISSION ACTION UNAVAILABLE")
         return false
     }
+    // Offline BLE messaging/relay cannot use FCM: its on-air execution is the core function.
+    // This explicit user action follows P1-b; see the Doze guide's acceptable chat/technical-dependency case.
+    @SuppressLint("BatteryLife")
     private fun intent(action: RecoveryAction): Intent = when (action) {
         RecoveryAction.APP_SETTINGS -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())
         RecoveryAction.NOTIFICATION_SETTINGS -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
         RecoveryAction.BATTERY_SETTINGS -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        RecoveryAction.REQUEST_BATTERY_EXEMPTION -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:$packageName".toUri())
         RecoveryAction.ENABLE_BLUETOOTH -> Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
         else -> error("Runtime permission action has no settings intent")
     }
@@ -139,5 +149,17 @@ class AndroidPermissionActions(
         RuntimePermission.MICROPHONE -> listOf(Manifest.permission.RECORD_AUDIO)
         RuntimePermission.NOTIFICATIONS -> listOf(Manifest.permission.POST_NOTIFICATIONS)
         RuntimePermission.CAMERA -> listOf(Manifest.permission.CAMERA)
+    }
+}
+
+/** Remembers an explanation, never a permission or an exemption. */
+class AndroidBatteryExplanationStore(context: Context) : BatteryExplanationStore {
+    private val preferences = context.getSharedPreferences("entercom", Context.MODE_PRIVATE)
+    override fun wasExplained() = preferences.getBoolean("battery-explained", false)
+    @SuppressLint("UseKtx") // Check durable completion before opening Android's exemption dialog.
+    override fun markExplained() {
+        // A failed commit may still update SharedPreferences memory. Retry the disk write even if
+        // that in-memory bit is already true; only successful completion may precede the dialog.
+        check(preferences.edit().putBoolean("battery-explained", true).commit()) { "Could not save battery explanation" }
     }
 }

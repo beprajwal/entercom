@@ -16,7 +16,7 @@ data class PermissionSnapshot(
     val notificationsAvailable: Boolean get() = notificationsGranted && notificationsEnabled && channelEnabled
 }
 enum class NoticeKind { BLUETOOTH_OFF, BLUETOOTH_DENIED, MIC_DENIED, NOTIFICATIONS_DENIED, CAMERA_DENIED, BATTERY_OPTIMIZED, BLUETOOTH_UNAVAILABLE }
-enum class RecoveryAction { ENABLE_BLUETOOTH, REQUEST_BLUETOOTH, REQUEST_MIC, REQUEST_NOTIFICATIONS, REQUEST_CAMERA, APP_SETTINGS, NOTIFICATION_SETTINGS, BATTERY_SETTINGS, NONE }
+enum class RecoveryAction { ENABLE_BLUETOOTH, REQUEST_BLUETOOTH, REQUEST_MIC, REQUEST_NOTIFICATIONS, REQUEST_CAMERA, APP_SETTINGS, NOTIFICATION_SETTINGS, BATTERY_SETTINGS, REQUEST_BATTERY_EXEMPTION, NONE }
 data class PermissionNotice(val kind: NoticeKind, val action: RecoveryAction)
 enum class RuntimePermission { BLUETOOTH, MICROPHONE, NOTIFICATIONS, CAMERA }
 interface PermissionRequestHistory {
@@ -34,4 +34,12 @@ class PermissionRequestState {
     internal var ownerSequence = 0L
     internal var owner = 0L
     internal var pending: Pending? = null
+}
+
+/** Explanation/request progress, never an assertion that the OS granted an exemption. */
+enum class BatteryPrompt { NOT_SHOWN, EXPLANATION, REQUESTING, FINISHED }
+data class BatteryExplanationState(val prompt: BatteryPrompt, val error: String? = null)
+interface BatteryExplanationStore {
+    fun wasExplained(): Boolean
+    fun markExplained()
 }
