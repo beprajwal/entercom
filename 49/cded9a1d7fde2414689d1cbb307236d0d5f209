@@ -1,0 +1,23 @@
+Entercom/App/LoopUI.swift
+  s_cc7d6cfac4ebeb::t_7c97a3ba752f87 59-64,67-74
+Entercom/App/SettingsView.swift
+  s_cc7d6cfac4ebeb::t_ed115be85a32db 69-72,84-88,115-123,154-160,173-206,281-282,293
+Entercom/App/TalkView.swift
+  s_cc7d6cfac4ebeb::t_67a37877f3ef45 40-49,80-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "49cded9a1d7fde2414689d1cbb307236d0d5f209",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
