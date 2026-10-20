@@ -31,14 +31,21 @@ class InviteTest {
         }
 
         /** Checks [decode] against a case's `expect` (a loop) or `error`/`value`. */
-        fun assertLoopOutcome(c: JsonObject, decode: () -> Loop) {
+        fun assertLoopOutcome(c: JsonObject, decode: () -> Loop) =
+            assertOutcome(c, decode) { assertEquals(c.id, LoopFixtures.loop(c.obj("expect")), it) }
+
+        /** Checks [decode] against a case's `expect` (a config) or `error`/`value`. */
+        fun assertLoopOutcomeOf(c: JsonObject, decode: () -> LoopConfig) =
+            assertOutcome(c, decode) { assertEquals(c.id, LoopFixtures.config(c.obj("expect")), it) }
+
+        private fun <T> assertOutcome(c: JsonObject, decode: () -> T, check: (T) -> Unit) {
             if (c.has("error")) {
                 val e = assertThrows(c.id, LoopDecodeException::class.java) { decode() }
                 val (name, value) = name(e.error)
                 assertEquals(c.id, c.str("error"), name)
                 assertEquals(c.id, if (c.has("value")) c.int("value") else null, value)
             } else {
-                assertEquals(c.id, LoopFixtures.loop(c.obj("expect")), decode())
+                check(decode())
             }
         }
 
