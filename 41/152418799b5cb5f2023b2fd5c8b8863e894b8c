@@ -1,0 +1,39 @@
+docs/superpowers/specs/2026-10-20-android-design.md
+  s_cc7d6cfac4ebeb::t_ec8fc7029c5a2f 374-375
+  s_cc7d6cfac4ebeb::t_4de1644db16ea6 162
+  s_cc7d6cfac4ebeb::t_19154b71131eb2 179
+  s_cc7d6cfac4ebeb::t_104bd44cf166be 40
+  s_cc7d6cfac4ebeb::t_96a12ee47b6aba 19-20
+  s_cc7d6cfac4ebeb::t_0c121d6931e815 156
+  s_cc7d6cfac4ebeb::t_822dfca0c060b5 232,234-242
+  s_cc7d6cfac4ebeb::t_6e3cbae34ad53f 205
+  s_cc7d6cfac4ebeb::t_0772e45320beb2 260
+  s_cc7d6cfac4ebeb::t_56bcd38fe12f7e 182
+  s_cc7d6cfac4ebeb::t_cec9180616e671 359
+  s_cc7d6cfac4ebeb::t_19e4d4bc12a787 306
+  s_cc7d6cfac4ebeb::t_5ac28807edf323 377,379,381-390,396,398
+  s_cc7d6cfac4ebeb::t_13861858f448aa 281
+  s_cc7d6cfac4ebeb::t_dce44b0673b099 342
+  s_cc7d6cfac4ebeb::t_1e6f8d4cdd0349 226
+  s_cc7d6cfac4ebeb::t_3fed5b37148ae2 365-367
+  s_cc7d6cfac4ebeb::t_be96881df99a69 23-26,28-32
+  s_cc7d6cfac4ebeb::t_07787dd1bf3854 307
+  s_cc7d6cfac4ebeb::t_f9d7186f0994d9 340
+  s_cc7d6cfac4ebeb::t_1eac5859cabead 376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "41152418799b5cb5f2023b2fd5c8b8863e894b8c",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
