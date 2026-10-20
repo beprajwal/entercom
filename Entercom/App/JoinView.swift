@@ -173,7 +173,7 @@ private struct CameraSection: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .overlay(alignment: .bottom) {
-            Text("POINT AT A RIDER'S LOOP CODE")
+            Text("POINT AT A LOOP CODE")
                 .font(Theme.machineFont(14))
                 .foregroundStyle(Theme.lcdText)
                 .frame(maxWidth: .infinity, alignment: .leading)

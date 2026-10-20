@@ -8,7 +8,7 @@ public struct ControlState: Codable, Hashable, Sendable {
     /// A key the rider just pressed on a control (C-2's brief pressed state).
     public struct Pressed: Codable, Hashable, Sendable {
         public var index: Int
-        /// `SENT ✓1/3`, `NOT DELIVERED`, `NO RIDERS`.
+        /// `SENT ✓1/3`, `NOT DELIVERED`, `NO MEMBERS`.
         public var value: String
         public var until: Date
 

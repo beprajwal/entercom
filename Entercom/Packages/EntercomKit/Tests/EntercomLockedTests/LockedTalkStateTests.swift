@@ -149,10 +149,10 @@ import Testing
         s.apply(.delivery(msgId: 7, acked: 3, expected: 3))
         #expect(s.content.line?.text == "YOU · HAZARD · ✓3/3")
         #expect(s.content.line?.at == Self.at(1))
-        // NO RIDERS when nobody was expected to ACK.
+        // NO MEMBERS when nobody was expected to ACK.
         s.apply(.presetSent(msgId: 8, label: "OK", urgent: false, delivered: 1, attempted: 1, at: Self.at(2)))
         s.apply(.delivery(msgId: 8, acked: 0, expected: 0))
-        #expect(s.content.line == LockedLine("YOU · OK · NO RIDERS", at: Self.at(2)))
+        #expect(s.content.line == LockedLine("YOU · OK · NO MEMBERS", at: Self.at(2)))
     }
 
     @Test func aDeliveryBeforeTheSendReturnedIsApplied() {
@@ -240,7 +240,7 @@ import Testing
     @Test func refusals() {
         var s = Self.onAir()
         s.apply(.refused(.noRiders, at: Self.at(1)))
-        #expect(s.content.line == LockedLine("NO RIDERS", tone: .error, at: Self.at(1)))
+        #expect(s.content.line == LockedLine("NO MEMBERS", tone: .error, at: Self.at(1)))
         s.apply(.refused(.micError, at: Self.at(2)))
         #expect(s.content.line?.text == "MIC ERROR")
         s.apply(.refused(.loopNotReady, at: Self.at(3)))
