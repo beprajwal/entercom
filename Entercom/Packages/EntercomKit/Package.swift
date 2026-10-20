@@ -34,13 +34,17 @@ let package = Package(
         // Locked phone (M4): the lock-screen card's content state as a pure
         // reducer. Foundation only (ActivityKit glue is availability-gated).
         .target(name: "EntercomLocked"),
+        // Golden vectors for the Android port (spec: android §3): the Swift
+        // tests write `fixtures/*.json` at the repo root and check them back.
+        // Foundation only; used by test targets alone.
+        .target(name: "FixtureKit"),
         // Core's tests also run the mesh with the real LoopCipher sealing
         // payloads (Core itself only sees the PayloadSealer protocol).
-        .testTarget(name: "EntercomCoreTests", dependencies: ["EntercomCore", "EntercomLoop"]),
+        .testTarget(name: "EntercomCoreTests", dependencies: ["EntercomCore", "EntercomLoop", "FixtureKit"]),
         .testTarget(name: "EntercomBLETests", dependencies: ["EntercomBLE", "EntercomCore"]),
         .testTarget(name: "EntercomMPCTests", dependencies: ["EntercomMPC", "EntercomCore"]),
         .testTarget(name: "EntercomVoiceTests", dependencies: ["EntercomVoice"]),
-        .testTarget(name: "EntercomLoopTests", dependencies: ["EntercomLoop"]),
+        .testTarget(name: "EntercomLoopTests", dependencies: ["EntercomLoop", "FixtureKit"]),
         .testTarget(name: "EntercomListenTests", dependencies: ["EntercomListen", "EntercomLoop", "EntercomVoice"]),
         .testTarget(name: "EntercomLockedTests", dependencies: ["EntercomLocked"]),
     ]
