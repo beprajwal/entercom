@@ -82,8 +82,10 @@ extension AppModel: LockedTalkActions {
         }
         // iOS won't start a recording from the background: only a mic that
         // is already running can be cut from (standby), or restarted on a
-        // session that is still active (WAKE holds it).
-        if !appIsActive, !standby.isLive, !(wakeMode && AudioSetup.isHeld) {
+        // session that is still active (WAKE holds it). A clip playing
+        // ducked has standby paused: the press ends the duck early and
+        // standby comes back first (`pttDown`).
+        if !appIsActive, !standby.isLive, !standbyDuckedForClip, !(wakeMode && AudioSetup.isHeld) {
             earcons.play(.error)
             lockedApply(.needsUnlock(at: Date()))
             log("UNLOCK TO TALK", urgent: true)
@@ -154,7 +156,7 @@ extension AppModel: LockedTalkActions {
 
     var lockedMic: LockedMic {
         if wakeMode, loop != nil { return .wake }
-        return standby.isLive ? .standby : .off
+        return standby.isLive || standbyDuckedForClip ? .standby : .off
     }
 
     /// The radio word on the card: AUTO's traffic is on BLE while the app
