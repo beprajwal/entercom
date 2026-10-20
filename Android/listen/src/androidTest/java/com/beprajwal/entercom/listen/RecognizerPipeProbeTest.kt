@@ -49,6 +49,7 @@ class RecognizerPipeProbeTest {
         val mic=StandbyMic(AndroidStandbyInput(),scope=scope)
         val live=CountDownLatch(1);var lease:AutoCloseable?=null
         val done=CountDownLatch(1)
+        var termination=ProbeTermination.Failed
         val transcripts=Collections.synchronizedList(mutableListOf<String>())
         val recognizer=AndroidRecognizer(context);val pipe=AudioPipe()
         try {
@@ -59,21 +60,23 @@ class RecognizerPipeProbeTest {
             assumeTrue("NOT MEASURED — app capture not eligible/live",live.await(5,TimeUnit.SECONDS))
             instrumentation.runOnMainSync { recognizer.start(1,"en-US",listOf("HAZARD","REGROUP"),pipe){event->
                 when(event){is RecognitionEvent.Text->transcripts+=event.text
-                    is RecognitionEvent.Ended,is RecognitionEvent.Failed->done.countDown()
+                    is RecognitionEvent.Ended->{termination=ProbeTermination.Ended;done.countDown()}
+                    is RecognitionEvent.Failed->{termination=when(event.kind){FailureKind.NoMatch->ProbeTermination.NoMatch;FailureKind.SpeechTimeout->ProbeTermination.SpeechTimeout;else->ProbeTermination.Failed};done.countDown()}
                     else->Unit}
             } }
             val supplied=if(mode=="pipe")pcm else ByteArray(pcm.size)
             val writer=scope.launch(Dispatchers.IO) {
                 try { for(offset in supplied.indices step 640){
                     pipe.write(supplied.copyOfRange(offset,minOf(offset+640,supplied.size)));delay(20)
-                } } finally {pipe.close()}
+                } } finally {pipe.finishInput()}
             }
             assertTrue("Provider did not terminate after pipe EOF",done.await(45,TimeUnit.SECONDS))
             runBlocking {writer.cancelAndJoin()}
             assertTrue("Shared app input stopped",mic.ring.written>0)
-            val text=KeyMatcher.normalize(transcripts.joinToString(" "))
-            if(mode=="pipe")assertTrue("Known pipe phrase not recognized: $text",text.contains(KeyMatcher.normalize(meta.getString("phrase"))))
-            else assertFalse("Provider used live mic despite silent pipe",text.contains("left puncture stopping"))
+            val heard=transcripts.toList()
+            val verdict=if(mode=="pipe")ProbeDiscrimination.recordedPipe(heard,meta.getString("phrase"),termination)
+                else ProbeDiscrimination.silentPipe(heard,termination)
+            assertTrue(verdict.reason,verdict.passed)
             Log.i("EntercomWakeProbe","SOURCE PROBE PASS mode=$mode device=${android.os.Build.MODEL} sdk=${android.os.Build.VERSION.SDK_INT} frames=${mic.ring.written}; field metrics NOT MEASURED")
         } finally {
             pipe.close()

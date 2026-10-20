@@ -14,18 +14,24 @@ class AudioPipe(private val io: CoroutineDispatcher = Dispatchers.IO) : AudioSou
     val read: ParcelFileDescriptor get() = descriptors[0]
     private val output = ParcelFileDescriptor.AutoCloseOutputStream(descriptors[1])
     private val closed = AtomicBoolean(false)
+    private val inputFinished = AtomicBoolean(false)
     private val writer = Mutex()
     override suspend fun write(pcm16: ByteArray) {
         require(pcm16.size % 2 == 0)
         writer.withLock {
-            check(!closed.get()) { "AUDIO PIPE CLOSED" }
+            check(!closed.get() && !inputFinished.get()) { "AUDIO PIPE CLOSED" }
             withContext(io) { output.write(pcm16) }
         }
+    }
+    /** Graceful EOF leaves the readable endpoint valid until the provider drains and terminates. */
+    fun finishInput() {
+        if (!inputFinished.compareAndSet(false, true)) return
+        runCatching { output.close() }
     }
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         runCatching { descriptors[0].close() }
         runCatching { descriptors[1].close() }
-        runCatching { output.close() }
+        finishInput()
     }
 }
