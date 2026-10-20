@@ -1,0 +1,33 @@
+Android/voice/src/main/java/com/beprajwal/entercom/voice/AudioTrackOutput.kt
+  s_71473cd8bef31b::t_e35a56a4fe1d98 38,48,75,107,154-160,214,218-223
+Android/voice/src/main/java/com/beprajwal/entercom/voice/EarconPlayer.kt
+  s_71473cd8bef31b::t_4c70e818fc6d5b 3,7-8,13,34,38,40,43-44,46-61
+Android/voice/src/main/java/com/beprajwal/entercom/voice/RogerAfterClips.kt
+  s_71473cd8bef31b::t_d54f46dea0a5f5 23-26,34,39-42,50,54-55,59,70,72-73,75,81,85-86,90,100-102,107-118,122,127
+Android/voice/src/main/java/com/beprajwal/entercom/voice/SystemAudioOutput.kt
+  s_71473cd8bef31b::t_6acdb3450ca810 1-171
+Android/voice/src/main/java/com/beprajwal/entercom/voice/android/SystemAudioOutput.kt
+  s_71473cd8bef31b::t_8b746d247b4f15 1-27
+Android/voice/src/test/java/com/beprajwal/entercom/voice/EarconPlayerTest.kt
+  s_71473cd8bef31b::t_eb80076192424f 12-13,21-24,32-45
+Android/voice/src/test/java/com/beprajwal/entercom/voice/RogerAfterClipsTest.kt
+  s_71473cd8bef31b::t_81a3696c6179c8 17-18,23-29,31,35-74
+Android/voice/src/test/java/com/beprajwal/entercom/voice/SystemAudioOutputTest.kt
+  s_71473cd8bef31b::t_8733c4c9049057 1-280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "78f1cf49381f181f7f5bb74fa1927c4cf02477d5",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
