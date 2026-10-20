@@ -1,0 +1,352 @@
+[
+  {
+    "key": "settings",
+    "kind": "shared",
+    "value": "SETTINGS",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "SETTINGS"
+  },
+  {
+    "key": "callSign",
+    "kind": "shared",
+    "value": "CALL SIGN",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "CALL SIGN"
+  },
+  {
+    "key": "loop",
+    "kind": "shared",
+    "value": "LOOP",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "LOOP"
+  },
+  {
+    "key": "appearance",
+    "kind": "shared",
+    "value": "APPEARANCE",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "APPEARANCE"
+  },
+  {
+    "key": "system",
+    "kind": "derived",
+    "value": "SYSTEM",
+    "swiftSource": "Entercom/App/Theme.swift",
+    "swiftLiteral": "SYSTEM",
+    "swiftCase": "system"
+  },
+  {
+    "key": "light",
+    "kind": "derived",
+    "value": "LIGHT",
+    "swiftSource": "Entercom/App/Theme.swift",
+    "swiftLiteral": "LIGHT",
+    "swiftCase": "light"
+  },
+  {
+    "key": "dark",
+    "kind": "derived",
+    "value": "DARK",
+    "swiftSource": "Entercom/App/Theme.swift",
+    "swiftLiteral": "DARK",
+    "swiftCase": "dark"
+  },
+  {
+    "key": "voiceSound",
+    "kind": "shared",
+    "value": "VOICE & SOUND",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "VOICE & SOUND"
+  },
+  {
+    "key": "voiceModel",
+    "kind": "shared",
+    "value": "VOICE MODEL",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "VOICE MODEL"
+  },
+  {
+    "key": "checking",
+    "kind": "shared",
+    "value": "CHECKING…",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "CHECKING…"
+  },
+  {
+    "key": "unsupported",
+    "kind": "shared",
+    "value": "NOT SUPPORTED",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "NOT SUPPORTED"
+  },
+  {
+    "key": "notInstalled",
+    "kind": "shared",
+    "value": "NOT INSTALLED",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "NOT INSTALLED"
+  },
+  {
+    "key": "downloadFailed",
+    "kind": "shared",
+    "value": "DOWNLOAD FAILED",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "DOWNLOAD FAILED"
+  },
+  {
+    "key": "installed",
+    "kind": "shared",
+    "value": "INSTALLED",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "INSTALLED"
+  },
+  {
+    "key": "downloadingPending",
+    "kind": "shared",
+    "value": "DOWNLOADING…",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "DOWNLOADING…"
+  },
+  {
+    "key": "downloadVoiceModel",
+    "kind": "shared",
+    "value": "DOWNLOAD VOICE MODEL",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "DOWNLOAD VOICE MODEL"
+  },
+  {
+    "key": "modelDownloadCaption",
+    "kind": "shared",
+    "value": "One download, best on Wi-Fi before the ride. After that, listening runs on this phone, offline.",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "One download, best on Wi-Fi before the ride. After that, listening runs on this phone, offline."
+  },
+  {
+    "key": "earcons",
+    "kind": "shared",
+    "value": "Earcons",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "Earcons"
+  },
+  {
+    "key": "earconsCaption",
+    "kind": "shared",
+    "value": "Short beeps for listen, sent, roger, error and members coming and going.",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "Short beeps for listen, sent, roger, error and members coming and going."
+  },
+  {
+    "key": "earbudVoice",
+    "kind": "shared",
+    "value": "Earbud button opens voice",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "Earbud button opens voice"
+  },
+  {
+    "key": "wakeWord",
+    "kind": "shared",
+    "value": "“Entercom” wake word",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "“Entercom” wake word"
+  },
+  {
+    "key": "wakeCaption",
+    "kind": "shared",
+    "value": "Keeps the mic on all ride and uses more battery. Music plays on undimmed.",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "Keeps the mic on all ride and uses more battery. Music plays on undimmed."
+  },
+  {
+    "key": "micStandby",
+    "kind": "shared",
+    "value": "MIC STANDBY",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "MIC STANDBY"
+  },
+  {
+    "key": "downloading",
+    "kind": "format",
+    "value": "DOWNLOADING 42%",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "DOWNLOADING \\(Int(f * 100))%"
+  },
+  {
+    "key": "earbudCaption",
+    "kind": "override",
+    "value": "Press a supported headset button, then say a preset or just talk. Press again to cancel. Needs the wake word or MIC STANDBY on.",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "Press an AirPods stem once, then say a preset or just talk. Press again to cancel. ",
+    "reason": "Android uses supported headset buttons rather than an AirPods-only stem gesture; the mic must already be live."
+  },
+  {
+    "key": "standbyCaption",
+    "kind": "override",
+    "value": "Keeps the mic open while a loop is on air so TALK works from the notification and the loop stays relayed while the phone sleeps. Shows Android's green mic indicator while the mic is active.",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "Keeps the mic open while a loop is on air so TALK works from the Lock Screen and the loop stays relayed while the phone sleeps. Shows the orange mic dot all ride.",
+    "reason": "Android notification controls and green microphone indicator replace the Apple Lock Screen control and orange privacy dot."
+  },
+  {
+    "key": "notificationCaption",
+    "kind": "override",
+    "value": "Shows the loop and its keys in the on-air notification. It stays on while a loop is on air.",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "Shows the loop on the Lock Screen and in the Dynamic Island while it's on air, with TALK and two keys. Starts when a loop goes on air; clears when you leave or end it.",
+    "reason": "The approved Android notification is always on while on air; it is not an Apple Live Activity or Dynamic Island."
+  },
+  {
+    "key": "soundCredits",
+    "kind": "shared",
+    "value": "SOUND CREDITS",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "SOUND CREDITS"
+  },
+  {
+    "key": "creditsGenerated",
+    "kind": "shared",
+    "value": "ALL EARCONS ARE GENERATED ON THIS DEVICE.",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "ALL EARCONS ARE GENERATED ON THIS DEVICE."
+  },
+  {
+    "key": "creditsNoThirdParty",
+    "kind": "shared",
+    "value": "NO THIRD-PARTY AUDIO. NOTHING TO CREDIT.",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "NO THIRD-PARTY AUDIO. NOTHING TO CREDIT."
+  },
+  {
+    "key": "creditsExplanation",
+    "kind": "shared",
+    "value": "Square-wave tones and a radio-squelch tail, each under 400 ms, synthesized by Entercom itself.",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "Square-wave tones and a radio-squelch tail, each under 400 ms, synthesized by Entercom itself."
+  },
+  {
+    "key": "listenOpen",
+    "kind": "shared",
+    "value": "LISTEN-OPEN",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "LISTEN-OPEN"
+  },
+  {
+    "key": "listenOpenCaption",
+    "kind": "shared",
+    "value": "A voice window opened, or PTT",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "A voice window opened, or PTT"
+  },
+  {
+    "key": "sent",
+    "kind": "shared",
+    "value": "SENT",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "SENT"
+  },
+  {
+    "key": "sentCaption",
+    "kind": "shared",
+    "value": "A preset left this phone",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "A preset left this phone"
+  },
+  {
+    "key": "roger",
+    "kind": "shared",
+    "value": "ROGER",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "ROGER"
+  },
+  {
+    "key": "rogerCaption",
+    "kind": "shared",
+    "value": "Your clip went out; after each clip played",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "Your clip went out; after each clip played"
+  },
+  {
+    "key": "error",
+    "kind": "shared",
+    "value": "ERROR",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "ERROR"
+  },
+  {
+    "key": "memberJoin",
+    "kind": "shared",
+    "value": "MEMBER JOIN",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "MEMBER JOIN"
+  },
+  {
+    "key": "memberJoinCaption",
+    "kind": "shared",
+    "value": "A member joined",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "A member joined"
+  },
+  {
+    "key": "memberLost",
+    "kind": "shared",
+    "value": "MEMBER LOST",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "MEMBER LOST"
+  },
+  {
+    "key": "memberLostCaption",
+    "kind": "shared",
+    "value": "A member was lost",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "A member was lost"
+  },
+  {
+    "key": "backToSettings",
+    "kind": "shared",
+    "value": "BACK TO SETTINGS",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "BACK TO SETTINGS"
+  },
+  {
+    "key": "errorCaption",
+    "kind": "override",
+    "value": "No match, nothing heard, no members",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "No match, nothing heard, no riders",
+    "reason": "Explicit user vocabulary override: members replaces historical riders; loop remains the product term."
+  },
+  {
+    "key": "noMembers",
+    "kind": "shared",
+    "value": "NO MEMBERS",
+    "swiftSource": "Entercom/App/TalkView.swift",
+    "swiftLiteral": "NO MEMBERS"
+  },
+  {
+    "key": "footer",
+    "kind": "format",
+    "value": "ENTERCOM 1.2 (3) · NODE CDEF",
+    "swiftSource": "Entercom/App/SettingsView.swift",
+    "swiftLiteral": "ENTERCOM \\(Self.version) · NODE \\(model.nodeId.description.suffix(4).uppercased())"
+  },
+  {
+    "key": "alwaysOn",
+    "kind": "android",
+    "value": "ALWAYS ON",
+    "designSource": "docs/superpowers/plans/2026-10-20-android-a6.md",
+    "reason": "Approved Android S1 platform copy; not a shared Apple string."
+  },
+  {
+    "key": "battery",
+    "kind": "android",
+    "value": "BATTERY",
+    "designSource": "docs/superpowers/plans/2026-10-20-android-a6.md",
+    "reason": "Approved Android S1 platform copy; not a shared Apple string."
+  },
+  {
+    "key": "addTalkTile",
+    "kind": "android",
+    "value": "ADD THE TALK TILE",
+    "designSource": "docs/superpowers/plans/2026-10-20-android-a6.md",
+    "reason": "Approved Android S1 platform copy; not a shared Apple string."
+  }
+]
