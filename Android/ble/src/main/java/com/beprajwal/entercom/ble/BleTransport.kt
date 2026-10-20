@@ -33,6 +33,7 @@ class BleTransport(
     private var stopped = false
     private var scanning = false
     private var powered = false
+    private var servicePublished = false
     private val connecting = mutableMapOf<String, Double>()
     private val connectedAt = mutableMapOf<String, Double>()
     private enum class Stage { CONNECT, MTU, SERVICES, READ_CTRL, WRITE_CTRL, SUBSCRIBE }
@@ -58,6 +59,7 @@ class BleTransport(
 
     private fun post(action: () -> Unit) = executor.execute { action() }
     private fun callback(action: () -> Unit) = post { if (started && !stopped) action() }
+    private fun peripheralCallback(action: () -> Unit) = callback { if (powered) action() }
     private fun handshake(address: String, stage: Stage, action: () -> Unit) = callback {
         if (stages[address] == stage) action()
     }
@@ -214,13 +216,21 @@ class BleTransport(
     }
 
     override fun onPowerChanged(on: Boolean) = callback {
+        if (powered == on) return@callback
         powered = on
+        servicePublished = false
         if (on) { radio.publishService(); startScan() } else {
+            radio.stopScan()
+            radio.stopAdvertising()
+            radio.removeService()
             scanning = false
             for (address in connecting.keys.toList()) clearCentral(address)
             for (link in links.values.toList()) { if (link.central) selector.linkDown(link.address); drop(link.id) }
             centrals.clear()
             centralNodes.clear()
+            centralMtus.clear()
+            maxChunks.clear()
+            peripheralNodes.clear()
         }
     }
 
@@ -238,7 +248,13 @@ class BleTransport(
         }
     }
 
-    override fun onServicePublished(ok: Boolean) = callback { if (ok && powered) radio.startAdvertising(false) }
+    private fun advertise() {
+        if (powered && servicePublished) radio.startAdvertising(lowLatency = true)
+    }
+
+    override fun onServicePublished(ok: Boolean) = callback {
+        if (ok && powered) { servicePublished = true; advertise() }
+    }
     override fun onConnected(address: String) = handshake(address, Stage.CONNECT) {
         connectedAt[address] = now()
         stages[address] = Stage.MTU
@@ -300,22 +316,30 @@ class BleTransport(
     }
     override fun onNotification(address: String, chunk: ByteArray) = callback { ingest(centralLinkId(address), chunk) }
 
-    // Peripheral support needed for symmetric duplicate-link settlement. Task 9 extends its coverage.
-    override fun onCentralConnected(address: String) = callback { centrals += address }
-    override fun onCentralDisconnected(address: String) = callback {
-        centrals -= address
+    // Some GATT servers also report connections made by our client role.
+    override fun onCentralConnected(address: String) = peripheralCallback {
+        if (!powered || address in connecting || links.containsKey(centralLinkId(address))) return@peripheralCallback
+        centrals += address
+        advertise() // Legacy Unisoc stacks stop advertising when a central connects.
+    }
+    override fun onCentralDisconnected(address: String) = peripheralCallback {
+        val known = centrals.remove(address) || centralNodes.containsKey(address) || links.containsKey(peripheralLinkId(address))
+        if (!known) return@peripheralCallback
         centralNodes.remove(address)
         centralMtus.remove(address)
         drop(peripheralLinkId(address))
+        advertise()
     }
-    override fun onCentralMtu(address: String, mtu: Int) = callback { centralMtus[address] = minOf(mtu - 3, 512).coerceAtLeast(20) }
-    override fun onCtrlReadRequest(address: String, requestId: Int, offset: Int) = callback {
+    override fun onCentralMtu(address: String, mtu: Int) = peripheralCallback { centralMtus[address] = mtu }
+    override fun onCtrlReadRequest(address: String, requestId: Int, offset: Int) = peripheralCallback {
         val value = ctrlValue()
         if (offset !in 0..value.size) radio.respond(address, requestId, BleRadio.ATT_INVALID_OFFSET, null)
         else radio.respond(address, requestId, 0, value.copyOfRange(offset, value.size))
     }
-    override fun onCtrlWriteRequest(address: String, requestId: Int, value: ByteArray, responseNeeded: Boolean) = callback {
-        val status = when (val decision = BleLinkRules.onCtrlWrite(value, nodeId, loopTags, wallClockMillis(), ::hasVerifiedLink)) {
+    override fun onCtrlWriteRequest(address: String, requestId: Int, value: ByteArray, responseNeeded: Boolean) = peripheralCallback {
+        val decision = BleLinkRules.onCtrlWrite(value, nodeId, loopTags, wallClockMillis(), ::hasVerifiedLink)
+        EntercomLog.ble.notice("ctrl write $address: $decision")
+        val status = when (decision) {
             is BleLinkRules.CtrlWriteDecision.Accept -> {
                 centralNodes[address] = decision.node
                 ForeignPeers.forgetJoined(address, decision.node, foreign, ignored)
@@ -327,13 +351,17 @@ class BleTransport(
         }
         if (responseNeeded) radio.respond(address, requestId, status, null)
     }
-    override fun onCccdWrite(address: String, requestId: Int, enabled: Boolean, responseNeeded: Boolean) = callback {
+    override fun onCccdWrite(address: String, requestId: Int, enabled: Boolean, responseNeeded: Boolean) = peripheralCallback {
         if (responseNeeded) radio.respond(address, requestId, 0, null)
         val peer = centralNodes[address]
-        if (enabled && peer != null) linkUp(Link(peripheralLinkId(address), address, false, peer, centralMtus[address] ?: 20))
-        else if (!enabled) { centralNodes.remove(address); drop(peripheralLinkId(address)) }
+        if (enabled && peer != null) linkUp(Link(peripheralLinkId(address), address, false, peer, minOf((centralMtus[address] ?: 23) - 3, 512)))
+        else if (!enabled) {
+            centralNodes.remove(address)
+            centralMtus.remove(address)
+            drop(peripheralLinkId(address))
+        }
     }
-    override fun onTxWrite(address: String, requestId: Int, value: ByteArray, responseNeeded: Boolean) = callback {
+    override fun onTxWrite(address: String, requestId: Int, value: ByteArray, responseNeeded: Boolean) = peripheralCallback {
         ingest(peripheralLinkId(address), value)
         if (responseNeeded) radio.respond(address, requestId, 0, null)
     }
