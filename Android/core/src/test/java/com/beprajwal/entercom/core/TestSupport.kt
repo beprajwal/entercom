@@ -155,3 +155,25 @@ fun msgIdOf(frame: ByteArray): ULong? {
 
 /** The real wall clock in milliseconds: a fresh origin timestamp for frames a test makes by hand. */
 fun wallNowMillis(): Long = System.currentTimeMillis()
+
+/**
+ * Swift `idle(m) { delivered }` for a messenger without a presence timer:
+ * nothing left on the clock, every frame handled, no task pending.
+ */
+fun TestScope.idle(m: Messenger, delivered: () -> Int): Boolean {
+    testScheduler.advanceUntilIdle()
+    return m.framesHandled == delivered() && m.pendingTasks == 0
+}
+
+/**
+ * [idle] for a messenger whose presence timer runs (it never lets the clock
+ * go idle): steps virtual time until every frame is handled and no task is
+ * pending — only the timer is left.
+ */
+suspend fun TestScope.quiet(m: Messenger, budgetMs: Long = 300_000, delivered: () -> Int): Boolean =
+    until(budgetMs) { m.framesHandled == delivered() && m.pendingTasks == 0 }
+
+/** The message type of [frame] if it decodes as a known envelope (plaintext or sealed: the header says). */
+fun typeOf(frame: ByteArray): MessageType? = runCatching { Envelope.decodeHeader(frame) }.getOrNull()?.let { MessageType.fromRaw(it.rawType) }
+
+fun received(events: List<MessengerEvent>): List<Envelope> = events.filterIsInstance<MessengerEvent.Received>().map { it.envelope }
