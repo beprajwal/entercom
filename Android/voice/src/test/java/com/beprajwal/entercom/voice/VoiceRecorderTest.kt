@@ -125,4 +125,13 @@ class VoiceRecorderTest {
         try{recorder.start(1);assertEquals(0,input.starts);assertEquals(TalkState.Idle,recorder.state.value)}finally{recorder.close();mic.close()}
     }
 
+    @Test fun shutdownWaitsForCancelledCodecFinallyBeforeDispatcherCanClose()=runTest {
+        val r=rig();val cleaning=CompletableDeferred<Unit>();val release=CompletableDeferred<Unit>()
+        r.codec.before={try{awaitCancellation()}finally{withContext(NonCancellable){cleaning.complete(Unit);release.await()}}}
+        r.recorder.start(1);r.mic.ring.append(FloatArray(4800));r.recorder.stopAndSend(1);runCurrent()
+        r.recorder.close();runCurrent();assertTrue(cleaning.isCompleted)
+        val waiting=async{r.recorder.awaitClosed()};runCurrent();assertFalse(waiting.isCompleted)
+        release.complete(Unit);runCurrent();waiting.await();r.mic.close()
+    }
+
 }
