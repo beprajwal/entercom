@@ -10,8 +10,11 @@ The Android port of EntercomKit, module for module (spec: `docs/superpowers/spec
 | `ui` | `Theme.swift`, `LoopUI.swift`, `ScreenScaffold.swift` | The Field Radio design system in Compose (spec §10): colour tokens (System / Light / Dark), Chakra Petch and Fragment Mono, spacing, and the shared components (plates, LCD, headers, scaffold, rockers, key grid, member plates, QR, camera overlays) |
 | `catalog` | — | Debug-only app showing every `ui` component in every state, light and dark, plus a static T1 Talk screen for comparing against the A6 boards |
 | `loop` | EntercomLoop | HKDF and AES-GCM helpers, `LoopCipher`, the loop model, invites v1/v2, loop config and loop end messages, pairing code, PBKDF2 secret, X25519 handshake and frames |
+| `ble` | EntercomBLE | BLE transport, CTRL handshake, link selection, foreign-device memory and chunk queues; pure rules behind `BleRadio`, with Android Bluetooth calls confined to the `android` package |
+| `voice` | EntercomVoice (codec spike) | Host-tested Opus TOC and resampling, synchronous MediaCodec encode/decode, and real-device bidirectional fixture probes |
+| `app` | AppModel / debug Talk | `OnAirService` owns the radio stack and Messenger; paste-invite join, roster, LCD, preset keys and TTS. Voice controls arrive in A5. |
 
-`core` and `loop` are pure JVM code (`core` on `kotlinx-coroutines-core`): no `android.*` imports (`./gradlew check` enforces it), so the host-JVM unit tests exercise exactly what ships. Crypto is JCA plus Tink for X25519 and Ed25519 (spec §4). The `ble`, `voice`, `listen` and `app` modules come in later milestones.
+`core` and `loop` are pure JVM code (`core` on `kotlinx-coroutines-core`): no `android.*` imports (`./gradlew check` enforces it), so the host-JVM unit tests exercise exactly what ships. Crypto is JCA plus Tink for X25519 and Ed25519 (spec §4). The `ble` and `voice` modules keep their rules pure and isolate platform imports under `android` packages. `listen` arrives with wake phrases in A8.
 
 ## Tests
 
@@ -26,11 +29,47 @@ The suites read the golden vectors in `../fixtures/` (Gradle passes the path as 
 
 The messenger suites (`core`'s `MessengerTest`, `RelayTest`, `ReliableTest`, `HelloRetryTest`, `PropertyTest`, …) run on `kotlinx-coroutines-test` virtual time: every messenger, transport and the mesh simulator (`MeshSim`, in `core`'s test sources, sealing with the real `LoopCipher`) share one `StandardTestDispatcher`, so a relay wait or a two-minute hello back-off costs nothing and every run repeats exactly. `TestSupport.kt` has the rules: `runMeshTest` (stops every transport when the body ends), a foreground `mesh()` scope for run loops and recorders (never `backgroundScope`, whose work `advanceUntilIdle()` skips), `until { }` for waiting and `idle()` for "nothing left to happen".
 
-One test runs on a phone rather than the host: `PayloadVectorsDeviceTest` checks `payloads.json`'s trimming cases on Android's ICU-backed regex. Pair the phone for wireless debugging, `adb connect <ip>:<port>`, then:
+Device probes run on the paired phone: `core` has three payload/grapheme tests using Android ICU; `voice` has six Opus codec probes. Run `adb devices -l` first, connect the current wireless debugging port, and select one device:
 
 ```bash
-./gradlew :core:connectedDebugAndroidTest   # report: core/build/reports/androidTests/connected/debug/index.html
+ANDROID_SERIAL='<device serial>' ./gradlew :core:connectedDebugAndroidTest
+ANDROID_SERIAL='<device serial>' ./gradlew :voice:connectedDebugAndroidTest
+# Reports: <module>/build/reports/androidTests/connected/debug/index.html
 ```
+
+
+AGP 9.4.1 can report a failed connected run after all tests pass when the selected serial is an IP address with a colon: its result lookup does not decode the escaped colon. Select the phone's mDNS serial from the device list instead (quote spaces and parentheses). This workaround was verified with a successful core run; do not change the test assertions or dependency versions.
+
+The realme passed the three core device tests. Its Opus run passed five of six probes, and the committed Android fixture decodes successfully on the Mac. The ten-second timing probe remains a real failure: encode 1,481 ms, decode 1,949 ms, against unchanged <1 s assertions. The steady tone is 6,645 bytes at the configured 8 kbps VBR target. See the A3 execution notes for profiling and the documented size-tolerance correction.
+
+## Install and logs
+
+From the repository root, use `make install-android ADB_CONNECT=<ip>:<port>` for the app. The helper builds and selects the APK only inside `Android/app`; it cannot accidentally install the component catalog. Select the catalog explicitly with `ANDROID_MODULE=catalog ANDROID_APP_ID=com.beprajwal.entercom.catalog`.
+
+Capture the app's channels with:
+
+```bash
+adb -s '<device serial>' logcat -v time -s Entercom.ble:V Entercom.messenger:V Entercom.lifecycle:V
+```
+
+## Opus fixture round trip
+
+`fixtures/opus.json` contains genuine Swift-encoded packets; the realme instrumentation test checks their length, RMS and tone pitch. `fixtures/opus-android.json` contains genuine realme-encoded packets, checked by Swift's `OpusCodecTests.decodesTheRealmesPackets`. No fixture is synthesized to stand in for a device run.
+
+Gradle normally uninstalls a library test APK after a connected run, removing its external files. To retrieve a fresh Android fixture, install the built test APK and run its writer directly before pulling:
+
+```bash
+adb -s '<device serial>' install -r voice/build/outputs/apk/androidTest/debug/voice-debug-androidTest.apk
+adb -s '<device serial>' shell am instrument -w -r \
+  -e class 'com.beprajwal.entercom.voice.OpusCodecDeviceTest#writesAndroidFixture' \
+  com.beprajwal.entercom.voice.test/androidx.test.runner.AndroidJUnitRunner
+adb -s '<device serial>' pull \
+  /sdcard/Android/data/com.beprajwal.entercom.voice.test/files/opus-android.json ../fixtures/opus-android.json
+cd ../Entercom/Packages/EntercomKit
+swift test --filter OpusCodecTests
+```
+
+Commit the pulled file only after reverse decoding succeeds. Re-run the complete device suite separately; a passing fixture subset does not hide an open timing failure.
 
 ## Regenerating the golden vectors
 
@@ -38,7 +77,7 @@ The Swift tests are the source of truth. After a wire change on iOS:
 
 ```bash
 cd ../Entercom/Packages/EntercomKit
-ENTERCOM_WRITE_FIXTURES=1 swift test --filter Fixtures   # rewrite fixtures/*.json
+ENTERCOM_WRITE_FIXTURES=1 swift test --filter Fixtures   # rewrite Swift-owned fixtures/*.json
 git diff ../../../fixtures                              # review what moved
 ```
 

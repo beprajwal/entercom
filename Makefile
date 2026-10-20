@@ -25,9 +25,11 @@ override DEVICE_ID = $(or $(if $(filter 14pm,$(DEVICE)),$(IPHONE_14PM)),$(if $(f
 MAC_INSTALL_DIR ?= /Applications
 
 # --- Android -----------------------------------------------------------------
-# The app lives in Android/ once it lands; until then point at the spike:
-#   make install-android ANDROID_DIR=spikes/BLEProbeAndroid ANDROID_APP_ID=com.beprajwal.bleprobe
+# Select one application module; the catalog and spike remain installable:
+#   make install-android ANDROID_MODULE=catalog ANDROID_APP_ID=com.beprajwal.entercom.catalog
+#   make install-android ANDROID_DIR=spikes/BLEProbeAndroid ANDROID_MODULE=app ANDROID_APP_ID=com.beprajwal.bleprobe
 ANDROID_DIR     ?= Android
+ANDROID_MODULE  ?= app
 ANDROID_APP_ID  ?= com.beprajwal.entercom
 ANDROID_VARIANT ?= debug
 JAVA_HOME       ?= /opt/homebrew/opt/openjdk@17
@@ -36,7 +38,7 @@ export JAVA_HOME ANDROID_HOME
 # Wireless adb: ADB_CONNECT=192.168.1.20:5555 connects first; SERIAL picks one of several devices.
 ADB_CONNECT ?=
 SERIAL      ?=
-ADB := adb $(if $(SERIAL),-s $(SERIAL),$(if $(ADB_CONNECT),-s $(ADB_CONNECT)))
+ADB := adb $(if $(SERIAL),-s "$(SERIAL)",$(if $(ADB_CONNECT),-s "$(ADB_CONNECT)"))
 # Release signing for ANDROID_VARIANT=release, never in the repo.
 RELEASE_ENV ?= $(HOME)/.entercom-release/entercom-release.env
 
@@ -46,7 +48,7 @@ RELEASE_ENV ?= $(HOME)/.entercom-release/entercom-release.env
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 	@echo
-	@echo "  install-ios DEVICE=14pm|13|<udid>   install-android ADB_CONNECT=<ip:port>   release VERSION=x.y.z"
+	@echo "  install-ios DEVICE=14pm|13|<udid>   install-android ANDROID_MODULE=app|catalog ADB_CONNECT=<ip:port>   release VERSION=x.y.z"
 
 test: ## EntercomKit unit tests (swift test)
 	cd Entercom/Packages/EntercomKit && swift test
@@ -87,22 +89,22 @@ build-android: ## Gradle build + unit tests (ANDROID_DIR, as CI)
 	@[[ -x "$(ANDROID_DIR)/gradlew" ]] || { echo "no Gradle project at $(ANDROID_DIR) (set ANDROID_DIR=spikes/BLEProbeAndroid for the spike)"; exit 2; }
 	cd $(ANDROID_DIR) && ./gradlew assembleDebug testDebugUnitTest
 
-install-android: ## adb install + launch (ANDROID_VARIANT=debug|release, ADB_CONNECT=ip:port)
-	@[[ -x "$(ANDROID_DIR)/gradlew" ]] || { echo "no Gradle project at $(ANDROID_DIR) (set ANDROID_DIR=spikes/BLEProbeAndroid ANDROID_APP_ID=com.beprajwal.bleprobe)"; exit 2; }
+install-android: ## adb install + launch (ANDROID_MODULE=app, ANDROID_VARIANT=debug|release, ADB_CONNECT=ip:port)
+	@[[ -x "$(ANDROID_DIR)/gradlew" ]] || { echo "no Gradle project at $(ANDROID_DIR) (set ANDROID_DIR=spikes/BLEProbeAndroid ANDROID_MODULE=app ANDROID_APP_ID=com.beprajwal.bleprobe)"; exit 2; }
 	$(if $(ADB_CONNECT),adb connect $(ADB_CONNECT))
 	@if [[ "$(ANDROID_VARIANT)" == release ]]; then \
 	  [[ -r "$(RELEASE_ENV)" ]] || { echo "release signing needs $(RELEASE_ENV)"; exit 2; }; \
 	  set -a; source "$(RELEASE_ENV)"; set +a; \
-	  cd $(ANDROID_DIR) && ./gradlew --init-script "$(CURDIR)/scripts/android/release.init.gradle" assembleRelease; \
+	  cd $(ANDROID_DIR) && ./gradlew --init-script "$(CURDIR)/scripts/android/release.init.gradle" :$(ANDROID_MODULE):assembleRelease; \
 	else \
-	  cd $(ANDROID_DIR) && ./gradlew assembleDebug; \
+	  cd $(ANDROID_DIR) && ./gradlew :$(ANDROID_MODULE):assembleDebug; \
 	fi
-	@apk="$$(find $(ANDROID_DIR) -path '*/build/outputs/apk/$(ANDROID_VARIANT)/*.apk' -not -path '$(ANDROID_DIR)/build/*' | head -1)"; \
-	  [[ -n "$$apk" ]] || { echo "no $(ANDROID_VARIANT) APK found"; exit 1; }; \
+	@apk="$$(find '$(ANDROID_DIR)/$(ANDROID_MODULE)/build/outputs/apk/$(ANDROID_VARIANT)' -maxdepth 1 -type f -name '*.apk' | head -1)"; \
+	  [[ -n "$$apk" ]] || { echo "no $(ANDROID_MODULE) $(ANDROID_VARIANT) APK found"; exit 1; }; \
 	  echo "installing $$apk"; \
 	  $(ADB) install -r "$$apk" || { \
-	    echo "INSTALL_FAILED_UPDATE_INCOMPATIBLE (signature differs, debug vs release): $(ADB) uninstall $(ANDROID_APP_ID), then retry"; \
-	    echo "INSTALL_FAILED_VERSION_DOWNGRADE (lower versionCode than installed): $(ADB) install -r -d \"$$apk\""; \
+	    echo "INSTALL_FAILED_UPDATE_INCOMPATIBLE (signature differs, debug vs release): on the selected device, adb uninstall $(ANDROID_APP_ID), then retry"; \
+	    echo "INSTALL_FAILED_VERSION_DOWNGRADE (lower versionCode than installed): on the selected device, adb install -r -d \"$$apk\""; \
 	    exit 1; }
 	$(ADB) shell monkey -p $(ANDROID_APP_ID) -c android.intent.category.LAUNCHER 1 >/dev/null
 
