@@ -174,9 +174,10 @@ public struct BroadcastResult: Sendable, Equatable {
 /// the same: the peer hasn't verified us, so it dropped what we sent. To
 /// save airtime, while our retry task runs on a link its peer hasn't
 /// confirmed, an answer only undoes claims and marks a catch-up due; it
-/// starts at our next back-off resend, when the peer confirms, or when the
-/// task ends. A one-way link thus costs about one catch-up per back-off
-/// resend. Claims are kept only for stored messages,
+/// starts at our next back-off resend, when the peer confirms, when the
+/// task ends, or — answered in our 1 s round — once the peer's hellos go
+/// quiet for `helloQuietInterval`. A one-way link thus costs about one
+/// catch-up per back-off resend. Claims are kept only for stored messages,
 /// at most as many as the store holds.
 ///
 /// **Freshness.** A sealer rejects authentic frames older than its window
@@ -212,6 +213,10 @@ public actor Messenger {
     public static let helloBackoffCap: Duration = .seconds(30)
     /// No hello resends on a link this long after it came up.
     public static let helloGiveUp: Duration = .seconds(120)
+    /// A peer silent this long after we answered its hello (in our 1 s
+    /// round) has verified us: longer than its 1 s retry gap, and than its
+    /// first back-off gap (2 s), so a still-waiting peer is never mistaken.
+    public static let helloQuietInterval: Duration = .milliseconds(2500)
     /// Least time between answers to hellos on one verified link.
     public static let helloAnswerInterval: TimeInterval = 2
     /// How long ACKs are gathered (per destination: one direct peer, or the
@@ -373,10 +378,19 @@ public actor Messenger {
     /// linkDown, a new linkUp, or stop.
     private var helloRetryTasks: [LinkID: Task<Void, Never>] = [:]
     /// Links whose hello retry task is running and whose peer hasn't
-    /// confirmed them, by generation. Answers then only undo claims: the
-    /// catch-up waits for our next back-off resend, the peer confirming, or
-    /// the task ending — one catch-up per resend, not per answer as well.
+    /// confirmed them, by generation. Answers then only undo claims and
+    /// mark a catch-up due (`catchUpDue`). It starts at our next back-off
+    /// resend, when the peer confirms, when the task ends, or — for an
+    /// answer during our 1 s round — once the peer's hellos go quiet for
+    /// `helloQuietInterval` (it verified us; a one-way peer keeps saying
+    /// hello every second). So a one-way link costs one catch-up per
+    /// back-off resend, not one per answer as well.
     private var deferCatchUps: [LinkID: UInt64] = [:]
+    /// Links whose retry task is still in its 1 s round, by generation.
+    private var inHelloRound: [LinkID: UInt64] = [:]
+    /// Authentic hellos heard on each link, so a quiet check can tell
+    /// whether the peer said hello again.
+    private var peerHellos: [LinkID: Int] = [:]
     /// A hello was answered (claims undone) while catch-ups were deferred:
     /// one is due when the deferral ends, by generation.
     private var catchUpDue: [LinkID: UInt64] = [:]
@@ -624,6 +638,8 @@ public actor Messenger {
             replayAgain[info.id] = nil
             deferCatchUps[info.id] = nil
             catchUpDue[info.id] = nil
+            inHelloRound[info.id] = nil
+            peerHellos[info.id] = nil
             if sealer != nil {
                 // Sealed: the radio's name for the peer is only a claim. The
                 // link joins `peers` when that node's hello opens on it.
@@ -670,6 +686,8 @@ public actor Messenger {
             replaying[id] = nil
             deferCatchUps[id] = nil
             catchUpDue[id] = nil
+            inHelloRound[id] = nil
+            peerHellos[id] = nil
             if unverified.removeValue(forKey: id) != nil {
                 linkGenerations[id] = nil
                 hellos[id] = nil
@@ -806,6 +824,7 @@ public actor Messenger {
                     return
                 }
                 (node, name) = (envelope.senderId, hello.name)
+                peerHellos[link, default: 0] += 1
                 answered = peers[link]?.nodeId == node && unverified[link] == nil
                 if answered { answerHello(on: link, from: node, now: now) }
                 if let radioNamed = unverified.removeValue(forKey: link) {
@@ -1224,6 +1243,7 @@ public actor Messenger {
         let waits = Self.helloRetryWaits(interval: interval)
         helloRetryTasks[link]?.cancel()
         deferCatchUps[link] = generation
+        inHelloRound[link] = generation
         pendingTasks += 1
         helloRetryTasks[link] = Task { [weak self] in
             var elapsed = Duration.zero
@@ -1259,6 +1279,7 @@ public actor Messenger {
     /// unconfirmed link gets our hello only on back-off waits.
     private func resendHello(on link: LinkID, recipient: NodeID, generation: UInt64, backoff: Bool) async -> Bool {
         guard !stopped, linkGenerations[link] == generation else { return false }
+        if backoff { inHelloRound[link] = nil }
         let verified = unverified[link] == nil
         if verified {
             guard peers[link] != nil, !peerConfirmed.contains(link) else {
@@ -1332,6 +1353,7 @@ public actor Messenger {
             // the task ending starts the catch-up (see `deferCatchUps`).
             peerDroppedOurFrames(on: link, node: node, now: now, rerun: false)
             catchUpDue[link] = generation
+            if inHelloRound[link] == generation { checkPeerGoesQuiet(on: link, generation: generation) }
         } else {
             peerDroppedOurFrames(on: link, node: node, now: now)
         }
@@ -1342,6 +1364,29 @@ public actor Messenger {
             await self.sendHello(to: link, recipient: node)
             if self.linkGenerations[link] == generation { await self.sendLinkPresence(to: link) }
             self.taskFinished()
+        }
+    }
+
+    /// After `helloQuietInterval`: if `link`'s peer has said no hello since
+    /// now, it has verified us (see `deferCatchUps`), so a due catch-up starts.
+    private func checkPeerGoesQuiet(on link: LinkID, generation: UInt64) {
+        let heard = peerHellos[link] ?? 0
+        pendingTasks += 1
+        Task {
+            await self.pause(Self.helloQuietInterval)
+            self.peerWentQuiet(on: link, generation: generation, heard: heard)
+            self.taskFinished()
+        }
+    }
+
+    private func peerWentQuiet(on link: LinkID, generation: UInt64, heard: Int) {
+        guard linkGenerations[link] == generation, (peerHellos[link] ?? 0) == heard,
+              catchUpDue[link] == generation, let node = peers[link]?.nodeId else { return }
+        catchUpDue[link] = nil
+        if isReplaying(to: link) {
+            replayAgain[link] = generation
+        } else {
+            startReplay(to: link, peer: node, now: monotonicSeconds())
         }
     }
 

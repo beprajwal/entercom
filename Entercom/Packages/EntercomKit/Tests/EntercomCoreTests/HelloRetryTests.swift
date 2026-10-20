@@ -35,7 +35,9 @@ import EntercomLoop
         // 2 never got 1's hello: it resent its own, and 1 answered.
         #expect(await sim[2].messenger.helloRetries >= 1)
         #expect(await sim[1].messenger.helloAnswersSent == 1)
-        #expect(sim.scheduler.now <= .seconds(3))
+        // Verified at the 1 s retry; the virtual clock may run on to the
+        // answer's quiet check (`helloQuietInterval` later), no further.
+        #expect(sim.scheduler.now <= .seconds(1) + Messenger.helloQuietInterval)
         #expect(await sim.idle()) // retries stop once verified
     }
 
@@ -386,6 +388,38 @@ import EntercomLoop
         // task ends for the answers since its last resend: 8, not ~18.
         let catchUps = await sim[1].messenger.catchUpsStarted
         #expect(catchUps <= 2 + Messenger.helloRetryWaits(interval: Messenger.helloRetryInterval).count - (Messenger.helloAttempts - 1))
+    }
+
+    @Test(arguments: [false, true])
+    func aPeerThatVerifiedUsThroughOurAnswerGetsItsCatchUpPromptly(dropPresence: Bool) async throws {
+        // Regression (review probe): 1 holds 5 presets; its first hello is
+        // lost, so 2 drops the first catch-up. 2's retry (1 s) is answered
+        // and 2 verifies 1 — then goes quiet. With `dropPresence`, 2's
+        // presences are lost too, so 1 never sees 2 confirm: the catch-up
+        // must start once 2's hellos stop, not at 1's next back-off resend.
+        let sim = MeshSim(count: 2)
+        var ids: Set<UInt64> = []
+        for i in 0 ..< 5 { ids.insert(try await sim[1].messenger.broadcast(.preset, payload: Data("A\(i)".utf8)).msgId) }
+        let dropper = HelloDropper(1)
+        sim.radio.dropFrames { from, to, frame in
+            if from == 1 && to == 2 { return dropper.drop(frame) }
+            return dropPresence && (try? Envelope.decodeHeader(frame))?.rawType == MessageType.presence.rawValue
+        }
+        let two = sim[2], wanted = ids
+        let byDeadline = MsgIdBox()
+        sim.scheduler.hold()
+        Self.ticking(sim)
+        sim.scheduler.spawn(at: .milliseconds(3600), tag: 95) {
+            let all = await two.events.wait { events in
+                Set(MessengerTests.received(events).map(\.msgId)).isSuperset(of: wanted)
+            }
+            byDeadline.value = all ? 1 : 0
+        }
+        sim.connect(1, 2)
+        sim.scheduler.release()
+        #expect(await sim.idle())
+        #expect(await Self.has(sim, 2, ids))
+        #expect(byDeadline.value == 1) // by about 3.5 s
     }
 
     @Test func replayClaimsStayBoundedOnALinkThatNeverConfirms() async throws {
