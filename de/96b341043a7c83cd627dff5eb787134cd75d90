@@ -1,0 +1,40 @@
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_a3b65f713d0b21 230,304,750,970,998,1053
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/LockedCardRules.swift
+  s_cc7d6cfac4ebeb::t_a3b65f713d0b21 75
+  s_cc7d6cfac4ebeb::t_034998e504b396 74
+Entercom/App/LoopDetailView.swift
+  s_cc7d6cfac4ebeb::t_a3b65f713d0b21 30,75
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/LockedTalkState.swift
+  s_cc7d6cfac4ebeb::t_a3b65f713d0b21 334,399
+Entercom/App/JoinView.swift
+  s_cc7d6cfac4ebeb::t_a3b65f713d0b21 176
+Entercom/App/SettingsView.swift
+  s_cc7d6cfac4ebeb::t_a3b65f713d0b21 364-365
+Entercom/Packages/EntercomKit/Tests/EntercomLockedTests/LockedSurfacesTests.swift
+  s_cc7d6cfac4ebeb::t_5e78f30d29301f 318,384
+Entercom/Packages/EntercomKit/Tests/EntercomLockedTests/LockedTalkStateTests.swift
+  s_cc7d6cfac4ebeb::t_5e78f30d29301f 152,155,243
+Entercom/App/LockedTalk.swift
+  s_cc7d6cfac4ebeb::t_a3b65f713d0b21 80
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/ControlState.swift
+  s_cc7d6cfac4ebeb::t_034998e504b396 11
+Entercom/App/MyLoopsView.swift
+  s_cc7d6cfac4ebeb::t_a3b65f713d0b21 95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "de96b341043a7c83cd627dff5eb787134cd75d90",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
