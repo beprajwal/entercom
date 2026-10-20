@@ -1,0 +1,25 @@
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/FixturesMessengerTests.swift
+  s_cc7d6cfac4ebeb::t_4facff76ff5eea 1-145
+Entercom/Packages/EntercomKit/Sources/EntercomCore/Messenger.swift
+  s_cc7d6cfac4ebeb::t_f51effdcce75ba 266-271,357-359,367-369,1608-1611
+fixtures/mesh-graphs.json
+  s_cc7d6cfac4ebeb::t_fcd2291899b653 1-2443
+fixtures/messenger.json
+  s_cc7d6cfac4ebeb::t_6276d1f62dcb26 1-229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c3089450362e26cc1fa5b6cbb2a48eb9e6d657b0",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

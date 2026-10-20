@@ -1,0 +1,27 @@
+Android/core/build.gradle.kts
+  s_cc7d6cfac4ebeb::t_883c2d31eb9e28 42,44-47
+Android/core/src/main/java/com/beprajwal/entercom/core/Log.kt
+  s_cc7d6cfac4ebeb::t_714e3a5811ad86 1-34
+Android/core/src/main/java/com/beprajwal/entercom/core/PairingRadio.kt
+  s_cc7d6cfac4ebeb::t_04fdb667a97c8e 1-73
+Android/core/src/main/java/com/beprajwal/entercom/core/Transport.kt
+  s_cc7d6cfac4ebeb::t_5f562918cfbe2a 1-79
+Android/core/src/test/java/com/beprajwal/entercom/core/TransportTest.kt
+  s_cc7d6cfac4ebeb::t_9e856c3004450b 1-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "88e043b1e3ab967213ca8367ecaa8de59c388db6",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

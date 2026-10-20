@@ -1,0 +1,23 @@
+Android/core/src/main/java/com/beprajwal/entercom/core/CompositeTransport.kt
+  s_cc7d6cfac4ebeb::t_36d5ed2371493b 1-252
+Android/core/src/test/java/com/beprajwal/entercom/core/CompositeSuspendTest.kt
+  s_cc7d6cfac4ebeb::t_a7acde9412c328 1-189
+Android/core/src/test/java/com/beprajwal/entercom/core/CompositeTransportTest.kt
+  s_cc7d6cfac4ebeb::t_dc745f68e78b6a 1-382
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d9cda6b32d149a9301413b74067d18ca8515873c",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

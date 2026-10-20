@@ -1,0 +1,21 @@
+Android/core/src/main/java/com/beprajwal/entercom/core/ExpiringStore.kt
+  s_cc7d6cfac4ebeb::t_854496a3b3ec5a 1-100
+Android/core/src/test/java/com/beprajwal/entercom/core/ExpiringStoreTest.kt
+  s_cc7d6cfac4ebeb::t_be6535fcf36aeb 1-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "535a5142757e26ed0af5150cb0c083a2c9931f67",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}

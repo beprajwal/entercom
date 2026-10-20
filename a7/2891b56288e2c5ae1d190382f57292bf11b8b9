@@ -1,0 +1,25 @@
+Android/core/src/test/java/com/beprajwal/entercom/core/FreshnessTest.kt
+  s_cc7d6cfac4ebeb::t_3738277c04555f 1-146
+Android/core/src/test/java/com/beprajwal/entercom/core/SealingTest.kt
+  s_cc7d6cfac4ebeb::t_5570ac3048d2c1 1-322
+Android/core/src/test/java/com/beprajwal/entercom/core/VerificationTest.kt
+  s_cc7d6cfac4ebeb::t_dc8b5f4dbd22ed 1-171
+Android/loop/src/test/java/com/beprajwal/entercom/loop/SealerConformanceTest.kt
+  s_cc7d6cfac4ebeb::t_b7108057d8a26b 1-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a72891b56288e2c5ae1d190382f57292bf11b8b9",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
