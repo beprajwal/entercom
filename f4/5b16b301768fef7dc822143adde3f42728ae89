@@ -1,0 +1,27 @@
+Android/README.md
+  s_71473cd8bef31b::t_c03510d4d02362 14-15,19-20,34
+README.md
+  s_71473cd8bef31b::t_ad268019244a50 11,40
+docs/android/A5-VOICE-VERIFICATION.md
+  s_71473cd8bef31b::t_2583135c315ebf 1-60
+docs/superpowers/plans/2026-10-20-android-a5.md
+  s_71473cd8bef31b::t_19e994b95f0ef9 471-479
+docs/superpowers/specs/2026-10-20-android-design.md
+  s_71473cd8bef31b::t_a049ca0ddd4732 191-192,238-239,256-257,326-327,348-349,373-374
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f45b16b301768fef7dc822143adde3f42728ae89",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
