@@ -74,7 +74,12 @@ class BleTransport(
     private val links = mutableMapOf<LinkId, Link>()
 
     private fun post(action: () -> Unit) = executor.execute { action() }
-    private fun callback(action: () -> Unit) = post { if (started && !stopped) action() }
+    private fun callback(action: () -> Unit) {
+        // A shared physical hub validates a session while handing it to this lane. Do not add
+        // another unchecked queue hop: it could land after a same-address replacement session.
+        val deliver = { if (started && !stopped) action() }
+        if (executor.isCurrentThread) deliver() else executor.execute { deliver() }
+    }
     private fun peripheralCallback(action: () -> Unit) = callback { if (powered) action() }
     private fun handshake(address: String, stage: Stage, action: () -> Unit) = callback {
         if (stages[address] == stage) action()
