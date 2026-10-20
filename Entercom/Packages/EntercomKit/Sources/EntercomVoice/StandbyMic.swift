@@ -1,0 +1,320 @@
+@preconcurrency import AVFoundation
+import EntercomCore
+import Foundation
+
+/// The mic input `StandbyMic` runs: the real one is `EngineStandbyInput`
+/// (an `AVAudioEngine` input tap feeding the ring, nothing else); tests
+/// drive the state machine with a fake.
+@MainActor
+public protocol StandbyInput: AnyObject {
+    /// Starts capture into `ring`. `onStopped` is called (main actor) if
+    /// the engine stops under us — a route or configuration change.
+    func start(feeding ring: InputRing, onStopped: @escaping @MainActor () -> Void) throws
+    /// Stops capture. Idempotent.
+    func stop()
+}
+
+/// How `StandbyMic` takes and gives back audio session holds (the real
+/// ones are `AudioSetup`'s; tests count fakes).
+public struct StandbyHolds: Sendable {
+    public var acquire: @MainActor @Sendable () -> SessionHold
+    public var release: @MainActor @Sendable (SessionHold) -> Void
+    public var isCurrent: @MainActor @Sendable (SessionHold) -> Bool
+    /// Re-activates the session after an interruption (the system leaves it
+    /// inactive) while something holds it.
+    public var reactivate: @MainActor @Sendable () -> Void
+
+    public init(
+        acquire: @escaping @MainActor @Sendable () -> SessionHold,
+        release: @escaping @MainActor @Sendable (SessionHold) -> Void,
+        isCurrent: @escaping @MainActor @Sendable (SessionHold) -> Bool,
+        reactivate: @escaping @MainActor @Sendable () -> Void
+    ) {
+        self.acquire = acquire
+        self.release = release
+        self.isCurrent = isCurrent
+        self.reactivate = reactivate
+    }
+
+    public static let audioSetup = StandbyHolds(
+        acquire: { AudioSetup.acquire() }, release: { AudioSetup.release($0) },
+        isCurrent: { AudioSetup.isCurrent($0) }, reactivate: { AudioSetup.activate() }
+    )
+}
+
+/// Standby mic (M4 locked spec §4.2): keeps one silent input engine running
+/// while a loop is on air and MIC STANDBY is on, so
+///
+/// - a TALK tap from the Lock Screen (or the plate) cuts a clip from audio
+///   that is already flowing (`beginClip` / `endClip`, via `InputRing`:
+///   300 ms pre-roll, 10 s cap) — iOS refuses to *start* a recording from
+///   the background, and
+/// - the audio I/O keeps the process running while the phone is locked, so
+///   presence, relays, ACKs and replays carry on.
+///
+/// It is never run alongside the wake-word pipeline (that one is the
+/// standby mic when WAKE is on) nor during a hands-free command window or
+/// a category change: the app `pause()`s it — the engine stops, the
+/// session hold stays, so it can start again from the background — and
+/// `resume()`s it.
+///
+/// **Audio rules.** The session category is the app's, set at launch and
+/// only re-applied with every engine stopped (standby implies
+/// `mixWithOthers`, like WAKE, or the rider's music would stay ducked all
+/// ride); this never touches it. Mode stays `.default`. The session is held
+/// (`StandbyHolds`, `AudioSetup` epochs) for as long as standby is wanted;
+/// a media-services reset voids the hold (`sessionHoldsWereReset`). The tap
+/// block is built by a `nonisolated` factory (`EngineStandbyInput`): a
+/// closure written in a main-actor method would trap (SIGTRAP) when the
+/// engine calls it on its own thread.
+@MainActor
+public final class StandbyMic {
+    public enum State: Equatable, Sendable {
+        /// Not wanted (no loop on air, setting off, WAKE on).
+        case off
+        /// Mic live; clips can be cut.
+        case running
+        /// Wanted, but stopped for something else that needs the input (a
+        /// hands-free window, a session category change). The hold stays.
+        case paused
+        /// A call or Siri took the session; restarts when it ends. The hold stays.
+        case interrupted
+        /// The engine wouldn't start; retried on the next `setWanted(true)`,
+        /// `resume()` or interruption end.
+        case failed(String)
+    }
+
+    public private(set) var state: State = .off
+    /// The clip being cut, if any.
+    public private(set) var clip: InputRing.Mark?
+    public let ring: InputRing
+
+    private let input: any StandbyInput
+    private let holds: StandbyHolds
+    private var hold: SessionHold?
+    private var wanted = false
+    private var paused = false
+    private var interrupted = false
+
+    /// Set once in `init`, read in `deinit`.
+    nonisolated(unsafe) private var interruptionObserver: (any NSObjectProtocol)?
+
+    /// - Parameter observesInterruptions: follow `AVAudioSession`
+    ///   interruptions itself (iOS; tests drive them by hand).
+    public init(
+        input: (any StandbyInput)? = nil, ring: InputRing = InputRing(), holds: StandbyHolds = .audioSetup,
+        observesInterruptions: Bool = true
+    ) {
+        self.input = input ?? EngineStandbyInput()
+        self.ring = ring
+        self.holds = holds
+        #if os(iOS)
+        if observesInterruptions {
+            interruptionObserver = NotificationCenter.default.addObserver(
+                forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+            ) { [weak self] note in
+                let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                Task { @MainActor in
+                    switch raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:)) {
+                    case .began?: self?.interruptionBegan()
+                    case .ended?: self?.interruptionEnded()
+                    default: break
+                    }
+                }
+            }
+        }
+        #endif
+    }
+
+    deinit {
+        if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }
+    }
+
+    /// The mic is live and a clip can be cut now.
+    public var isLive: Bool { state == .running }
+    /// Whether this holds an audio session hold.
+    public var holdsSession: Bool { hold != nil }
+
+    /// A loop is on air with MIC STANDBY on (and WAKE off): run; otherwise stop.
+    public func setWanted(_ on: Bool) {
+        guard on != wanted || (on && Self.isFailed(state)) else { return }
+        wanted = on
+        if on {
+            EntercomLog.standby.notice("standby wanted")
+            startIfAllowed()
+        } else {
+            EntercomLog.standby.notice("standby off")
+            clip = nil
+            input.stop()
+            releaseHold()
+            state = .off
+        }
+    }
+
+    /// Stops the engine for something else that needs the input; the hold
+    /// stays, so `resume()` can start it again even from the background.
+    public func pause() {
+        guard !paused else { return }
+        paused = true
+        guard wanted else { return }
+        input.stop()
+        if state == .running || Self.isFailed(state) { state = .paused }
+        EntercomLog.standby.notice("standby paused")
+    }
+
+    public func resume() {
+        guard paused else { return }
+        paused = false
+        guard wanted else { return }
+        EntercomLog.standby.notice("standby resumed")
+        startIfAllowed()
+    }
+
+    /// A call or Siri began: the system stopped the engine and deactivated
+    /// the session. A clip being cut keeps what the ring got so far.
+    public func interruptionBegan() {
+        guard !interrupted else { return }
+        interrupted = true
+        guard wanted else { return }
+        input.stop()
+        state = .interrupted
+        EntercomLog.standby.notice("standby interrupted")
+    }
+
+    public func interruptionEnded() {
+        guard interrupted else { return }
+        interrupted = false
+        guard wanted else { return }
+        holds.reactivate()
+        EntercomLog.standby.notice("standby interruption ended")
+        startIfAllowed()
+    }
+
+    /// Media services were reset: our hold is void. A new one is taken, and
+    /// the engine restarted, when the app has re-applied the category
+    /// (`resume()` after its `pause()`, or `setWanted`).
+    public func sessionHoldsWereReset() {
+        hold = nil
+        input.stop()
+        paused = true
+        if wanted { state = .paused }
+    }
+
+    /// TALK tapped: marks the clip's start (minus the pre-roll). False when
+    /// the mic isn't live (the caller shows UNLOCK TO TALK / MIC ERROR).
+    @discardableResult
+    public func beginClip() -> Bool {
+        guard state == .running else { return false }
+        clip = ring.mark()
+        EntercomLog.standby.notice("standby clip begin at \(self.clip?.tappedAt ?? 0)")
+        return true
+    }
+
+    /// TALK tapped again (or the 10 s cap): the clip so far, or nil if none
+    /// was begun. `skipAfterTap` frames after the tap are left out (the
+    /// listen-open beep). The caller drops one shorter than 0.3 s.
+    public func endClip(skipAfterTap: Int = 0) -> [Float]? {
+        guard let mark = clip else { return nil }
+        clip = nil
+        let samples = ring.cut(mark, skipAfterTap: skipAfterTap)
+        EntercomLog.standby.notice("standby clip end: \(samples.count) frames")
+        return samples
+    }
+
+    public func cancelClip() { clip = nil }
+
+    // MARK: -
+
+    private static func isFailed(_ state: State) -> Bool {
+        if case .failed = state { return true }
+        return false
+    }
+
+    private func startIfAllowed() {
+        guard wanted else { return }
+        if paused { state = .paused; return }
+        if interrupted { state = .interrupted; return }
+        if let current = hold, !holds.isCurrent(current) { hold = nil }
+        if hold == nil { hold = holds.acquire() }
+        input.stop()
+        do {
+            try input.start(feeding: ring) { [weak self] in self?.engineStopped() }
+            state = .running
+            EntercomLog.standby.notice("standby running")
+        } catch {
+            input.stop()
+            releaseHold()
+            state = .failed(String(describing: error))
+            EntercomLog.standby.error("standby failed to start: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// The engine stopped under us (route / configuration change): start
+    /// it again in place — the session is still active, which is what lets
+    /// this work from the background.
+    private func engineStopped() {
+        guard wanted, state == .running else { return }
+        EntercomLog.standby.notice("standby engine stopped; restarting")
+        startIfAllowed()
+    }
+
+    private func releaseHold() {
+        guard let current = hold else { return }
+        hold = nil
+        holds.release(current)
+    }
+}
+
+/// `StandbyInput` on an `AVAudioEngine`: input tap → `InputRing`, no
+/// output, no analyzer.
+@MainActor
+public final class EngineStandbyInput: StandbyInput {
+    private var engine: AVAudioEngine?
+    private var observer: (any NSObjectProtocol)?
+
+    public init() {}
+
+    public func start(feeding ring: InputRing, onStopped: @escaping @MainActor () -> Void) throws {
+        stop()
+        // A fresh engine per start: the input format may have changed with
+        // the route.
+        let engine = AVAudioEngine()
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw StandbyError.noInputDevice }
+        input.installTap(onBus: 0, bufferSize: 2_048, format: format, block: Self.makeTap(InputRingFeeder(ring: ring)))
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            throw error
+        }
+        self.engine = engine
+        observer = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak engine] _ in
+            let running = engine?.isRunning ?? true
+            Task { @MainActor in if !running { onStopped() } }
+        }
+    }
+
+    public func stop() {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
+        guard let engine else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        self.engine = nil
+    }
+
+    /// Built outside main-actor isolation: AVAudioEngine calls taps on its
+    /// own thread, and a closure inheriting `@MainActor` would trap there.
+    private nonisolated static func makeTap(_ feeder: InputRingFeeder) -> AVAudioNodeTapBlock {
+        { buffer, _ in feeder.process(buffer) }
+    }
+}
+
+public enum StandbyError: Error, Equatable {
+    case noInputDevice
+}
