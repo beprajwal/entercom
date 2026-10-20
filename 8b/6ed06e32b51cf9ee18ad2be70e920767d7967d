@@ -1,0 +1,25 @@
+docs/android/A5-VOICE-VERIFICATION.md
+  s_71473cd8bef31b::t_cee98795b5dc07 51,60-64
+docs/android/A6-UI-VERIFICATION.md
+  s_71473cd8bef31b::t_e2a7fb509951e9 1-32
+docs/android/A7-BACKGROUND-VERIFICATION.md
+  s_71473cd8bef31b::t_092c1cd042db7f 1-43
+docs/android/A8-LISTEN-VERIFICATION.md
+  s_71473cd8bef31b::t_6e662916f0af0e 1-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8b6ed06e32b51cf9ee18ad2be70e920767d7967d",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
