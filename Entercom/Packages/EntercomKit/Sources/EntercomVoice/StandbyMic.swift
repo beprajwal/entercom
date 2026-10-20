@@ -54,16 +54,18 @@ public struct StandbyHolds: Sendable {
 ///
 /// It is never run alongside the wake-word pipeline (that one is the
 /// standby mic when WAKE is on) nor during a hands-free command window or
-/// a category change: the app `pause()`s it — the engine stops, the
+/// a category change: the app `pause(_:)`s it — the engine stops, the
 /// session hold stays, so it can start again from the background — and
-/// `resume()`s it.
+/// `resume(_:)`s it.
 ///
 /// **Audio rules.** The session category is the app's, set at launch and
 /// only re-applied with every engine stopped (standby implies
 /// `mixWithOthers`, like WAKE, or the rider's music would stay ducked all
 /// ride); this never touches it. Mode stays `.default`. The session is held
 /// (`StandbyHolds`, `AudioSetup` epochs) for as long as standby is wanted;
-/// a media-services reset voids the hold (`sessionHoldsWereReset`). The tap
+/// a media-services reset voids the hold (`sessionHoldsWereReset`).
+/// Pauses are counted by reason, so a command window ending can't restart
+/// the engine in the middle of a category change. The tap
 /// block is built by a `nonisolated` factory (`EngineStandbyInput`): a
 /// closure written in a main-actor method would trap (SIGTRAP) when the
 /// engine calls it on its own thread.
@@ -80,8 +82,19 @@ public final class StandbyMic {
         /// A call or Siri took the session; restarts when it ends. The hold stays.
         case interrupted
         /// The engine wouldn't start; retried on the next `setWanted(true)`,
-        /// `resume()` or interruption end.
+        /// `resume(_:)` or interruption end.
         case failed(String)
+    }
+
+    /// Why the engine is paused (it runs only with none).
+    public enum PauseReason: Hashable, Sendable {
+        /// The session category is being re-applied (every engine stopped).
+        case sessionChange
+        /// A hands-free command window has the input.
+        case commandWindow
+        /// Media services were reset: wait for the app to re-apply the
+        /// category (`resume(.mediaReset)`).
+        case mediaReset
     }
 
     public private(set) var state: State = .off
@@ -93,7 +106,8 @@ public final class StandbyMic {
     private let holds: StandbyHolds
     private var hold: SessionHold?
     private var wanted = false
-    private var paused = false
+    private var pauses: Set<PauseReason> = []
+    private var paused: Bool { !pauses.isEmpty }
     private var interrupted = false
 
     /// Set once in `init`, read in `deinit`.
@@ -152,23 +166,24 @@ public final class StandbyMic {
     }
 
     /// Stops the engine for something else that needs the input; the hold
-    /// stays, so `resume()` can start it again even from the background.
-    public func pause() {
-        guard !paused else { return }
-        paused = true
+    /// stays, so `resume(_:)` can start it again even from the background.
+    public func pause(_ reason: PauseReason) {
+        let wasPaused = paused
+        guard pauses.insert(reason).inserted, !wasPaused else { return }
         guard wanted else { return }
         input.stop()
         if state == .running || Self.isFailed(state) { state = .paused }
-        EntercomLog.standby.notice("standby paused")
+        EntercomLog.standby.notice("standby paused (\(String(describing: reason), privacy: .public))")
     }
 
-    public func resume() {
-        guard paused else { return }
-        paused = false
-        guard wanted else { return }
+    /// Lifts one pause; the engine starts again once none is left.
+    public func resume(_ reason: PauseReason) {
+        guard pauses.remove(reason) != nil, !paused, wanted else { return }
         EntercomLog.standby.notice("standby resumed")
         startIfAllowed()
     }
+
+    public func isPaused(_ reason: PauseReason) -> Bool { pauses.contains(reason) }
 
     /// A call or Siri began: the system stopped the engine and deactivated
     /// the session. A clip being cut keeps what the ring got so far.
@@ -191,12 +206,12 @@ public final class StandbyMic {
     }
 
     /// Media services were reset: our hold is void. A new one is taken, and
-    /// the engine restarted, when the app has re-applied the category
-    /// (`resume()` after its `pause()`, or `setWanted`).
+    /// the engine restarted, once the app has re-applied the category and
+    /// calls `resume(.mediaReset)`.
     public func sessionHoldsWereReset() {
         hold = nil
         input.stop()
-        paused = true
+        pauses.insert(.mediaReset)
         if wanted { state = .paused }
     }
 
