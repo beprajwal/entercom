@@ -1,0 +1,21 @@
+Entercom/Packages/EntercomKit/Sources/EntercomVoice/StandbyMic.swift
+  s_cc7d6cfac4ebeb::t_cddb8b7caba2af 57,59,66-68,85,89-99,109-110,169-172,176,179-181,186-187,209-210,214
+Entercom/Packages/EntercomKit/Tests/EntercomVoiceTests/StandbyMicTests.swift
+  s_cc7d6cfac4ebeb::t_78aa0b41db9d4d 101,106-107,110,114-127,129,133,177-178,190-191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cdbfb6daafb264c29f3c5445bd55b26cfb748ab3",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
