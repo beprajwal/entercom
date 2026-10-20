@@ -1,0 +1,31 @@
+Entercom/Packages/EntercomKit/Tests/EntercomLockedTests/LockedSurfacesTests.swift
+  s_cc7d6cfac4ebeb::t_1053f1cfe557b8 1-276
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/LockedIntentRouter.swift
+  s_cc7d6cfac4ebeb::t_9ff50ae1b94965 1-102
+  s_cc7d6cfac4ebeb::t_1414c2d9b93e3b 103-104
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/ControlState.swift
+  s_cc7d6cfac4ebeb::t_60096cb792a859 1-105
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/LockedCardRules.swift
+  s_cc7d6cfac4ebeb::t_266ab115b6da94 1-155
+  s_cc7d6cfac4ebeb::t_b090bae8e1bfeb 156
+Entercom/Packages/EntercomKit/Sources/EntercomLocked/LockedTalkState.swift
+  s_cc7d6cfac4ebeb::t_2a7ab20f3903ef 67-69,71,75,134-141,165-168,205-209,232-234,261,265-269,316,319,328,383-384
+Entercom/Packages/EntercomKit/Tests/EntercomLockedTests/LockedTalkStateTests.swift
+  s_cc7d6cfac4ebeb::t_32387da9e3affb 207-208,301,316-340
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e3f6d5ffd2ba0d1f25085ea7866e0c9230c3f799",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
