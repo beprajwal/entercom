@@ -34,6 +34,10 @@ public struct RunStats {
     }
 
     public var kbps: Double {
+        // A lazily started run (first chunk on RX notify) stamps startedAtNanos
+        // just after that chunk's receivedAtNanos, so a one-chunk run ends
+        // before it starts. Unsigned subtraction would trap; report 0 instead.
+        guard endedAtNanos > startedAtNanos else { return 0 }
         let secs = Double(endedAtNanos - startedAtNanos) / 1e9
         return secs <= 0 ? 0 : Double(bytes) * 8 / secs / 1000
     }
