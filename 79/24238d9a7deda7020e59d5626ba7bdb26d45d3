@@ -1,0 +1,25 @@
+Android/voice/src/main/java/com/beprajwal/entercom/voice/EarconPlayer.kt
+  s_71473cd8bef31b::t_4718655f7f83f0 1-50
+Android/voice/src/main/java/com/beprajwal/entercom/voice/RogerAfterClips.kt
+  s_71473cd8bef31b::t_30bb387872f285 1-127
+Android/voice/src/test/java/com/beprajwal/entercom/voice/EarconPlayerTest.kt
+  s_71473cd8bef31b::t_2458d7d3b752dc 1-86
+Android/voice/src/test/java/com/beprajwal/entercom/voice/RogerAfterClipsTest.kt
+  s_71473cd8bef31b::t_e08cbfdf6283aa 1-201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7924238d9a7deda7020e59d5626ba7bdb26d45d3",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
