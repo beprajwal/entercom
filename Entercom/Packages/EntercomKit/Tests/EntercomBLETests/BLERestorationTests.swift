@@ -1,0 +1,34 @@
+import Foundation
+import Testing
+@testable import EntercomBLE
+
+/// M4 locked spec §6 "Restoration": what a transport relaunched by
+/// CoreBluetooth does with the peripherals the system kept for it.
+@Suite struct BLERestorationTests {
+    @Test func connectedPeripheralsAreHandshakenAgainPendingOnesAwaited() {
+        let plan = BLERestoration.plan([
+            (id: 1, state: .connected), (id: 2, state: .connecting),
+            (id: 3, state: .disconnected), (id: 4, state: .disconnecting), (id: 5, state: .connected),
+        ])
+        #expect(plan.rehandshake == [1, 5])
+        #expect(plan.awaitConnect == [2])
+        #expect(plan.forget == [3, 4])
+    }
+
+    @Test func nothingRestoredIsAnEmptyPlan() {
+        let plan = BLERestoration.plan([(id: UUID, state: BLERestoration.PeripheralState)]())
+        #expect(plan == BLERestoration.CentralPlan<UUID>())
+    }
+
+    @Test func aPeripheralListedTwiceCountsOnceFirstWins() {
+        let plan = BLERestoration.plan([(id: 7, state: .connecting), (id: 7, state: .connected)])
+        #expect(plan.awaitConnect == [7])
+        #expect(plan.rehandshake.isEmpty)
+    }
+
+    @Test func restoreIdentifiersAreStableAndDistinct() {
+        // Changing them strands whatever the system preserved under the old ones.
+        #expect(BLERestoration.centralIdentifier == "tech.krane.entercom.central")
+        #expect(BLERestoration.peripheralIdentifier == "tech.krane.entercom.peripheral")
+    }
+}
