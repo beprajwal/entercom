@@ -500,5 +500,5 @@ class AndroidBleRadio(context: Context, private val handler: Handler) : BleRadio
         else -> BleRadio.STATUS_FAILED
     }
 
-    private companion object { const val TAG = "EntercomBle" }
+    private companion object { const val TAG = "Entercom.ble" }
 }
