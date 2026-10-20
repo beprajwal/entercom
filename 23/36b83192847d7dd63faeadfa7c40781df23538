@@ -1,0 +1,33 @@
+Entercom/Packages/EntercomKit/Sources/EntercomListen/MuteGestureTrigger.swift
+  s_cc7d6cfac4ebeb::t_a4094816119dd0 1-198
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_3f11974468e5ec 392,431-434,550-552
+Entercom/App/HandsFree.swift
+  s_cc7d6cfac4ebeb::t_a9a4fb1cdb7286 5,13
+Entercom/App/Settings.swift
+  s_cc7d6cfac4ebeb::t_7f87822036172b 53-56
+Entercom/Packages/EntercomKit/Sources/EntercomListen/HandsFree.swift
+  s_cc7d6cfac4ebeb::t_1deb3797351d89 8,11-14,71,93,170-173,177,304-305,440,444
+Entercom/Packages/EntercomKit/Sources/EntercomListen/HandsFreeEngine.swift
+  s_cc7d6cfac4ebeb::t_5a68ff6cafc377 26
+Entercom/Packages/EntercomKit/Tests/EntercomListenTests/HandsFreeTests.swift
+  s_cc7d6cfac4ebeb::t_3be7d43b4d0419 107,115-116,126,289,302-315
+Entercom/Packages/EntercomKit/Tests/EntercomListenTests/MuteGestureTriggerTests.swift
+  s_cc7d6cfac4ebeb::t_e6c8c0fc12f064 1-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2336b83192847d7dd63faeadfa7c40781df23538",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
