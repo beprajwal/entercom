@@ -23,7 +23,7 @@ import Observation
 /// }
 /// try await engine.prepare()                 // permissions + one-time model download
 /// try await engine.setWakeListening(true)    // optional: tier 3
-/// trigger.start { Task { await engine.toggleCommandWindow() } }  // EarbudTrigger
+/// trigger.start { Task { await engine.toggleCommandWindow() } }  // MuteGestureTrigger
 /// ```
 ///
 /// **Cost of wake mode.** Wake listening runs a full transcriber on every

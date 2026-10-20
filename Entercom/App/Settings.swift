@@ -50,10 +50,10 @@ enum Settings {
         set { defaults.set(newValue.rawValue, forKey: "appearance") }
     }
 
-    /// The earbud / headset button opens a voice command window (input tier
-    /// 2, beta). Off unless the rider turns it on (iOS and macOS): arming it
-    /// takes over the media keys / Now Playing, and it is unproven on device
-    /// (see `EarbudTrigger`).
+    /// An AirPods stem press opens a voice command window (input tier 2,
+    /// beta). Off unless the rider turns it on. It is the press-to-mute
+    /// gesture, so it works only while the mic is live (WAKE or MIC STANDBY)
+    /// and only where `MuteGestureTrigger.isSupported` (see there).
     static var earbudVoice: Bool {
         get { defaults.object(forKey: "earbudVoice") as? Bool ?? false }
         set { defaults.set(newValue, forKey: "earbudVoice") }

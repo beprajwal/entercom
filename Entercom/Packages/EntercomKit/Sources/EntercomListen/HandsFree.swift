@@ -5,8 +5,12 @@ import Observation
 /// Hands-free input (spec §4 tiers 2 and 3) for the loop on air: one engine
 /// (`HandsFreeBackend`, in the app `HandsFreeEngine`) per active loop, its
 /// labels the loop's six keys, armed by the Settings toggles — the earbud
-/// button (`EarbudTrigger` → `toggleCommandWindow()`) and the "Entercom"
+/// press (`MuteGestureTrigger` → `toggleCommandWindow()`) and the "Entercom"
 /// wake word (beta).
+///
+/// **Earbud.** The press reaches the app only while its mic is live (it is
+/// the press-to-mute gesture), so the trigger is armed only with WAKE or
+/// MIC STANDBY running (Settings says so when neither is on).
 ///
 /// `HandsFreeEngine` needs iOS / macOS 26 (SpeechAnalyzer); the app still
 /// runs on 17 / 14, so the engine sits behind `HandsFreeBackend` and
@@ -64,7 +68,7 @@ public final class HandsFree {
     @ObservationIgnored public var onWindowOpened: (() -> Void)?
     /// A command window closed.
     @ObservationIgnored public var onResult: ((CommandResult) -> Void)?
-    /// An earbud press is about to open a window; false refuses it (no riders).
+    /// An earbud press is about to open a window; false refuses it (no members).
     @ObservationIgnored public var shouldOpenWindow: (() -> Bool)?
     /// Our own audio is sounding (see the type's doc on echo).
     @ObservationIgnored public var isOwnAudioPlaying: (() -> Bool)?
@@ -86,6 +90,7 @@ public final class HandsFree {
     @ObservationIgnored private var active = false
     @ObservationIgnored private var earbudOn = false
     @ObservationIgnored private var wakeOn = false
+    @ObservationIgnored private var standbyOn = false
     @ObservationIgnored private var pausedForPTT = false
     /// `stopAll()` ran and `resume()` hasn't: nothing may start.
     @ObservationIgnored private var suspended = false
@@ -162,11 +167,14 @@ public final class HandsFree {
     }
 
     /// Applies the app's state; starts or stops wake listening and the
-    /// earbud trigger to match. Never prompts for a permission.
-    public func configure(active: Bool, earbud: Bool, wake: Bool) {
+    /// earbud trigger to match. `standby`: MIC STANDBY's own mic is live
+    /// (the earbud press needs a live mic, WAKE's or standby's). Never
+    /// prompts for a permission.
+    public func configure(active: Bool, earbud: Bool, wake: Bool, standby: Bool = false) {
         self.active = active
         earbudOn = earbud
         wakeOn = wake
+        standbyOn = standby
         enqueue { [weak self] in await self?.reconcile() }
     }
 
@@ -293,8 +301,8 @@ public final class HandsFree {
             prepared = true // granted earlier: no prompt
         }
         let ready = prepared && backend.modelStatus == .installed
-        if mayRun(backend), earbudOn, ready {
-            if !trigger.isArmed { trigger.start(title: "Entercom") { [weak self] in self?.earbudPressed() } }
+        if mayRun(backend), earbudOn, ready, wakeOn || standbyOn {
+            if !trigger.isArmed { trigger.start { [weak self] in self?.earbudPressed() } }
         } else if trigger.isArmed {
             trigger.stop()
         }
@@ -429,15 +437,13 @@ public protocol HandsFreeBackend: AnyObject, Sendable {
     func stop() async
 }
 
-/// A button-press source: `EarbudTrigger`, or a fake in tests.
+/// A button-press source: `MuteGestureTrigger`, or a fake in tests.
 @MainActor
 public protocol PressTrigger: AnyObject {
     var isArmed: Bool { get }
-    func start(title: String, onPress: @escaping () -> Void)
+    func start(onPress: @escaping () -> Void)
     func stop()
 }
-
-extension EarbudTrigger: PressTrigger {}
 
 @available(iOS 26.0, macOS 26.0, *)
 extension HandsFreeEngine: HandsFreeBackend {
