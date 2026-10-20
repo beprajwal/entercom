@@ -55,6 +55,42 @@ object Strings {
     const val BATTERY = "BATTERY"
     const val ADD_TALK_TILE = "ADD THE TALK TILE"
 
+    // P1 common notice copy and Android explainers, from the approved Android Permissions board.
+    const val PERMISSION_NEEDED = "PERMISSION NEEDED"
+    const val OPEN_SETTINGS = "OPEN SETTINGS"
+    const val CONTINUE = "CONTINUE"
+    const val NOT_NOW = "NOT NOW"
+    const val NEARBY_DEVICES = "NEARBY DEVICES"
+    const val BLUETOOTH_NEEDED = "Entercom needs Bluetooth to find nearby members."
+    const val BLUETOOTH_EXPLANATION = "Entercom needs Bluetooth to find nearby members. Android calls it ‘Nearby devices’."
+    const val BLUETOOTH_OFF = "BLUETOOTH IS OFF"
+    const val BLUETOOTH_OFF_EXPLANATION = "Entercom’s radio is Bluetooth. Members can’t hear you until it’s on."
+    const val TURN_ON_BLUETOOTH = "TURN ON BLUETOOTH"
+    const val MICROPHONE = "MICROPHONE"
+    const val MICROPHONE_NEEDED = "Entercom needs the microphone to send voice clips."
+    const val MICROPHONE_EXPLANATION = "Entercom needs the microphone to send voice clips. Keys work without it."
+    const val NOTIFICATIONS = "NOTIFICATIONS"
+    const val NOTIFICATIONS_NEEDED = "Entercom needs notifications to show TALK on the lock screen. The loop stays on air without them."
+    const val NOTIFICATIONS_EXPLANATION = "While a loop is on air one notification stays up. It is how TALK works without unlocking."
+    const val CAMERA = "CAMERA"
+    const val CAMERA_EXPLANATION = "Or skip it and type the code."
+    const val TYPE_THE_CODE = "TYPE THE CODE"
+    const val KEEP_LOOP_ON_AIR = "KEEP THE LOOP ON AIR"
+    const val BATTERY_EXPLANATION = "Next, Android asks to let Entercom run in the background. Only matters while a loop is on air."
+    const val REQUEST_EXEMPTION = "REQUEST EXEMPTION"
+    const val WAITING_FOR_ANDROID = "WAITING FOR ANDROID…"
+    const val BLUETOOTH_UNAVAILABLE = "BLUETOOTH LE UNAVAILABLE"
+    const val BLUETOOTH_UNAVAILABLE_EXPLANATION = "This device has no Bluetooth LE radio. You can still browse your saved loops."
+
+    const val CAMERA_SETTINGS_GUIDANCE = "ALLOW IT IN SETTINGS, OR TYPE THE CODE"
+    const val BATTERY_SAVE_FAILED = "COULDN'T SAVE BATTERY CHOICE"
+    val NEARBY_LINES = listOf("PHONE TO PHONE OVER BLUETOOTH", "NO INTERNET · NO LOCATION")
+    val MICROPHONE_LINES = listOf("ONLY WHILE YOU TALK", "OR ALL RIDE WITH MIC STANDBY ON")
+    val NOTIFICATION_LINES = listOf("THE LOOP ON YOUR LOCK SCREEN", "TALK · HAZARD · STOPPING · NO SOUND")
+    val CAMERA_LINES = listOf("ONLY TO READ A LOOP CODE", "NOTHING IS SAVED OR SENT")
+    val BATTERY_LINES = listOf("ANDROID PAUSES APPS TO SAVE BATTERY", "PAUSED, CLIPS ARRIVE LATE", "AND RELAYS STOP")
+    fun bluetoothOffLines(loopName: String?) = listOf(loopName?.let { "$it · OFF AIR" } ?: "OFF AIR", "BACK ON AIR WHEN BLUETOOTH IS")
+
     fun downloading(fraction: Double): String {
         require(fraction.isFinite())
         return "DOWNLOADING ${(fraction * 100).toInt()}%"
