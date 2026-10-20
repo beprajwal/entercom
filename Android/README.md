@@ -9,10 +9,10 @@ The Android port of EntercomKit, module for module (spec: `docs/superpowers/spec
 | `core` | EntercomCore | Bytes and CRC-16, the 32-byte envelope, payload codecs (text preset, hello, presence, ack, voice clip), dedup cache, roster, loop tags, the `PayloadSealer` interface; the message layer: `Messenger` (relay, reliable tier, store-and-forward, sealing, verified links, hello retry, freshness), the `Transport` seam, `LoopbackTransport`, `CompositeTransport`, `ExpiringStore` and the `EntercomLog` channels |
 | `ui` | `Theme.swift`, `LoopUI.swift`, `ScreenScaffold.swift` | The Field Radio design system in Compose (spec §10): colour tokens (System / Light / Dark), Chakra Petch and Fragment Mono, spacing, and the shared components (plates, LCD, headers, scaffold, rockers, key grid, member plates, QR, camera overlays) |
 | `catalog` | — | Debug-only app showing every `ui` component in every state, light and dark, plus a static T1 Talk screen for comparing against the A6 boards |
-| `loop` | EntercomLoop | HKDF and AES-GCM helpers, `LoopCipher`, the loop model, invites v1/v2, loop config and loop end messages, pairing code, PBKDF2 secret, X25519 handshake and frames |
-| `ble` | EntercomBLE | BLE transport, CTRL handshake, link selection, foreign-device memory and chunk queues; pure rules behind `BleRadio`, with Android Bluetooth calls confined to the `android` package |
+| `loop` | EntercomLoop | HKDF and AES-GCM helpers, `LoopCipher`, the loop model, invites v1/v2, loop config and loop end messages, pairing code, PBKDF2 secret, X25519 handshake and frames, host/guest state machines, immutable loop library and transactional format-2 store |
+| `ble` | EntercomBLE | BLE transport, CTRL handshake, link selection, foreign-device memory and chunk queues; pure rules behind `BleRadio`/`PairingPort`, with one shared Android GATT server, advertiser and throttled scanner for isolated loop/pairing leases |
 | `voice` | EntercomVoice (codec spike) | Host-tested Opus TOC and resampling, synchronous MediaCodec encode/decode, and real-device bidirectional fixture probes |
-| `app` | AppModel / debug Talk | `OnAirService` owns the radio stack and Messenger; paste-invite join, roster, LCD, preset keys and TTS. Voice controls arrive in A5. |
+| `app` | AppModel / loop screens | `OnAirService` owns the loop library, Messenger and pairing; start, QR/code/URL confirmation, saved loops, key editing, leave/end, roster, LCD, preset keys and TTS. Voice controls arrive in A5. |
 
 `core` and `loop` are pure JVM code (`core` on `kotlinx-coroutines-core`): no `android.*` imports (`./gradlew check` enforces it), so the host-JVM unit tests exercise exactly what ships. Crypto is JCA plus Tink for X25519 and Ed25519 (spec §4). The `ble` and `voice` modules keep their rules pure and isolate platform imports under `android` packages. `listen` arrives with wake phrases in A8.
 
@@ -46,7 +46,15 @@ The realme passed the three core device tests. Its Opus run passed five of six p
 
 From the repository root, use `make install-android ADB_CONNECT=<ip>:<port>` for the app. The helper builds and selects the APK only inside `Android/app`; it cannot accidentally install the component catalog. Select the catalog explicitly with `ANDROID_MODULE=catalog ANDROID_APP_ID=com.beprajwal.entercom.catalog`.
 
-The A3 debug join takes a full `entercom://join/…` URL. In the updated Mac/iPhone app, open the loop's INVITE · SHOW CODE screen and press COPY: it now copies the full URL. The QR contains the same URL and the grouped short code remains displayed. Older Apple builds copy only the short code, so update the app or read the QR. Android's in-app QR and short-code join arrive in A4.
+Open START A LOOP to choose a name and six keys. INVITE · SHOW CODE displays an offline QR and a grouped one-use code. COPY copies the full `entercom://join/…` URL. START TALKING returns to the radio; LOOPS opens the saved-loop library, and the loop name opens its details.
+
+To join, choose JOIN A LOOP and type the grouped code or paste the full invite URL in the same field. TURN ON CAMERA explicitly requests camera access; camera denial leaves code/URL entry usable, with OPEN SETTINGS for recovery. QR, pasted URL and external invite links show the loop name/template/six keys for confirmation before saving membership. Keep phones nearby for short-code pairing. These paths require no Internet or Google services.
+
+Switching saves the new selection before replacing the radio runtime. LEAVE forgets only this phone's membership. Only the signing-key holder can END for everyone: phones that receive the signed ending delete their key, while this phone relays it for up to 30 seconds. Phones out of range may retain the loop. Past history contains no secret keys; removing history preserves ended-loop tombstones.
+
+The public format-2 index is `filesDir/loops.json`. Per-loop AES-GCM wrapped key blobs live under `noBackupFilesDir/loop-keys`; signing seeds are separate, and invites/index never contain them. Writes install new keys before atomically replacing the index and remove orphans afterward. Missing/inaccessible/corrupt secrets are distinct recovery states; access errors never silently reset the library. The index and blobs are excluded from backup and transfer. See the Android design spec for API 33/34 application unlock guards and API 35 unlocked-required signing wrappers.
+
+A4 host tests include pairing/library/store fault paths, shared BLE ownership, QR decoding, service/navigation recreation and native screen renders. Device signoff is separate: persistent start/switch/restart, code and QR joins both directions, shared scan-response discovery beside live traffic, config propagation, signed end/leave and lock/Keystore recovery remain the checklist in A4 Task 15. A host fake or rendered camera fixture does not establish those hardware results.
 
 Capture the app's channels with:
 
@@ -94,3 +102,6 @@ Without `ENTERCOM_WRITE_FIXTURES` the same Swift tests fail on any drift, so a c
 ```
 
 `./gradlew :catalog:testDebugUnitTest` renders catalog pages at the boards' 412 × 915 dp phone into `catalog/build/board-shots` for side-by-side review. On a device, `adb shell am start -n com.beprajwal.entercom.catalog/.CatalogActivity --es page talk --es appearance dark` opens a page directly (`page`: plates, lcd, rows, roster, qr, camera, form, talk; `state` for talk: hold, receiving, empty).
+
+
+The app's loop screens render with `:app:testDebugUnitTest --tests '*LoopBoardShotsTest' --tests '*LibraryBoardShotsTest'`; output is `app/build/loop-board-shots`. These include both themes and 360 dp/font-scale 2 cases. Rendered system bars, camera frames and keyboard space are host fixtures, not device measurements.
