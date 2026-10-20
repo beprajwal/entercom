@@ -1,0 +1,1027 @@
+{
+  "cases" : [
+    {
+      "expect" : {
+        "label" : "HAZARD",
+        "payload" : "0148415a415244",
+        "spokenText" : "Hazard"
+      },
+      "id" : "textPreset-encode-0",
+      "kind" : "textPreset.encode",
+      "label" : "HAZARD",
+      "urgent" : true
+    },
+    {
+      "expect" : {
+        "label" : "LEFT",
+        "payload" : "004c454654",
+        "spokenText" : "Left"
+      },
+      "id" : "textPreset-encode-1",
+      "kind" : "textPreset.encode",
+      "label" : "LEFT",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "SIXTEEN BYTES!!!",
+        "payload" : "005349585445454e204259544553212121",
+        "spokenText" : "Sixteen bytes!!!"
+      },
+      "id" : "textPreset-encode-2",
+      "kind" : "textPreset.encode",
+      "label" : "SIXTEEN BYTES!!!",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ABCDEFGHIJKLMNO",
+        "payload" : "004142434445464748494a4b4c4d4e4f",
+        "spokenText" : "Abcdefghijklmno"
+      },
+      "id" : "textPreset-encode-3",
+      "kind" : "textPreset.encode",
+      "label" : "ABCDEFGHIJKLMNOé",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "🚨🚨🚨🚨",
+        "payload" : "01f09f9aa8f09f9aa8f09f9aa8f09f9aa8",
+        "spokenText" : "🚨🚨🚨🚨"
+      },
+      "id" : "textPreset-encode-4",
+      "kind" : "textPreset.encode",
+      "label" : "🚨🚨🚨🚨🚨",
+      "urgent" : true
+    },
+    {
+      "expect" : {
+        "label" : "日本語日本",
+        "payload" : "00e697a5e69cace8aa9ee697a5e69cac",
+        "spokenText" : "日本語日本"
+      },
+      "id" : "textPreset-encode-5",
+      "kind" : "textPreset.encode",
+      "label" : "日本語日本語",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "WHICH WAY?",
+        "payload" : "005748494348205741593f",
+        "spokenText" : "Which way?"
+      },
+      "id" : "textPreset-encode-6",
+      "kind" : "textPreset.encode",
+      "label" : "WHICH WAY?",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ON MY WAY",
+        "payload" : "004f4e204d5920574159",
+        "spokenText" : "On my way"
+      },
+      "id" : "textPreset-encode-7",
+      "kind" : "textPreset.encode",
+      "label" : "ON MY WAY",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ÜBER",
+        "payload" : "00c39c424552",
+        "spokenText" : "Über"
+      },
+      "id" : "textPreset-encode-8",
+      "kind" : "textPreset.encode",
+      "label" : "ÜBER",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "🚨 SOS",
+        "payload" : "01f09f9aa820534f53",
+        "spokenText" : "🚨 sos"
+      },
+      "id" : "textPreset-encode-9",
+      "kind" : "textPreset.encode",
+      "label" : "🚨 SOS",
+      "urgent" : true
+    },
+    {
+      "expect" : {
+        "label" : "",
+        "payload" : "00",
+        "spokenText" : ""
+      },
+      "id" : "textPreset-encode-10",
+      "kind" : "textPreset.encode",
+      "label" : "",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "x",
+        "payload" : "0078",
+        "spokenText" : "X"
+      },
+      "id" : "textPreset-encode-11",
+      "kind" : "textPreset.encode",
+      "label" : "x",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ABCDEFGHIJKLMN",
+        "payload" : "004142434445464748494a4b4c4d4e",
+        "spokenText" : "Abcdefghijklmn"
+      },
+      "id" : "textPreset-encode-12",
+      "kind" : "textPreset.encode",
+      "label" : "ABCDEFGHIJKLMN👍🏽",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ABCDEFGHIJKLM",
+        "payload" : "004142434445464748494a4b4c4d",
+        "spokenText" : "Abcdefghijklm"
+      },
+      "id" : "textPreset-encode-13",
+      "kind" : "textPreset.encode",
+      "label" : "ABCDEFGHIJKLM🇳🇵",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ABCDEFGHIJKLMNO",
+        "payload" : "004142434445464748494a4b4c4d4e4f",
+        "spokenText" : "Abcdefghijklmno"
+      },
+      "id" : "textPreset-encode-14",
+      "kind" : "textPreset.encode",
+      "label" : "ABCDEFGHIJKLMNOé",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ABCDEFGH",
+        "payload" : "004142434445464748",
+        "spokenText" : "Abcdefgh"
+      },
+      "id" : "textPreset-encode-15",
+      "kind" : "textPreset.encode",
+      "label" : "ABCDEFGH👨‍👩‍👧",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ABCDEFGHIJKLMNO",
+        "payload" : "004142434445464748494a4b4c4d4e4f",
+        "spokenText" : "Abcdefghijklmno"
+      },
+      "id" : "textPreset-encode-16",
+      "kind" : "textPreset.encode",
+      "label" : "ABCDEFGHIJKLMNO\r\n",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "straße",
+        "payload" : "0073747261c39f65",
+        "spokenText" : "Straße"
+      },
+      "id" : "textPreset-encode-17",
+      "kind" : "textPreset.encode",
+      "label" : "straße",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ßTRASSE",
+        "payload" : "00c39f545241535345",
+        "spokenText" : "SStrasse"
+      },
+      "id" : "textPreset-encode-18",
+      "kind" : "textPreset.encode",
+      "label" : "ßTRASSE",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "İSTANBUL",
+        "payload" : "00c4b05354414e42554c",
+        "spokenText" : "İstanbul"
+      },
+      "id" : "textPreset-encode-19",
+      "kind" : "textPreset.encode",
+      "label" : "İSTANBUL",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "ǆEMAL",
+        "payload" : "00c786454d414c",
+        "spokenText" : "Ǆemal"
+      },
+      "id" : "textPreset-encode-20",
+      "kind" : "textPreset.encode",
+      "label" : "ǆEMAL",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "éTAPE",
+        "payload" : "0065cc8154415045",
+        "spokenText" : "Étape"
+      },
+      "id" : "textPreset-encode-21",
+      "kind" : "textPreset.encode",
+      "label" : "éTAPE",
+      "urgent" : false
+    },
+    {
+      "expect" : {
+        "label" : "HELP",
+        "labelUtf8" : "48454c50",
+        "urgent" : true
+      },
+      "id" : "textPreset-decode-urgent-help",
+      "kind" : "textPreset.decode",
+      "payload" : "0148454c50"
+    },
+    {
+      "expect" : {
+        "label" : "REST",
+        "labelUtf8" : "52455354",
+        "urgent" : false
+      },
+      "id" : "textPreset-decode-reserved-bits-fe",
+      "kind" : "textPreset.decode",
+      "payload" : "fe52455354"
+    },
+    {
+      "expect" : {
+        "label" : "REST",
+        "labelUtf8" : "52455354",
+        "urgent" : true
+      },
+      "id" : "textPreset-decode-reserved-bits-ff",
+      "kind" : "textPreset.decode",
+      "payload" : "ff52455354"
+    },
+    {
+      "expect" : {
+        "label" : "SIXTEEN BYTES!!!",
+        "labelUtf8" : "5349585445454e204259544553212121",
+        "urgent" : false
+      },
+      "id" : "textPreset-decode-sixteen-bytes",
+      "kind" : "textPreset.decode",
+      "payload" : "005349585445454e204259544553212121"
+    },
+    {
+      "error" : "malformed",
+      "id" : "textPreset-decode-empty",
+      "kind" : "textPreset.decode",
+      "payload" : ""
+    },
+    {
+      "error" : "malformed",
+      "id" : "textPreset-decode-flags-only",
+      "kind" : "textPreset.decode",
+      "payload" : "01"
+    },
+    {
+      "error" : "malformed",
+      "id" : "textPreset-decode-m1-preset-id",
+      "kind" : "textPreset.decode",
+      "payload" : "02"
+    },
+    {
+      "error" : "tooLong",
+      "id" : "textPreset-decode-seventeen-bytes",
+      "kind" : "textPreset.decode",
+      "payload" : "004141414141414141414141414141414141"
+    },
+    {
+      "error" : "malformed",
+      "id" : "textPreset-decode-invalid-utf8",
+      "kind" : "textPreset.decode",
+      "payload" : "00fffe"
+    },
+    {
+      "error" : "malformed",
+      "id" : "textPreset-decode-half-a-character",
+      "kind" : "textPreset.decode",
+      "payload" : "00c3"
+    },
+    {
+      "expect" : {
+        "label" : "A",
+        "labelUtf8" : "41",
+        "urgent" : false
+      },
+      "id" : "textPreset-decode-utf8-bom",
+      "kind" : "textPreset.decode",
+      "payload" : "00efbbbf41"
+    },
+    {
+      "expect" : {
+        "label" : "﻿A",
+        "labelUtf8" : "efbbbf41",
+        "urgent" : false
+      },
+      "id" : "textPreset-decode-utf8-bom-twice",
+      "kind" : "textPreset.decode",
+      "payload" : "00efbbbfefbbbf41"
+    },
+    {
+      "expect" : {
+        "label" : "A﻿B",
+        "labelUtf8" : "41efbbbf42",
+        "urgent" : false
+      },
+      "id" : "textPreset-decode-utf8-bom-inside",
+      "kind" : "textPreset.decode",
+      "payload" : "0041efbbbf42"
+    },
+    {
+      "expect" : {
+        "label" : "",
+        "labelUtf8" : "",
+        "urgent" : false
+      },
+      "id" : "textPreset-decode-utf8-bom-only",
+      "kind" : "textPreset.decode",
+      "payload" : "00efbbbf"
+    },
+    {
+      "error" : "malformed",
+      "id" : "textPreset-decode-utf8-surrogate",
+      "kind" : "textPreset.decode",
+      "payload" : "00eda080"
+    },
+    {
+      "error" : "malformed",
+      "id" : "textPreset-decode-utf8-overlong-nul",
+      "kind" : "textPreset.decode",
+      "payload" : "00c080"
+    },
+    {
+      "expect" : {
+        "label" : "A\u0000B",
+        "labelUtf8" : "410042",
+        "urgent" : false
+      },
+      "id" : "textPreset-decode-nul-byte",
+      "kind" : "textPreset.decode",
+      "payload" : "00410042"
+    },
+    {
+      "expect" : {
+        "label" : "日本語日本",
+        "labelUtf8" : "e697a5e69cace8aa9ee697a5e69cac",
+        "urgent" : false
+      },
+      "id" : "textPreset-decode-multibyte",
+      "kind" : "textPreset.decode",
+      "payload" : "00e697a5e69cace8aa9ee697a5e69cac"
+    },
+    {
+      "expect" : {
+        "payload" : "5072616a77616c"
+      },
+      "id" : "hello-encode-0",
+      "kind" : "hello.encode",
+      "name" : "Prajwal"
+    },
+    {
+      "expect" : {
+        "payload" : "01020304050607085072616a77616c"
+      },
+      "id" : "hello-encodeBound-0",
+      "kind" : "hello.encodeBound",
+      "name" : "Prajwal",
+      "recipient" : "0102030405060708"
+    },
+    {
+      "expect" : {
+        "payload" : "f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2"
+      },
+      "id" : "hello-encode-1",
+      "kind" : "hello.encode",
+      "name" : "🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲"
+    },
+    {
+      "expect" : {
+        "payload" : "0102030405060709f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2"
+      },
+      "id" : "hello-encodeBound-1",
+      "kind" : "hello.encodeBound",
+      "name" : "🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲",
+      "recipient" : "0102030405060709"
+    },
+    {
+      "expect" : {
+        "payload" : "7878787878787878787878787878787878787878787878787878787878787878"
+      },
+      "id" : "hello-encode-2",
+      "kind" : "hello.encode",
+      "name" : "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "expect" : {
+        "payload" : "010203040506070a7878787878787878787878787878787878787878787878787878787878787878"
+      },
+      "id" : "hello-encodeBound-2",
+      "kind" : "hello.encodeBound",
+      "name" : "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "recipient" : "010203040506070a"
+    },
+    {
+      "expect" : {
+        "payload" : ""
+      },
+      "id" : "hello-encode-3",
+      "kind" : "hello.encode",
+      "name" : ""
+    },
+    {
+      "expect" : {
+        "payload" : "010203040506070b"
+      },
+      "id" : "hello-encodeBound-3",
+      "kind" : "hello.encodeBound",
+      "name" : "",
+      "recipient" : "010203040506070b"
+    },
+    {
+      "expect" : {
+        "payload" : "5a6fc3ab20f09f9ab2"
+      },
+      "id" : "hello-encode-4",
+      "kind" : "hello.encode",
+      "name" : "Zoë 🚲"
+    },
+    {
+      "expect" : {
+        "payload" : "010203040506070c5a6fc3ab20f09f9ab2"
+      },
+      "id" : "hello-encodeBound-4",
+      "kind" : "hello.encodeBound",
+      "name" : "Zoë 🚲",
+      "recipient" : "010203040506070c"
+    },
+    {
+      "expect" : {
+        "payload" : "78787878787878787878787878787878787878787878787878787878787878"
+      },
+      "id" : "hello-encode-5",
+      "kind" : "hello.encode",
+      "name" : "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxé"
+    },
+    {
+      "expect" : {
+        "payload" : "010203040506070d78787878787878787878787878787878787878787878787878787878787878"
+      },
+      "id" : "hello-encodeBound-5",
+      "kind" : "hello.encodeBound",
+      "name" : "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxé",
+      "recipient" : "010203040506070d"
+    },
+    {
+      "expect" : {
+        "name" : "Prajwal"
+      },
+      "id" : "hello-decode-ascii",
+      "kind" : "hello.decode",
+      "payload" : "5072616a77616c"
+    },
+    {
+      "expect" : {
+        "name" : ""
+      },
+      "id" : "hello-decode-empty",
+      "kind" : "hello.decode",
+      "payload" : ""
+    },
+    {
+      "expect" : {
+        "name" : "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "id" : "hello-decode-thirty-two",
+      "kind" : "hello.decode",
+      "payload" : "7878787878787878787878787878787878787878787878787878787878787878"
+    },
+    {
+      "error" : "tooLong",
+      "id" : "hello-decode-thirty-three",
+      "kind" : "hello.decode",
+      "payload" : "000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "error" : "malformed",
+      "id" : "hello-decode-invalid-utf8",
+      "kind" : "hello.decode",
+      "payload" : "fffe"
+    },
+    {
+      "expect" : {
+        "name" : "Ana"
+      },
+      "id" : "hello-decode-bom",
+      "kind" : "hello.decode",
+      "payload" : "efbbbf416e61"
+    },
+    {
+      "expect" : {
+        "name" : "Ana",
+        "recipient" : "0000000000000009"
+      },
+      "id" : "hello-decodeBound-named",
+      "kind" : "hello.decodeBound",
+      "payload" : "0000000000000009416e61"
+    },
+    {
+      "expect" : {
+        "name" : "",
+        "recipient" : "ffffffffffffffff"
+      },
+      "id" : "hello-decodeBound-no-name",
+      "kind" : "hello.decodeBound",
+      "payload" : "ffffffffffffffff"
+    },
+    {
+      "error" : "malformed",
+      "id" : "hello-decodeBound-seven-bytes",
+      "kind" : "hello.decodeBound",
+      "payload" : "00000000000000"
+    },
+    {
+      "error" : "tooLong",
+      "id" : "hello-decodeBound-name-too-long",
+      "kind" : "hello.decodeBound",
+      "payload" : "0000000000000000414141414141414141414141414141414141414141414141414141414141414141"
+    },
+    {
+      "error" : "malformed",
+      "id" : "hello-decodeBound-invalid-utf8",
+      "kind" : "hello.decodeBound",
+      "payload" : "0000000000000000ff"
+    },
+    {
+      "expect" : {
+        "payload" : "02416c00"
+      },
+      "id" : "presence-encode-0",
+      "kind" : "presence.encode",
+      "name" : "Al",
+      "neighbours" : [
+
+      ]
+    },
+    {
+      "expect" : {
+        "payload" : "02416c030a000000000000010a000000000000020a00000000000003"
+      },
+      "id" : "presence-encode-3",
+      "kind" : "presence.encode",
+      "name" : "Al",
+      "neighbours" : [
+        "0a00000000000001",
+        "0a00000000000002",
+        "0a00000000000003"
+      ]
+    },
+    {
+      "expect" : {
+        "payload" : "02416c100a000000000000010a000000000000020a000000000000030a000000000000040a000000000000050a000000000000060a000000000000070a000000000000080a000000000000090a0000000000000a0a0000000000000b0a0000000000000c0a0000000000000d0a0000000000000e0a0000000000000f0a00000000000010"
+      },
+      "id" : "presence-encode-16",
+      "kind" : "presence.encode",
+      "name" : "Al",
+      "neighbours" : [
+        "0a00000000000001",
+        "0a00000000000002",
+        "0a00000000000003",
+        "0a00000000000004",
+        "0a00000000000005",
+        "0a00000000000006",
+        "0a00000000000007",
+        "0a00000000000008",
+        "0a00000000000009",
+        "0a0000000000000a",
+        "0a0000000000000b",
+        "0a0000000000000c",
+        "0a0000000000000d",
+        "0a0000000000000e",
+        "0a0000000000000f",
+        "0a00000000000010"
+      ]
+    },
+    {
+      "expect" : {
+        "payload" : "02416c100a000000000000010a000000000000020a000000000000030a000000000000040a000000000000050a000000000000060a000000000000070a000000000000080a000000000000090a0000000000000a0a0000000000000b0a0000000000000c0a0000000000000d0a0000000000000e0a0000000000000f0a00000000000010"
+      },
+      "id" : "presence-encode-20",
+      "kind" : "presence.encode",
+      "name" : "Al",
+      "neighbours" : [
+        "0a00000000000001",
+        "0a00000000000002",
+        "0a00000000000003",
+        "0a00000000000004",
+        "0a00000000000005",
+        "0a00000000000006",
+        "0a00000000000007",
+        "0a00000000000008",
+        "0a00000000000009",
+        "0a0000000000000a",
+        "0a0000000000000b",
+        "0a0000000000000c",
+        "0a0000000000000d",
+        "0a0000000000000e",
+        "0a0000000000000f",
+        "0a00000000000010",
+        "0a00000000000011",
+        "0a00000000000012",
+        "0a00000000000013",
+        "0a00000000000014"
+      ]
+    },
+    {
+      "expect" : {
+        "payload" : "20f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2f09f9ab2010000000000000001"
+      },
+      "id" : "presence-encode-long-name",
+      "kind" : "presence.encode",
+      "name" : "🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲",
+      "neighbours" : [
+        "0000000000000001"
+      ]
+    },
+    {
+      "expect" : {
+        "name" : "Al",
+        "neighbours" : [
+          "0000000000000001",
+          "0000000000000002",
+          "ffffffffffffffff"
+        ]
+      },
+      "id" : "presence-decode-three",
+      "kind" : "presence.decode",
+      "payload" : "02416c0300000000000000010000000000000002ffffffffffffffff"
+    },
+    {
+      "expect" : {
+        "name" : "Al",
+        "neighbours" : [
+
+        ]
+      },
+      "id" : "presence-decode-none",
+      "kind" : "presence.decode",
+      "payload" : "02416c00"
+    },
+    {
+      "expect" : {
+        "name" : "Al",
+        "neighbours" : [
+          "0000000000000001",
+          "0000000000000002",
+          "0000000000000003",
+          "0000000000000004",
+          "0000000000000005",
+          "0000000000000006",
+          "0000000000000007",
+          "0000000000000008",
+          "0000000000000009",
+          "000000000000000a",
+          "000000000000000b",
+          "000000000000000c",
+          "000000000000000d",
+          "000000000000000e",
+          "000000000000000f",
+          "0000000000000010"
+        ]
+      },
+      "id" : "presence-decode-twenty-reads-sixteen",
+      "kind" : "presence.decode",
+      "payload" : "02416c14000000000000000100000000000000020000000000000003000000000000000400000000000000050000000000000006000000000000000700000000000000080000000000000009000000000000000a000000000000000b000000000000000c000000000000000d000000000000000e000000000000000f00000000000000100000000000000011000000000000001200000000000000130000000000000014"
+    },
+    {
+      "error" : "tooLong",
+      "id" : "presence-decode-count-mismatch",
+      "kind" : "presence.decode",
+      "payload" : "02416c14000000000000000100000000000000020000000000000003000000000000000400000000000000050000000000000006000000000000000700000000000000080000000000000009000000000000000a000000000000000b000000000000000c000000000000000d000000000000000e000000000000000f000000000000001000000000000000110000000000000012000000000000001300000000000000"
+    },
+    {
+      "expect" : {
+        "name" : "Prajwal",
+        "neighbours" : null
+      },
+      "id" : "presence-decode-bare-name",
+      "kind" : "presence.decode",
+      "payload" : "5072616a77616c"
+    },
+    {
+      "expect" : {
+        "name" : "",
+        "neighbours" : null
+      },
+      "id" : "presence-decode-bare-empty",
+      "kind" : "presence.decode",
+      "payload" : ""
+    },
+    {
+      "expect" : {
+        "name" : "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "neighbours" : null
+      },
+      "id" : "presence-decode-bare-thirty-two",
+      "kind" : "presence.decode",
+      "payload" : "7878787878787878787878787878787878787878787878787878787878787878"
+    },
+    {
+      "error" : "tooLong",
+      "id" : "presence-decode-too-long",
+      "kind" : "presence.decode",
+      "payload" : "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "error" : "tooLong",
+      "id" : "presence-decode-seventeen-claimed",
+      "kind" : "presence.decode",
+      "payload" : "0141110000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "error" : "malformed",
+      "id" : "presence-decode-invalid-utf8",
+      "kind" : "presence.decode",
+      "payload" : "fffe"
+    },
+    {
+      "expect" : {
+        "payload" : "010000000000000007"
+      },
+      "id" : "ack-encode-one",
+      "kind" : "ack.encode",
+      "msgIds" : [
+        "0000000000000007"
+      ]
+    },
+    {
+      "expect" : {
+        "payload" : "0201020304050607080000000000000009"
+      },
+      "id" : "ack-encode-two",
+      "kind" : "ack.encode",
+      "msgIds" : [
+        "0102030405060708",
+        "0000000000000009"
+      ]
+    },
+    {
+      "expect" : {
+        "payload" : "20000000000000000100000000000000020000000000000003000000000000000400000000000000050000000000000006000000000000000700000000000000080000000000000009000000000000000a000000000000000b000000000000000c000000000000000d000000000000000e000000000000000f0000000000000010000000000000001100000000000000120000000000000013000000000000001400000000000000150000000000000016000000000000001700000000000000180000000000000019000000000000001a000000000000001b000000000000001c000000000000001d000000000000001e000000000000001f0000000000000020"
+      },
+      "id" : "ack-encode-thirty-two",
+      "kind" : "ack.encode",
+      "msgIds" : [
+        "0000000000000001",
+        "0000000000000002",
+        "0000000000000003",
+        "0000000000000004",
+        "0000000000000005",
+        "0000000000000006",
+        "0000000000000007",
+        "0000000000000008",
+        "0000000000000009",
+        "000000000000000a",
+        "000000000000000b",
+        "000000000000000c",
+        "000000000000000d",
+        "000000000000000e",
+        "000000000000000f",
+        "0000000000000010",
+        "0000000000000011",
+        "0000000000000012",
+        "0000000000000013",
+        "0000000000000014",
+        "0000000000000015",
+        "0000000000000016",
+        "0000000000000017",
+        "0000000000000018",
+        "0000000000000019",
+        "000000000000001a",
+        "000000000000001b",
+        "000000000000001c",
+        "000000000000001d",
+        "000000000000001e",
+        "000000000000001f",
+        "0000000000000020"
+      ]
+    },
+    {
+      "expect" : {
+        "payload" : "01ffffffffffffffff"
+      },
+      "id" : "ack-encode-max-id",
+      "kind" : "ack.encode",
+      "msgIds" : [
+        "ffffffffffffffff"
+      ]
+    },
+    {
+      "expect" : {
+        "msgIds" : [
+          "0102030405060708",
+          "0000000000000009"
+        ]
+      },
+      "id" : "ack-decode-two",
+      "kind" : "ack.decode",
+      "payload" : "0201020304050607080000000000000009"
+    },
+    {
+      "expect" : {
+        "msgIds" : [
+          "0000000000000001",
+          "0000000000000002",
+          "0000000000000003",
+          "0000000000000004",
+          "0000000000000005",
+          "0000000000000006",
+          "0000000000000007",
+          "0000000000000008",
+          "0000000000000009",
+          "000000000000000a",
+          "000000000000000b",
+          "000000000000000c",
+          "000000000000000d",
+          "000000000000000e",
+          "000000000000000f",
+          "0000000000000010",
+          "0000000000000011",
+          "0000000000000012",
+          "0000000000000013",
+          "0000000000000014",
+          "0000000000000015",
+          "0000000000000016",
+          "0000000000000017",
+          "0000000000000018",
+          "0000000000000019",
+          "000000000000001a",
+          "000000000000001b",
+          "000000000000001c",
+          "000000000000001d",
+          "000000000000001e",
+          "000000000000001f",
+          "0000000000000020"
+        ]
+      },
+      "id" : "ack-decode-thirty-two",
+      "kind" : "ack.decode",
+      "payload" : "20000000000000000100000000000000020000000000000003000000000000000400000000000000050000000000000006000000000000000700000000000000080000000000000009000000000000000a000000000000000b000000000000000c000000000000000d000000000000000e000000000000000f0000000000000010000000000000001100000000000000120000000000000013000000000000001400000000000000150000000000000016000000000000001700000000000000180000000000000019000000000000001a000000000000001b000000000000001c000000000000001d000000000000001e000000000000001f0000000000000020"
+    },
+    {
+      "error" : "malformed",
+      "id" : "ack-decode-empty",
+      "kind" : "ack.decode",
+      "payload" : ""
+    },
+    {
+      "error" : "malformed",
+      "id" : "ack-decode-count-zero",
+      "kind" : "ack.decode",
+      "payload" : "00"
+    },
+    {
+      "error" : "malformed",
+      "id" : "ack-decode-short",
+      "kind" : "ack.decode",
+      "payload" : "010203"
+    },
+    {
+      "error" : "malformed",
+      "id" : "ack-decode-long",
+      "kind" : "ack.decode",
+      "payload" : "01000000000000000000"
+    },
+    {
+      "error" : "malformed",
+      "id" : "ack-decode-count-33",
+      "kind" : "ack.decode",
+      "payload" : "21000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "error" : "malformed",
+      "id" : "ack-decode-old-single-id",
+      "kind" : "ack.decode",
+      "payload" : "0102030405060708"
+    },
+    {
+      "codec" : 1,
+      "expect" : {
+        "durationMillis" : 60,
+        "payload" : "0114000300030102030000002809090909090909090909090909090909090909090909090909090909090909090909090909090909"
+      },
+      "frameMs" : 20,
+      "id" : "voiceClip-encode-three-packets",
+      "kind" : "voiceClip.encode",
+      "packets" : [
+        "010203",
+        "",
+        "09090909090909090909090909090909090909090909090909090909090909090909090909090909"
+      ]
+    },
+    {
+      "codec" : 1,
+      "expect" : {
+        "durationMillis" : 0,
+        "payload" : "01140000"
+      },
+      "frameMs" : 20,
+      "id" : "voiceClip-encode-no-packets",
+      "kind" : "voiceClip.encode",
+      "packets" : [
+
+      ]
+    },
+    {
+      "codec" : 7,
+      "expect" : {
+        "durationMillis" : 60,
+        "payload" : "073c0001012c1d0b14e4db018fedb3466f8a7b81a9899cebe8a6d050dd0112a764fb66abc9cf37688dadcab79996a2df7737091f4f072298eb42cbbefdb8e3830d21dc8592167db644e0c849ee7ae376a9b1a2036b72b2ccb612d7d47accb63e2d8f305c487f7aec0f999d0fdcf45604229593349fc3b7a67c4e65f01c5ccc84126a618293ea4e5990fae0287de61a998bafd493b9f52c4b5fc8f60e06a89686b91ee8c2cf2dd1c5d8d5f4251b32ef8a0d2ce00389c6ab6dd5ff979d219330ec2fb3344507d19f57ea630e60bf94e3e026319e00dbf5373decca84a1ebd41ef58d041ebda4bda426e1d5981046d7df36db5cde98af50b1f6240d0f588371b97fa785f32ea2a130631a53ff143b25e6182529bb9487886da6561cab9251cf3645eb729366fe927932913eeb76e02bab6b778d"
+      },
+      "frameMs" : 60,
+      "id" : "voiceClip-encode-other-codec",
+      "kind" : "voiceClip.encode",
+      "packets" : [
+        "1d0b14e4db018fedb3466f8a7b81a9899cebe8a6d050dd0112a764fb66abc9cf37688dadcab79996a2df7737091f4f072298eb42cbbefdb8e3830d21dc8592167db644e0c849ee7ae376a9b1a2036b72b2ccb612d7d47accb63e2d8f305c487f7aec0f999d0fdcf45604229593349fc3b7a67c4e65f01c5ccc84126a618293ea4e5990fae0287de61a998bafd493b9f52c4b5fc8f60e06a89686b91ee8c2cf2dd1c5d8d5f4251b32ef8a0d2ce00389c6ab6dd5ff979d219330ec2fb3344507d19f57ea630e60bf94e3e026319e00dbf5373decca84a1ebd41ef58d041ebda4bda426e1d5981046d7df36db5cde98af50b1f6240d0f588371b97fa785f32ea2a130631a53ff143b25e6182529bb9487886da6561cab9251cf3645eb729366fe927932913eeb76e02bab6b778d"
+      ]
+    },
+    {
+      "expect" : {
+        "codec" : 1,
+        "frameMs" : 20,
+        "packets" : [
+          "010203",
+          "",
+          "09090909090909090909090909090909090909090909090909090909090909090909090909090909"
+        ]
+      },
+      "id" : "voiceClip-decode-three-packets",
+      "kind" : "voiceClip.decode",
+      "payload" : "0114000300030102030000002809090909090909090909090909090909090909090909090909090909090909090909090909090909"
+    },
+    {
+      "expect" : {
+        "codec" : 1,
+        "frameMs" : 20,
+        "packets" : [
+
+        ]
+      },
+      "id" : "voiceClip-decode-no-packets",
+      "kind" : "voiceClip.decode",
+      "payload" : "01140000"
+    },
+    {
+      "error" : "malformed",
+      "id" : "voiceClip-decode-truncated",
+      "kind" : "voiceClip.decode",
+      "payload" : "0114000100030102"
+    },
+    {
+      "error" : "malformed",
+      "id" : "voiceClip-decode-trailing-byte",
+      "kind" : "voiceClip.decode",
+      "payload" : "01140001000301020300"
+    },
+    {
+      "error" : "malformed",
+      "id" : "voiceClip-decode-one-byte",
+      "kind" : "voiceClip.decode",
+      "payload" : "01"
+    },
+    {
+      "error" : "malformed",
+      "id" : "voiceClip-decode-empty",
+      "kind" : "voiceClip.decode",
+      "payload" : ""
+    },
+    {
+      "error" : "malformed",
+      "id" : "voiceClip-decode-count-without-packets",
+      "kind" : "voiceClip.decode",
+      "payload" : "0114ffff"
+    }
+  ],
+  "generatedBy" : "swift",
+  "name" : "payloads"
+}
