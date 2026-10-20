@@ -290,7 +290,7 @@ import Testing
     @Test func contentAndInfoFitInFourKilobytes() throws {
         // The longest loop name (32 bytes), six 16-byte labels (the card
         // carries two), long call signs, every optional set.
-        let info = OnAirInfo(loopId: String(repeating: "f", count: 32), loopName: String(repeating: "W", count: 32),
+        let info = OnAirInfo(activityKey: UUID().uuidString, loopName: String(repeating: "W", count: 32),
                              template: "RIDE")
         let label = String(repeating: "M", count: 16)
         var s = LockedTalkState()
