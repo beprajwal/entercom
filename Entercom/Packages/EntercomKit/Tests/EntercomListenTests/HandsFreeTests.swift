@@ -104,7 +104,7 @@ final class FakeBackend: HandsFreeBackend {
 final class FakeTrigger: PressTrigger {
     private var onPress: (() -> Void)?
     var isArmed: Bool { onPress != nil }
-    func start(title: String, onPress: @escaping () -> Void) { self.onPress = onPress }
+    func start(onPress: @escaping () -> Void) { self.onPress = onPress }
     func stop() { onPress = nil }
     func press() { onPress?() }
 }
@@ -112,6 +112,8 @@ final class FakeTrigger: PressTrigger {
 @MainActor
 final class Rig {
     let trigger = FakeTrigger()
+    /// Set before first use to drive the coordinator with a real trigger.
+    var pressTrigger: (any PressTrigger)?
     var backends: [FakeBackend] = []
     var holds = 0
     var acquires = 0
@@ -121,7 +123,7 @@ final class Rig {
     var configure: (FakeBackend) -> Void = { _ in }
     lazy var handsFree: HandsFree = {
         let h = HandsFree(
-            trigger: trigger,
+            trigger: pressTrigger ?? trigger,
             acquireSession: { [unowned self] in self.holds += 1; self.acquires += 1 },
             releaseSession: { [unowned self] in self.holds -= 1 },
             makeBackend: { [unowned self] labels in
@@ -284,7 +286,7 @@ func eventually(_ condition: () -> Bool) async -> Bool {
         let rig = Rig()
         rig.configure = { $0.granted = true }
         rig.handsFree.rebuild(labels: Self.keys)
-        rig.handsFree.configure(active: true, earbud: true, wake: false)
+        rig.handsFree.configure(active: true, earbud: true, wake: false, standby: true)
         #expect(await eventually { rig.trigger.isArmed })
         rig.current.gateStart = true
         rig.trigger.press()
@@ -295,6 +297,20 @@ func eventually(_ condition: () -> Bool) async -> Bool {
         rig.current.close(with: .silence)
         #expect(await eventually { rig.holds == 0 })
         #expect(rig.acquires == 1)
+    }
+
+    @Test func theEarbudIsArmedOnlyWhileAMicIsLive() async {
+        let rig = Rig()
+        rig.configure = { $0.granted = true }
+        rig.handsFree.rebuild(labels: Self.keys)
+        // Neither WAKE nor STANDBY: the press would never reach us.
+        rig.handsFree.configure(active: true, earbud: true, wake: false)
+        await settle()
+        #expect(!rig.trigger.isArmed)
+        rig.handsFree.configure(active: true, earbud: true, wake: true)
+        #expect(await eventually { rig.trigger.isArmed })
+        rig.handsFree.configure(active: true, earbud: true, wake: false)
+        #expect(await eventually { !rig.trigger.isArmed })
     }
 
     @Test func stopAllWaitsForAWakeStartInFlightAndKeepsTheMicOff() async {

@@ -389,7 +389,7 @@ final class AppModel {
         refreshPermissions()
     }
 
-    /// Earbud button opens a voice command window. Turning it on is the
+    /// An AirPods press opens a voice command window. Turning it on is the
     /// user action that may show the mic / speech prompts.
     func setEarbudVoice(_ on: Bool) {
         guard on != earbudVoice else { return }
@@ -427,6 +427,10 @@ final class AppModel {
 
     /// Wake listening can actually run (toggle on, OS has the engine).
     var wakeMode: Bool { wakeWord && HandsFree.isAvailable }
+
+    /// EARBUD is on but no mic is live to catch the press (it is the
+    /// press-to-mute gesture): Settings says WAKE or MIC STANDBY is needed.
+    var earbudNeedsLiveMic: Bool { earbudVoice && !(wakeMode || standbyMode) }
 
     /// MIC STANDBY can run: iOS (the Mac has no lock screen to talk from),
     /// setting on, and WAKE off — with WAKE on the wake pipeline *is* the
@@ -543,8 +547,9 @@ final class AppModel {
         }
         // Wake listening only with the mic granted: starting it must never
         // be what prompts (the foreground prompt comes first).
-        handsFree.configure(active: id != nil, earbud: earbudVoice,
-                            wake: wakeWord && AudioSetup.microphonePermission == true)
+        let micGranted = AudioSetup.microphonePermission == true
+        handsFree.configure(active: id != nil, earbud: earbudVoice && MuteGestureTrigger.isSupported,
+                            wake: wakeWord && micGranted, standby: standbyMode && micGranted)
         syncStandby()
     }
 

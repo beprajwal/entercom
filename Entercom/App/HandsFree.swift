@@ -2,7 +2,7 @@ import EntercomListen
 import EntercomVoice
 
 extension HandsFree {
-    /// The app's coordinator: the real earbud trigger, EntercomVoice's
+    /// The app's coordinator: the AirPods press-to-mute trigger, EntercomVoice's
     /// session holds, and `HandsFreeEngine` where the OS has SpeechAnalyzer
     /// (iOS / macOS 26); before that there is no engine and Settings hides
     /// the hands-free rows.
@@ -10,7 +10,7 @@ extension HandsFree {
         // HandsFree holds at most one session hold at a time.
         let held = HeldSession()
         return HandsFree(
-            trigger: EarbudTrigger(),
+            trigger: MuteGestureTrigger(),
             acquireSession: { held.hold = AudioSetup.acquire() },
             releaseSession: {
                 if let hold = held.hold { AudioSetup.release(hold) }

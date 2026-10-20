@@ -203,11 +203,3 @@ struct SampleRingTests {
         #expect(ring.slice(from: 0, to: 16) == [13, 14, 15, 16])
     }
 }
-
-struct PressGateTests {
-    @Test func debounces() {
-        var g = PressGate(debounce: 0.35)
-        let accepted = [1.0, 1.2, 1.4, 1.5].map { g.accept(at: $0) }
-        #expect(accepted == [true, false, true, false])
-    }
-}
