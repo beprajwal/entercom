@@ -52,17 +52,19 @@ For iOS↔Apple-peer, BLE GATT clears every throughput/latency/discovery bar by 
 
 ## Results — Android (SPIKE-01b, 2026-10-20)
 
+**Verdict (iPhone 14 Pro Max ↔ realme C51, Android 15, 1 m): PASS.** Both role assignments carry 186–229 kbps with 0% loss at MTU 512 on 2M PHY — ~18× the 10 kbps bar; blob and text well inside their latency bars. Android-as-central discovery is Marginal (5.5 s vs 5 s). The pure-phone concept holds cross-platform. Not run: locked iPhone, locked Android, walk-away/range. Design consequence for the Android port: never rely on Android *finding* a locked/backgrounded iPhone — keep Android advertising so the iPhone (which can scan for our service UUID in the background) connects as central; treat Android-central→iPhone as foreground-only until a locked-iPhone test says otherwise.
+
 Android probe: `spikes/BLEProbeAndroid` (Kotlin, package `com.beprajwal.bleprobe`), same GATT contract, chunk format, terminator and CSV as BLEProbe/blepeer. Android device: realme C51 (RMX3830), Android 15, Unisoc T612. Bench at ~1 m, 180 B chunks, 5 ms gap for SEND TEST. Android central requests MTU 517, `CONNECTION_PRIORITY_HIGH` and 2M PHY; Android↔Mac negotiated **ATT MTU 517 (512 B payload), 2M PHY** both ways.
 
 | Metric | Android↔Mac | iOS↔Android | Verdict (Android↔Mac) |
 |---|---|---|---|
-| Throughput, Mac central → Android peripheral (TX write-without-response) | 160–178 kbps, 0% loss (3 × 500)† | iPhone central → Android: UNTESTED | **Pass** |
-| Throughput, Android peripheral → Mac central (RX notify) | 159–198 kbps, 0% loss (5 × 500) | Android → iPhone central: UNTESTED | **Pass** |
-| Throughput, Android central → Mac peripheral (TX write-without-response) | 174–178 kbps, 0% loss (3 × 500); sender-side 175–179 kbps | Android central → iPhone: UNTESTED | **Pass** |
-| 1.5 KB blob (9×180 B, no gap) | Mac→Android 9/9, ≤ 0.18–0.27 s*; Android central→Mac 9/9, 0.07–0.08 s§; Android notify→Mac 9/9, ~0.07–0.09 s‡ | UNTESTED | **Pass** |
-| Text message (1×100 B) | Mac→Android 1/1, ≤ 0.15–0.18 s*; Android central→Mac 1/1, 0.045 s§; Android notify→Mac 3/3 delivered (no timing‡) | UNTESTED | **Pass** |
-| Discovery→connected, foreground | Mac central finds Android: 1.7–2.6 s; Android central finds Mac: 6.0 s (5 s of it in connectGatt → link up; one run) | iPhone finds Android: UNTESTED; Android finds iPhone: UNTESTED | **Pass** (Mac central); **Marginal** (Android central, 1 run) |
-| Discovery / throughput, iPhone screen locked | n/a | UNTESTED | — |
+| Throughput, Mac central → Android peripheral (TX write-without-response) | 160–178 kbps, 0% loss (3 × 500)† | iPhone central → realme: **228.6 kbps**, 0% loss (1 × 500) | **Pass** |
+| Throughput, Android peripheral → Mac central (RX notify) | 159–198 kbps, 0% loss (5 × 500) | realme notify → iPhone central: 149–191 kbps sender-side (2 × 500); iPhone receive CSV lost to an app restart | **Pass** |
+| Throughput, Android central → Mac peripheral (TX write-without-response) | 174–178 kbps, 0% loss (3 × 500); sender-side 175–179 kbps | realme central → iPhone peripheral: **186–190 kbps**, 0% loss (3 × 500) | **Pass** |
+| 1.5 KB blob (9×180 B, no gap) | Mac→Android 9/9, ≤ 0.18–0.27 s*; Android central→Mac 9/9, 0.07–0.08 s§; Android notify→Mac 9/9, ~0.07–0.09 s‡ | iPhone→realme 9/9 in 0.18–0.27 s; realme→iPhone 9/9 | **Pass** |
+| Text message (1×100 B) | Mac→Android 1/1, ≤ 0.15–0.18 s*; Android central→Mac 1/1, 0.045 s§; Android notify→Mac 3/3 delivered (no timing‡) | iPhone→realme 1/1 in 0.12–0.15 s; realme→iPhone 1/1 | **Pass** |
+| Discovery→connected, foreground | Mac central finds Android: 1.7–2.6 s; Android central finds Mac: 6.0 s (5 s of it in connectGatt → link up; one run) | realme central finds iPhone in 0.1 s, connected in 5.5 s (link up 3.9 s); iPhone finds realme: not timed | **Pass** (Mac central); **Marginal** (Android central, 1 run) |
+| Discovery / throughput, iPhone screen locked | n/a | NOT RUN (user call, 2026-10-20) | Open risk: locked iPhone's service UUID moves to the overflow area Android can't filter on |
 | Discovery / throughput, Android screen locked (foreground service keeps the link) | UNTESTED | UNTESTED | — |
 | Range / walk-away, reconnect unaided | UNTESTED | UNTESTED | — |
 
