@@ -31,4 +31,11 @@ import Testing
         #expect(BLERestoration.centralIdentifier == "com.beprajwal.entercom.central")
         #expect(BLERestoration.peripheralIdentifier == "com.beprajwal.entercom.peripheral")
     }
+
+    @Test func connectsOlderThanTheTimeoutAreStale() {
+        let started: [Int: TimeInterval] = [1: 100, 2: 95, 3: 89.9, 4: 50]
+        #expect(BLERestoration.staleConnects(started, now: 100) == [3, 4])
+        #expect(BLERestoration.staleConnects(started, now: 100, timeout: 4) == [2, 3, 4])
+        #expect(BLERestoration.staleConnects([Int: TimeInterval](), now: 100).isEmpty)
+    }
 }
