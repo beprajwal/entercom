@@ -16,14 +16,14 @@ class InputRing(seconds: Double = DEFAULT_SECONDS, preRollSeconds: Double = PRE_
     @Synchronized fun slice(from: Long, to: Long) = ring.slice(from,to)
     @Synchronized fun noteRunStart() { runStart=ring.written }
     @Synchronized fun mark(): Mark = mark(ring.written,maxOf(ring.oldest,runStart),preRollFrames)
-    @Synchronized fun cutPieces(mark: Mark, skipAfterTap: Long = 0): List<Piece> =
-        clipRanges(mark,ring.written,capFrames,skipAfterTap).mapNotNull { range ->
+    @Synchronized fun cutPieces(mark: Mark, skipAfterTap: Long = 0, endFrame: Long = written): List<Piece> =
+        clipRanges(mark,minOf(ring.written,endFrame.coerceAtLeast(0)),capFrames,skipAfterTap).mapNotNull { range ->
             val start=maxOf(range.first,ring.oldest)
             val samples=ring.slice(start,range.last+1)
             if(samples.isEmpty()) null else Piece(start,samples)
         }
-    @Synchronized fun cut(mark: Mark, skipAfterTap: Long = 0): FloatArray {
-        val pieces=cutPieces(mark,skipAfterTap)
+    @Synchronized fun cut(mark: Mark, skipAfterTap: Long = 0, endFrame: Long = written): FloatArray {
+        val pieces=cutPieces(mark,skipAfterTap,endFrame)
         val result=FloatArray(pieces.sumOf{it.samples.size});var offset=0
         pieces.forEach {it.samples.copyInto(result,offset);offset+=it.samples.size}
         return result
