@@ -27,6 +27,8 @@ android {
         unitTests.all {
             val fixtures = rootProject.file("../fixtures")
             it.systemProperty("entercom.fixtures", fixtures.absolutePath)
+            it.systemProperty("roborazzi.test.record", "true")
+            it.systemProperty("loop.shots", layout.buildDirectory.dir("loop-board-shots").get().asFile.absolutePath)
             it.inputs.dir(fixtures)
         }
     }
@@ -59,6 +61,11 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 
+    testImplementation(platform("androidx.compose:compose-bom:2025.06.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.46.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.46.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     testImplementation("com.google.code.gson:gson:2.11.0")
