@@ -13,13 +13,22 @@ import android.os.SystemClock
 import androidx.annotation.MainThread
 import com.beprajwal.entercom.app.loop.LoopCoordinator
 import com.beprajwal.entercom.app.loop.LoopLoad
+import com.beprajwal.entercom.app.loop.PairingCoordinator
 import com.beprajwal.entercom.app.loop.LoopRuntime
 import com.beprajwal.entercom.app.storage.AndroidLoopStore
 import com.beprajwal.entercom.loop.LoopStore
 import com.beprajwal.entercom.ble.BleExecutor
+import com.beprajwal.entercom.ble.BlePairingRadio
 import com.beprajwal.entercom.ble.BleRadio
+import com.beprajwal.entercom.ble.android.AndroidPairingPort
 import com.beprajwal.entercom.ble.android.AndroidBleRadio
 import com.beprajwal.entercom.ble.android.BleHandlerExecutor
+import com.beprajwal.entercom.core.PairingRadio
+import com.beprajwal.entercom.core.PairingRole
+import com.beprajwal.entercom.core.PairingPeer
+import com.beprajwal.entercom.core.LinkId
+import com.beprajwal.entercom.core.Peer
+import com.beprajwal.entercom.core.RosterEntry
 import com.beprajwal.entercom.core.BroadcastResult
 import com.beprajwal.entercom.core.EntercomLog
 import com.beprajwal.entercom.core.MessageType
@@ -28,6 +37,9 @@ import com.beprajwal.entercom.core.NodeId
 import com.beprajwal.entercom.core.PayloadException
 import com.beprajwal.entercom.core.TextPreset
 import com.beprajwal.entercom.loop.Loop
+import com.beprajwal.entercom.loop.PairingCode
+import com.beprajwal.entercom.loop.PairingSecret
+import java.util.concurrent.atomic.AtomicBoolean
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -53,6 +65,10 @@ internal data class OnAirDependencies(
     val radioFactory: (OnAirService, BleExecutor) -> BleRadio = { service, executor ->
         AndroidBleRadio.shared(service, executor)
     },
+    val pairingRadioFactory: (OnAirService, PairingRole, BleExecutor, () -> Unit) -> PairingRadio = { service, role, executor, unavailable ->
+        BlePairingRadio(role, AndroidPairingPort.shared(service, executor, unavailable), executor, service.dependencies.monotonicSeconds)
+    },
+    val pairingDerive: suspend (PairingCode, ByteArray) -> PairingSecret = { code, nonce -> PairingSecret(code, nonce) },
     val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     val ioDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
@@ -75,6 +91,13 @@ class OnAirService : Service() {
     val session: StateFlow<OnAirSession?> = mutableSession.asStateFlow()
     private val mutableTalkState = MutableStateFlow(TalkState())
     val talkState: StateFlow<TalkState> = mutableTalkState.asStateFlow()
+
+    private val mutableRoster = MutableStateFlow<List<RosterEntry>>(emptyList())
+    val roster: StateFlow<List<RosterEntry>> = mutableRoster.asStateFlow()
+    private val mutablePeers = MutableStateFlow<List<Peer>>(emptyList())
+    val peers: StateFlow<List<Peer>> = mutablePeers.asStateFlow()
+    private var pairingOwner: PairingCoordinator? = null
+    private var pairingExecutor: BleExecutor? = null
 
     private var executor: BleExecutor? = null
     private var radio: BleRadio? = null
@@ -101,13 +124,43 @@ class OnAirService : Service() {
                     clearSession()
                     if (loopOwner?.state?.value?.library?.active == null) stopSelf()
                 }
-                override fun clearTraffic() { mutableTalkState.value = TalkState() }
+                override fun clearTraffic() { this@OnAirService.clearTraffic() }
                 override suspend fun broadcast(type: MessageType, payload: ByteArray): BroadcastResult =
                     activeStack?.messenger?.broadcast(type, payload) ?: throw IllegalStateException("Not on air")
             }, deps.mainDispatcher, deps.ioDispatcher, ownerScope, deps.wallClockMillis,
             { (deps.monotonicSeconds() * 1000).toLong() }, canStart = { deps.canStartLoops(this) },
             isUnlocked = { !getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked },
+            closePairing = { pairingOwner?.closeSessions() },
             log = { EntercomLog.lifecycle.notice(it) }).also { loopOwner = it }
+    }
+
+    /** Pairing has its own callback lane and service lease, independent of loop runtime replacement. */
+    @MainThread
+    fun pairing(): PairingCoordinator {
+        pairingOwner?.let { return it }
+        val loops = coordinator()
+        val deps = dependencies
+        val ownedScope = requireNotNull(serviceScope)
+        return PairingCoordinator(loops, { role ->
+            check(deps.canStartLoops(this)) { "Bluetooth permission or power required" }
+            val lane = pairingExecutor ?: deps.executorFactory().also { pairingExecutor = it }
+            val live = AtomicBoolean(true)
+            val owner = pairingOwner
+            val radio = deps.pairingRadioFactory(this, role, lane) {
+                ownedScope.launch(deps.mainDispatcher) {
+                    // A failure queued on Main before NEW CODE cannot retire its replacement.
+                    if (live.get() && pairingOwner === owner) owner?.reportUnavailable()
+                }
+            }
+            object : PairingRadio {
+                override val events = radio.events
+                override fun start() = radio.start()
+                override fun stop() { if (live.getAndSet(false)) radio.stop() }
+                override fun connect(to: PairingPeer) = radio.connect(to)
+                override suspend fun send(frame: ByteArray, to: LinkId) = radio.send(frame, to)
+            }
+        }, deps.mainDispatcher, deps.dispatcher, ownedScope, deps.wallClockMillis, derive = deps.pairingDerive)
+            .also { pairingOwner = it }
     }
 
     /** Called by a foreground-service command or the visible bound Activity. */
@@ -170,6 +223,13 @@ class OnAirService : Service() {
                     if (activeStack === stack) {
                         if (runtimeGeneration != null) loopOwner?.onEvent(event, runtimeGeneration)
                         if (activeStack !== stack || loopOwner?.canSend == false) continue
+                        when (event) {
+                            is MessengerEvent.RosterChanged -> mutableRoster.value = event.entries.toList()
+                            is MessengerEvent.PeersChanged -> mutablePeers.value = event.peers.toList()
+                            else -> Unit
+                        }
+                        if (event is MessengerEvent.RosterChanged || event is MessengerEvent.PeersChanged)
+                            pairingOwner?.onMembers(mutableRoster.value, mutablePeers.value)
                         mutableTalkState.value = talkReducer.reduce(mutableTalkState.value, event, deps.wallClockMillis(), node)
                         if (event is MessengerEvent.Received && event.envelope.type == MessageType.PRESET) {
                             val preset = try { TextPreset.decode(event.envelope.payload) } catch (_: PayloadException) { null }
@@ -204,6 +264,7 @@ class OnAirService : Service() {
 
     @MainThread
     fun offAir() {
+        pairingOwner?.closeSessions()
         clearSession()
         stopSelf()
     }
@@ -214,7 +275,7 @@ class OnAirService : Service() {
         val wasOnAir = mutableSession.value != null
         activeStack = null
         mutableSession.value = null
-        mutableTalkState.value = TalkState()
+        clearTraffic()
         reducer = null
         collector?.cancel()
         collector = null
@@ -236,6 +297,12 @@ class OnAirService : Service() {
         }
     }
 
+    private fun clearTraffic() {
+        mutableTalkState.value = TalkState()
+        mutableRoster.value = emptyList()
+        mutablePeers.value = emptyList()
+    }
+
     private fun showForeground(title: String) {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "On air", NotificationManager.IMPORTANCE_LOW))
@@ -253,6 +320,10 @@ class OnAirService : Service() {
     }
 
     override fun onDestroy() {
+        pairingOwner?.close()
+        pairingOwner = null
+        (pairingExecutor as? AutoCloseable)?.close()
+        pairingExecutor = null
         serviceScope?.cancel()
         serviceScope = null
         loopOwner = null

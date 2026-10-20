@@ -16,6 +16,9 @@ sealed interface LoopRoute {
     data class Ended(val loopId: LoopId) : LoopRoute
     data class Past(val loopId: LoopId) : LoopRoute
     data object EditKeys : LoopRoute
+    data object Settings : LoopRoute
+    data class LeaveConfirm(val loopId: LoopId) : LoopRoute
+    data class RemovePast(val loopId: LoopId) : LoopRoute
 }
 sealed interface LoopLoad {
     data object Loading : LoopLoad
@@ -45,3 +48,16 @@ data class LoopState(
     val endReport: EndReport? = null,
     val rejectedEnds: Int = 0,
 )
+
+/** Routes contain public IDs only. Missing or no-longer-active selections never expose another loop. */
+fun LoopRoute.validated(library: LoopLibrary): LoopRoute = when (this) {
+    is LoopRoute.LoopDetail -> if (library.activeId == loopId && library.saved(loopId) != null) this else LoopRoute.MyLoops
+    is LoopRoute.LeaveConfirm -> if (library.activeId == loopId && library.saved(loopId) != null) this else LoopRoute.MyLoops
+    is LoopRoute.Past -> if (library.past.any { it.loopId == loopId }) this else LoopRoute.MyLoops
+    is LoopRoute.RemovePast -> if (library.past.any { it.loopId == loopId }) this else LoopRoute.MyLoops
+    is LoopRoute.Ended -> if (library.past.any { it.loopId == loopId && it.wasEnded }) this else LoopRoute.MyLoops
+    LoopRoute.EndConfirm -> if (library.active?.loop?.isStarter == true) this else LoopRoute.MyLoops
+    LoopRoute.Invite, LoopRoute.EditKeys -> if (library.active != null) this else LoopRoute.MyLoops
+    LoopRoute.Talk -> if (library.active != null) this else LoopRoute.NoLoop
+    else -> this
+}
