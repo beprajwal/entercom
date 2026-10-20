@@ -1,0 +1,31 @@
+Android/voice/src/main/java/com/beprajwal/entercom/voice/CaptureFeed.kt
+  s_71473cd8bef31b::t_a5d148258e5261 1-7
+Android/voice/src/main/java/com/beprajwal/entercom/voice/EarconPlayer.kt
+  s_71473cd8bef31b::t_5d1eef4509d465 6,34
+Android/voice/src/main/java/com/beprajwal/entercom/voice/InputRing.kt
+  s_71473cd8bef31b::t_6a6c21376d5fd2 9-12,19-34,36
+Android/voice/src/main/java/com/beprajwal/entercom/voice/StandbyMic.kt
+  s_71473cd8bef31b::t_15d10a9e44a2ca 38,53,56,122,143-155,176
+Android/voice/src/main/java/com/beprajwal/entercom/voice/SystemAudioOutput.kt
+  s_71473cd8bef31b::t_993852ff5560c8 28-31,124-127,149-152,160
+Android/voice/src/test/java/com/beprajwal/entercom/voice/ListenCaptureLeaseTest.kt
+  s_71473cd8bef31b::t_63143af0c93f12 1-75
+Android/voice/src/test/java/com/beprajwal/entercom/voice/SystemAudioOutputTest.kt
+  s_71473cd8bef31b::t_1dfb80573abbd5 109-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c392e2c8409d25596982512912a11369113a95f9",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
