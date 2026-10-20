@@ -33,6 +33,19 @@ class BleTransport(
     private var scanning = false
     private var powered = false
     private var servicePublished = false
+    private var radioStartedAt = 0.0
+    private var lowPower = false
+    private val scanStarts = ArrayDeque<Double>()
+    private val scanSamples = mutableMapOf<String, Double>()
+    private val operationAt = mutableMapOf<String, Double>()
+    private val rssiPending = mutableSetOf<String>()
+    private val evaluationTask = object : Runnable {
+        override fun run() {
+            if (!started || stopped) return
+            evaluateLinks()
+            if (!stopped) executor.executeAfter(evaluationPeriodMillis, this)
+        }
+    }
     private val connecting = mutableMapOf<String, Double>()
     private val connectedAt = mutableMapOf<String, Double>()
     private enum class Stage { CONNECT, MTU, SERVICES, READ_CTRL, WRITE_CTRL, SUBSCRIBE }
@@ -68,13 +81,81 @@ class BleTransport(
 
     fun setSolePathCheck(check: (NodeId) -> Boolean) = post { isSolePath = check }
     fun setVerifiedCheck(check: (NodeId) -> Boolean) = post { isVerified = check }
+    /** Host tests may drive the same periodic policy with their monotonic clock. */
+    fun tick() = callback { evaluateLinks() }
     fun rescan() = callback { startScan() }
+
+    private val evaluationPeriodMillis get() = (selector.evaluationInterval * 500).toLong().coerceAtLeast(1)
+    private fun centralPeers(): Set<String> = connecting.keys + links.values.filter { it.central }.map { it.address }
+    private fun connectDiscovered(address: String) {
+        if (stopped || !powered || address !in discovered || address in centralPeers()) return
+        if (foreign.contains(address, now())) return
+        connecting[address] = now()
+        stages[address] = Stage.CONNECT
+        radio.connect(address)
+    }
+    private fun cancelIfDroppable(address: String): Boolean {
+        val node = peripheralNodes[address]
+        if (node != null && isSolePath?.invoke(node) == true) return false
+        abandon(address)
+        return true
+    }
+    private fun evaluateLinks() {
+        if (stopped || !powered) return
+        val time = now()
+        foreign.note(loopTags?.advertised(wallClockMillis()))
+        val pending = connecting.mapValues { (address, start) -> BleConnectRules.PendingConnect(start, address in connectedAt) }
+        val stale = BleConnectRules.staleConnects(pending, time).toSet()
+        val frozen = operationAt.filterValues { time - it > 5 }.keys.toSet()
+        for (address in stale + frozen) {
+            EntercomLog.ble.notice("connect timed out $address")
+            val link = links.values.firstOrNull { it.address == address }
+            if (link != null && !link.central) retire(link) else abandon(address)
+        }
+        for (link in links.values.toList()) {
+            if (link.central && !link.writing && !link.waitingForCallback && link.address !in rssiPending) {
+                rssiPending += link.address
+                operationAt[link.address] = time
+                radio.readRssi(link.address)
+            }
+        }
+        val held = centralPeers()
+        for ((address, seen) in discovered.toMap()) {
+            if (address !in held && time - seen > 3 * selector.evaluationInterval) {
+                discovered.remove(address); scanSamples.remove(address); selector.forget(address)
+            }
+        }
+        val linkedNodes = links.values.map { it.peer }.toSet()
+        val candidates = discovered.keys.filterTo(mutableSetOf()) {
+            it !in held && peripheralNodes[it] !in linkedNodes && !foreign.contains(it, time)
+        }
+        val pinned = links.values.filter { it.central && isSolePath?.invoke(it.peer) == true }.map { it.address }.toSet()
+        val sole = candidates.filterTo(mutableSetOf()) { address ->
+            peripheralNodes[address]?.let { isSolePath?.invoke(it) == true && !hasVerifiedLink(it) } == true
+        }
+        if (stopped) return
+        when (val decision = selector.evaluate(time, held, candidates, pinned, sole)) {
+            is LinkSelector.Decision.Connect -> connectDiscovered(decision.id)
+            is LinkSelector.Decision.Swap -> if (cancelIfDroppable(decision.drop)) connectDiscovered(decision.connect)
+            is LinkSelector.Decision.Disconnect -> cancelIfDroppable(decision.id)
+            null -> Unit
+        }
+        if (!lowPower && time - radioStartedAt >= 30) {
+            lowPower = true
+            if (scanning) { radio.stopScan(); scanning = false }
+            startScan()
+            radio.stopAdvertising()
+            advertise()
+        } else if (!scanning) startScan()
+    }
 
     override fun start() = post {
         if (!started && !stopped) {
             started = true
             radio.attach(this)
+            executor.executeAfter(evaluationPeriodMillis, evaluationTask)
             powered = radio.isPoweredOn
+            radioStartedAt = now()
             if (powered) {
                 radio.publishService()
                 startScan()
@@ -83,9 +164,12 @@ class BleTransport(
     }
 
     private fun startScan() {
-        if (powered && !scanning) {
+        if (!stopped && powered && !scanning) {
+            while (scanStarts.firstOrNull()?.let { now() - it >= 30 } == true) scanStarts.removeFirst()
+            if (scanStarts.size >= 4) return // Android allows five starts per thirty seconds; keep one in reserve.
+            scanStarts.addLast(now())
             scanning = true // set before radio call: a fake/platform may call back inline
-            radio.startScan(lowPower = false)
+            radio.startScan(lowPower = lowPower)
         }
     }
 
@@ -93,6 +177,7 @@ class BleTransport(
         val stop = {
             if (!stopped) {
                 stopped = true
+                executor.cancel(evaluationTask)
                 radio.stopScan()
                 radio.stopAdvertising()
                 radio.removeService()
@@ -134,12 +219,13 @@ class BleTransport(
     }
 
     private fun pump(link: Link) {
-        if (link.pumping || link.writing || link.waitingForCallback || links[link.id] !== link) return
+        if (link.pumping || link.writing || link.waitingForCallback || link.address in rssiPending || links[link.id] !== link) return
         link.pumping = true
         try {
             while (links[link.id] === link) {
                 val out = link.outbox.firstOrNull() ?: return
                 // Mark before calling the radio: it may invoke completion synchronously.
+                operationAt[link.address] = now()
                 link.writing = true
                 val status = if (link.central) radio.writeChunk(link.address, out.chunks[out.next])
                     else radio.notifyChunk(link.address, out.chunks[out.next])
@@ -160,6 +246,7 @@ class BleTransport(
                 }
                 val completion = link.inlineCompletion ?: return
                 link.inlineCompletion = null
+                operationAt.remove(link.address)
                 link.writing = false
                 link.waitingForCallback = false
                 if (completion != BleRadio.STATUS_OK) { retire(link); return }
@@ -177,6 +264,7 @@ class BleTransport(
             if (link.inlineCompletion == null) link.inlineCompletion = status
             return
         }
+        operationAt.remove(link.address)
         link.writing = false
         link.waitingForCallback = false
         if (status != BleRadio.STATUS_OK) { retire(link); return }
@@ -206,6 +294,8 @@ class BleTransport(
 
     private fun drop(id: LinkId, error: TransportError = TransportError.LINK_LOST, emit: Boolean = true) {
         val link = links.remove(id) ?: return
+        operationAt.remove(link.address)
+        rssiPending.remove(link.address)
         EntercomLog.ble.notice("linkDown $id")
         val pending = link.outbox.toList()
         link.outbox.clear()
@@ -219,6 +309,8 @@ class BleTransport(
     }
 
     private fun clearCentral(address: String) {
+        operationAt.remove(address)
+        rssiPending.remove(address)
         connecting.remove(address)
         connectedAt.remove(address)
         stages.remove(address)
@@ -243,7 +335,7 @@ class BleTransport(
         if (powered == on) return@callback
         powered = on
         servicePublished = false
-        if (on) { radio.publishService(); startScan() } else {
+        if (on) { radioStartedAt = now(); lowPower = false; radio.publishService(); startScan() } else {
             radio.stopScan()
             radio.stopAdvertising()
             radio.removeService()
@@ -262,18 +354,19 @@ class BleTransport(
         if (!powered) return@callback
         foreign.note(loopTags?.advertised(wallClockMillis()))
         if (foreign.contains(address, now())) return@callback
-        if (rssi != BleRadio.RSSI_UNAVAILABLE) selector.observe(address, rssi, LinkSelector.Source.SCAN)
+        if (rssi != BleRadio.RSSI_UNAVAILABLE && (scanSamples[address]?.let { now() - it >= 1 } != false)) {
+            scanSamples[address] = now()
+            selector.observe(address, rssi, LinkSelector.Source.SCAN)
+        }
         discovered[address] = now()
-        val held = connecting.keys + links.values.filter { it.central }.map { it.address }
+        val held = centralPeers()
         if (address !in ignored && address !in held && selector.admits(held.size)) {
-            connecting[address] = now()
-            stages[address] = Stage.CONNECT
-            radio.connect(address)
+            connectDiscovered(address)
         }
     }
 
     private fun advertise() {
-        if (powered && servicePublished) radio.startAdvertising(lowLatency = true)
+        if (!stopped && powered && servicePublished) radio.startAdvertising(lowLatency = !lowPower)
     }
 
     override fun onServicePublished(ok: Boolean) = callback {
@@ -294,7 +387,7 @@ class BleTransport(
         }
     }
     override fun onServicesDiscovered(address: String, found: Boolean) = handshake(address, Stage.SERVICES) {
-        if (!found) abandon(address) else { stages[address] = Stage.READ_CTRL; radio.readCtrl(address) }
+        if (!found) abandon(address) else { stages[address] = Stage.READ_CTRL; operationAt[address] = now(); radio.readCtrl(address) }
     }
     override fun onCtrlRead(address: String, value: ByteArray?, status: Int) = handshake(address, Stage.READ_CTRL) {
         if (status != 0) { abandon(address); return@handshake }
@@ -310,6 +403,7 @@ class BleTransport(
             }
             is BleLinkRules.CtrlReadDecision.Proceed -> {
                 peripheralNodes[address] = decision.node
+                operationAt[address] = now()
                 stages[address] = Stage.WRITE_CTRL
                 radio.writeCtrl(address, ctrlValue())
             }
@@ -317,10 +411,11 @@ class BleTransport(
     }
     override fun onCtrlWritten(address: String, status: Int) = handshake(address, Stage.WRITE_CTRL) {
         if (status == BleRadio.ATT_INSUFFICIENT_AUTHORIZATION) markForeign(address)
-        if (status != 0) abandon(address) else { stages[address] = Stage.SUBSCRIBE; radio.subscribe(address) }
+        if (status != 0) abandon(address) else { stages[address] = Stage.SUBSCRIBE; operationAt[address] = now(); radio.subscribe(address) }
     }
     override fun onSubscribed(address: String, ok: Boolean) = handshake(address, Stage.SUBSCRIBE) {
         if (!ok) abandon(address) else {
+            operationAt.remove(address)
             val peer = peripheralNodes.getValue(address)
             val chunk = maxChunks.getValue(address)
             connecting.remove(address)
@@ -333,10 +428,13 @@ class BleTransport(
     override fun onChunkWritten(address: String, status: Int) = callback { written(centralLinkId(address), status) }
     override fun onNotificationSent(address: String, status: Int) = callback { written(peripheralLinkId(address), status) }
     override fun onRssi(address: String, rssi: Int, ok: Boolean) = callback {
+        if (!rssiPending.remove(address)) return@callback
+        operationAt.remove(address)
         if (ok && rssi != BleRadio.RSSI_UNAVAILABLE && links.containsKey(centralLinkId(address))) {
             selector.observe(address, rssi, LinkSelector.Source.READ)
             discovered[address] = now()
         }
+        links[centralLinkId(address)]?.let(::pump)
     }
     override fun onNotification(address: String, chunk: ByteArray) = callback { ingest(centralLinkId(address), chunk) }
 

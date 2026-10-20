@@ -708,6 +708,146 @@ class BleTransportTest {
         assertEquals(3, errors.size); assertTrue(radio.take().contains("disconnect A"))
     }
 
+    @Test fun stuckHandshakeTimesOutButPlainPendingStays() {
+        started(); listener.onScanResult("A", -60); listener.onConnected("A")
+        listener.onScanResult("pending", -60); radio.take()
+        now += 10.1; transport.tick()
+        assertTrue(radio.take().contains("disconnect A"))
+        listener.onConnected("pending"); assertEquals(listOf("requestMtu pending 517"), radio.take())
+    }
+    @Test fun lonelyDeferredPeerReconnectsWhenSolePath() {
+        started(); handshakeToCtrl("A", 10u); transport.setSolePathCheck { true }
+        now += 30; transport.tick(); assertTrue(radio.take().contains("connect A"))
+        listener.onConnected("A"); listener.onMtuChanged("A", 517); listener.onServicesDiscovered("A", true)
+        listener.onCtrlRead("A", BleCtrl.encode(NodeId(10u), TODAY), 0)
+        assertTrue(radio.take().any { it.startsWith("writeCtrl A") })
+    }
+    @Test fun reachableDeferredPeerDoesNotReconnect() {
+        started(); handshakeToCtrl("A", 10u); transport.setSolePathCheck { false }
+        now += 30; transport.tick(); assertFalse(radio.take().contains("connect A"))
+    }
+    @Test fun rssiSerializesWithChunksAndCallbackPumpsSend() {
+        started(); linkedCentral(); linkedPeripheral("P", 10u)
+        transport.tick(); assertEquals(listOf("readRssi A"), radio.take())
+        val job = sending(ByteArray(600)); assertFalse(job.isCompleted); assertTrue(radio.take().isEmpty())
+        listener.onRssi("A", -55, true); assertEquals(1, radio.calls("writeChunk").size)
+        transport.tick(); assertTrue(radio.calls("readRssi").isEmpty())
+    }
+    @Test fun missingChunkCallbackReleasesFrozenOutbox() {
+        started(); linkedCentral(mtu = 103); events()
+        val errors = mutableListOf<TransportError>(); sending(ByteArray(188)) { errors += it }; radio.take()
+        now += 5.1; transport.tick()
+        assertEquals(listOf(TransportError.LINK_LOST), errors)
+        assertTrue(radio.take().contains("disconnect A")); assertEquals(listOf(linkDown("ble-c-A")), events())
+    }
+    @Test fun missingCtrlAndRssiCallbacksExpireAfterFiveSeconds() {
+        started(); listener.onScanResult("A", -60); listener.onConnected("A")
+        listener.onMtuChanged("A", 517); listener.onServicesDiscovered("A", true); radio.take()
+        now += 5.1; transport.tick(); assertTrue(radio.take().contains("disconnect A"))
+        linkedCentral("B", 80u); transport.tick(); radio.take()
+        now += 5.1; transport.tick(); assertTrue(radio.take().contains("disconnect B"))
+    }
+    @Test fun settlesRadioOnceAndFlapsDoNotRestartScan() {
+        started(); listener.onServicePublished(true); radio.take()
+        now += 30; transport.tick()
+        assertEquals(listOf("stopScan", "startScan lowPower", "stopAdvertising", "startAdvertising balanced"), radio.take())
+        listener.onScanResult("A", -60); listener.onDisconnected("A"); radio.take()
+        now += 10; transport.tick(); assertTrue(radio.calls("startScan").isEmpty())
+    }
+    @Test fun delayedEvaluationRepeatsAndStopCancelsIt() {
+        started(); assertEquals(5000L, executor.delayed.single().first)
+        val task = executor.delayed.removeAt(0).second; now += 5; task.run()
+        assertEquals(1, executor.delayed.size); transport.stop(); assertTrue(executor.delayed.isEmpty())
+        task.run(); assertTrue(executor.delayed.isEmpty())
+    }
+    @Test fun scanSamplesThrottleAndIgnoreUnavailable() {
+        started(); listener.onScanResult("A", -80); listener.onScanResult("A", -20)
+        assertEquals(-80.0, selector.rssi("A")!!, 0.001)
+        now += 1; listener.onScanResult("A", -40); assertEquals(-60.0, selector.rssi("A")!!, 0.001)
+        now += 1; listener.onScanResult("A", 127); assertEquals(-60.0, selector.rssi("A")!!, 0.001)
+    }
+
+    @Test fun unseenDiscoveryIsForgottenAfterThreeIntervals() {
+        started(); linkedCentral("A", 70u); linkedCentral("B", 80u); linkedCentral("C", 90u)
+        listener.onScanResult("D", -35); radio.take(); now += 30.1; transport.tick()
+        assertEquals(null, selector.rssi("D")); assertFalse(radio.take().contains("connect D"))
+    }
+    @Test fun strongerCandidateSwapsOldWeakestAfterTwoWinsTenSecondsApart() {
+        started(); linkedCentral("A", 70u); linkedCentral("B", 80u); linkedCentral("C", 90u)
+        now += 45; listener.onScanResult("D", -30); radio.take(); transport.tick()
+        assertFalse(radio.take().contains("connect D"))
+        for (a in listOf("A", "B", "C")) listener.onRssi(a, -60, true)
+        now += 10; listener.onScanResult("D", -30); transport.tick()
+        val calls = radio.take()
+        assertTrue(calls.contains("disconnect A")); assertTrue(calls.contains("connect D"))
+    }
+    @Test fun solePathIsRecheckedImmediatelyBeforeSwap() {
+        started(); linkedCentral("A", 70u); linkedCentral("B", 80u); linkedCentral("C", 90u)
+        now += 45; listener.onScanResult("D", -30); transport.tick(); radio.take()
+        for (a in listOf("A", "B", "C")) listener.onRssi(a, -60, true)
+        var checks = 0
+        transport.setSolePathCheck { node -> if (node == NodeId(70u)) ++checks > 1 else false }
+        now += 10; listener.onScanResult("D", -30); transport.tick()
+        val calls = radio.take(); assertFalse(calls.contains("disconnect A")); assertFalse(calls.contains("connect D"))
+        assertEquals(2, checks)
+    }
+    @Test fun peripheralLinkToKnownNodeExcludesItsOtherDiscovery() {
+        started(); handshakeToCtrl("A", 10u); linkedPeripheral("P", 10u)
+        transport.setSolePathCheck { true }; now += 30; transport.tick()
+        assertFalse(radio.take().contains("connect A"))
+    }
+    @Test fun midnightTagChangeClearsForeignBan() {
+        tags = LoopTags { at -> listOf(if (at == WALL_NOON) TODAY else THEIRS) }
+        started(); handshakeToCtrl("A", 70u, THEIRS)
+        listener.onScanResult("A", -60); assertTrue(radio.take().isEmpty())
+        wallMillis++; transport.tick(); radio.take(); listener.onScanResult("A", -60)
+        assertEquals(listOf("connect A"), radio.take())
+    }
+    @Test fun scanThrottleSurvivesRepeatedPowerCyclesAndEventuallyResumes() {
+        started()
+        repeat(6) { listener.onPowerChanged(false); listener.onPowerChanged(true) }
+        assertTrue(radio.calls("startScan").size <= 4)
+        radio.take(); now += 31; transport.tick()
+        assertEquals(1, radio.calls("startScan").size)
+    }
+    @Test fun centralRssiReadRefreshesDiscoveryAndUnavailableCallbackReleasesSlot() {
+        started(); linkedCentral(); transport.tick(); radio.take()
+        listener.onRssi("A", 127, true); assertEquals(-60.0, selector.rssi("A")!!, 0.001)
+        transport.tick(); assertEquals(listOf("readRssi A"), radio.take())
+        listener.onRssi("A", -40, true); assertEquals(-50.0, selector.rssi("A")!!, 0.001)
+        val job = sending(byteArrayOf(1)); assertTrue(job.isCompleted)
+    }
+    @Test fun aBusyPeripheralWithoutAcceptedCallbackIsEventuallyRetired() {
+        started(); linkedPeripheral("P", 10u); events(); radio.results += BleRadio.STATUS_BUSY
+        val errors = mutableListOf<TransportError>(); sending(ByteArray(40), "ble-p-P") { errors += it }
+        now += 5.1; transport.tick()
+        assertEquals(listOf(TransportError.LINK_LOST), errors); assertEquals(listOf(linkDown("ble-p-P")), events())
+    }
+    @Test fun linkedCentralReadsRssiOnEveryIdleTick() {
+        started(); linkedCentral(); linkedPeripheral("P", 10u)
+        repeat(3) { transport.tick(); assertEquals(listOf("readRssi A"), radio.take()); listener.onRssi("A", -60, true) }
+    }
+
+    @Test fun timerCannotRearmWhenStoppedDuringEvaluation() {
+        started(); linkedCentral(); transport.setSolePathCheck { transport.stop(); false }
+        val task = executor.delayed.removeAt(0).second; task.run()
+        assertTrue(executor.delayed.isEmpty())
+    }
+    @Test fun everyCtrlOperationHasItsOwnFiveSecondDeadline() {
+        for (stage in listOf("read", "write", "subscribe")) {
+            val address = stage
+            if (stage == "read") started()
+            listener.onScanResult(address, -60); listener.onConnected(address)
+            listener.onMtuChanged(address, 517); listener.onServicesDiscovered(address, true)
+            if (stage != "read") listener.onCtrlRead(address, BleCtrl.encode(NodeId(70u), TODAY), 0)
+            if (stage == "subscribe") listener.onCtrlWritten(address, 0)
+            radio.take(); now += 5.1; transport.tick()
+            assertTrue("missing callback in $stage", radio.take().contains("disconnect $address"))
+            // Avoid reconnecting this still-advertising test peer on the next iteration.
+            listener.onConnectFailed(address)
+        }
+    }
+
     // Helpers shared with the later parts
 
     /** A peripheral-role link: central [address] writes CTRL as node [peer], then subscribes. */
