@@ -8,6 +8,37 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HandsFreeEngineTest {
+    @Test fun explicitStopRetiresPendingButtonBeforeLateRecognizerReady()=runTest {
+        for(wake in listOf(false,true)) {
+            val capture=FakeCapture();val port=FakePort();val results=mutableListOf<CommandResult>()
+            val engine=HandsFreeEngine(backgroundScope,ListenPipeline(backgroundScope,capture,port,{FakeSource()}),
+                listOf("HAZARD"),now={0.0},onResult={result,_->results+=result})
+            engine.updateReadiness(SpeechModelState.Installed,true,true)
+            if(wake)engine.setWakeListening(true)
+            engine.openCommandWindow()
+            val old=port.callback!!;val session=port.session
+            engine.cancelCommandWindow();engine.cancelCommandWindow()
+            old(RecognitionEvent.Ready(session));runCurrent()
+            assertEquals(listOf(CommandResult.Cancelled),results)
+            assertEquals(if(wake)HandsFreeState.WakeListening else HandsFreeState.Idle,engine.state.value)
+            assertEquals(if(wake)1 else 0,capture.leases)
+            engine.stop()
+        }
+    }
+    @Test fun pendingCancellationCallbackCanOpenReplacementWithoutOldCleanupStoppingIt()=runTest {
+        val capture=FakeCapture();val port=FakePort()
+        lateinit var engine:HandsFreeEngine
+        engine=HandsFreeEngine(backgroundScope,ListenPipeline(backgroundScope,capture,port,{FakeSource()}),
+            listOf("HAZARD"),now={0.0},onResult={result,_->if(result==CommandResult.Cancelled)engine.openCommandWindow()})
+        engine.updateReadiness(SpeechModelState.Installed,true,true);engine.openCommandWindow()
+        val old=port.callback!!;val session=port.session
+        engine.cancelCommandWindow()
+        assertEquals(2,port.starts);assertEquals(1,capture.leases)
+        old(RecognitionEvent.Ready(session));assertEquals(HandsFreeState.Starting,engine.state.value)
+        port.event(RecognitionEvent.Ready(port.session))
+        assertEquals(HandsFreeState.Listening(ListenTrigger.Button),engine.state.value)
+        engine.stop()
+    }
     @Test fun missingModelKeepsRequestedIntentButNeverStartsRecognizer()=runTest {
         val c=FakeCapture();val port=FakePort();val p=ListenPipeline(backgroundScope,c,port,{FakeSource()})
         val e=HandsFreeEngine(backgroundScope,p,listOf("HAZARD"),now={testScheduler.currentTime/1000.0})
