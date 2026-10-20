@@ -62,6 +62,10 @@ interface Transport {
      * Delivers one whole envelope to the peer on [to]. Returns once the
      * transport has handed every byte to the radio (not an end-to-end ack).
      * Throws [TransportException].
+     *
+     * Cancellation must never leave a partial frame on the air: a transport
+     * whose send is cancelled part-way either finishes the frame or resets
+     * the link (so the peer's reassembly starts clean), and only then throws.
      */
     suspend fun send(frame: ByteArray, to: LinkId)
 }

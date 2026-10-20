@@ -126,6 +126,10 @@ class ScriptedTransport : Transport {
     @Volatile
     var failSends = false
 
+    /** Called at the start of every send, before it parks or records (e.g. to note what the messenger had done by then). */
+    @Volatile
+    var onSend: ((LinkId) -> Unit)? = null
+
     /** Every frame handed to `send` (and not failed), in order. */
     val sent: List<Pair<LinkId, ByteArray>> get() = lock.withLock { sentFrames.toList() }
 
@@ -162,6 +166,7 @@ class ScriptedTransport : Transport {
     }
 
     override suspend fun send(frame: ByteArray, to: LinkId) {
+        onSend?.invoke(to)
         if (failSends) throw TransportException(TransportError.LINK_LOST)
         val gate = lock.withLock {
             if (to in held) CompletableDeferred<Unit>().also { parked.getOrPut(to) { mutableListOf() } += it } else null

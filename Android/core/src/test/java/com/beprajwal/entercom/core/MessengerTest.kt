@@ -400,6 +400,46 @@ class MessengerTest {
         assertEquals(setOf(l1, l2), s.t.sent(507u).toSet())
     }
 
+    /** A caller cancelled mid-send must not cut the frame off: every link still gets all of it. */
+    @Test
+    fun broadcastSurvivesItsCallerBeingCancelled() = runMeshTest {
+        val s = scripted()
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        assertTrue(up(listOf(l1, l2), s.t, s.m))
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        s.t.hold(l1) // a slow link: the send to it is still under way
+        val caller = launch { s.m.broadcast(MessageType.PRESET, Presets.hazard.payload) }
+        assertTrue(until { s.t.sent.any { it.first == l2 && typeOf(it.second) == MessageType.PRESET } })
+        caller.cancel() // the screen that asked went away
+        s.t.release(l1)
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        val presets = s.t.sent.filter { typeOf(it.second) == MessageType.PRESET }
+        assertEquals(setOf(l1, l2), presets.map { it.first }.toSet())
+        assertTrue(presets.all { Envelope.decode(it.second).payload.contentEquals(Presets.hazard.payload) })
+        assertEquals(0, s.m.pendingTasks)
+    }
+
+    /** A burst of buffered frames doesn't hold every relay back until the last one is handled. */
+    @Test
+    fun aLongBurstLetsRelaysOutAsItGoes() = runMeshTest {
+        val s = scripted()
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        assertTrue(up(listOf(l1, l2), s.t, s.m))
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        val handledAtFirstRelay = mutableListOf<Int>()
+        s.t.onSend = { link -> if (link == l2 && handledAtFirstRelay.isEmpty()) handledAtFirstRelay += s.m.framesHandled }
+        val burst = 3 * Messenger.EVENTS_PER_YIELD
+        for (id in 1..burst) s.t.emit(TransportEvent.Frame(l1, frame(MessageType.VOICE_CLIP, msgId = id.toULong() + 5000u, sender = 9u)))
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        assertEquals(burst, s.t.sent.count { it.first == l2 && typeOf(it.second) == MessageType.VOICE_CLIP })
+        // A relay spawned in the first stretch is let in at the first yield, but
+        // its concurrent send is one more dispatch: it reaches the radio during
+        // the second stretch, long before the burst ends.
+        assertTrue("first relay after ${handledAtFirstRelay.single()} frames", handledAtFirstRelay.single() <= 2 * Messenger.EVENTS_PER_YIELD)
+    }
+
     // Hops and unknown types
 
     @Test
@@ -668,6 +708,19 @@ class MessengerTest {
         t.emit(TransportEvent.Frame(l2, presence(7u, 881u, listOf(2u))))
         assertTrue(idle(m) { t.emittedFrames })
         assertTrue(!m.isSolePath(NodeId(7u)))
+    }
+
+    /** A presence from a node that isn't a direct neighbour never makes another node look reachable around us. */
+    @Test
+    fun aNonNeighbourPresenceNeverReachesTheSolePathView() = runMeshTest {
+        val (t, m) = coverageRig().let { it.t to it.m }
+        assertTrue(m.isSolePath(NodeId(3u)))
+        // Node 7, heard via node 2 but not linked to us, lists node 3.
+        t.emit(TransportEvent.Frame(l2, presence(7u, 885u, listOf(3u))))
+        assertTrue(idle(m) { t.emittedFrames })
+        assertTrue(m.currentRoster().any { it.nodeId == NodeId(7u) })
+        assertTrue(m.isSolePath(NodeId(3u)))
+        assertTrue(m.isSolePath(NodeId(7u)))
     }
 
     /** Neighbours must learn quickly that we lost a link, or they would keep skipping that node on our behalf. */
