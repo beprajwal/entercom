@@ -56,14 +56,22 @@ struct ScreenHeader: View {
 /// Small caps label above a section ("LOOP NAME", "WHAT'S IT FOR?").
 struct SectionLabel: View {
     let text: String
-    init(_ text: String) { self.text = text }
+    /// A plate after the label (`NEW`).
+    var tag: String?
+    init(_ text: String, tag: String? = nil) {
+        self.text = text
+        self.tag = tag
+    }
 
     var body: some View {
-        Text(text)
-            .font(Theme.operatorFont(13))
-            .tracking(3)
-            .foregroundStyle(Theme.ink)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 8) {
+            Text(text)
+                .font(Theme.operatorFont(13))
+                .tracking(3)
+                .foregroundStyle(Theme.ink)
+            if let tag { PlateTag(tag) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
