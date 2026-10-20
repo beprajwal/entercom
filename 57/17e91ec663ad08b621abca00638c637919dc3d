@@ -1,0 +1,23 @@
+Android/core/src/main/java/com/beprajwal/entercom/core/LoopTags.kt
+  s_cc7d6cfac4ebeb::t_8083a30613a46b 1-46
+Android/core/src/main/java/com/beprajwal/entercom/core/PayloadSealer.kt
+  s_cc7d6cfac4ebeb::t_c2e9efb8a2f04a 1-40
+Android/core/src/test/java/com/beprajwal/entercom/core/LoopTagsTest.kt
+  s_cc7d6cfac4ebeb::t_c24d5c1e1ab1ce 1-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5717e91ec663ad08b621abca00638c637919dc3d",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "unknown"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
