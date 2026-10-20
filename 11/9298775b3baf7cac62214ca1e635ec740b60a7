@@ -1,0 +1,25 @@
+Entercom/Config/Info-Widgets.plist
+  s_cc7d6cfac4ebeb::t_4b32f589c16864 20,22
+Entercom/Config/Info-iOS.plist
+  s_cc7d6cfac4ebeb::t_b09109a3e5db5a 20,22
+Entercom/Config/Info-macOS.plist
+  s_cc7d6cfac4ebeb::t_b1692d92a0ef75 22,24
+Entercom/project.yml
+  s_cc7d6cfac4ebeb::t_455336334e2d45 10-13,58-59,102-103,143-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "119298775b3baf7cac62214ca1e635ec740b60a7",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
