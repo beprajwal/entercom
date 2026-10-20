@@ -1,0 +1,23 @@
+Android/loop/src/main/java/com/beprajwal/entercom/loop/Invite.kt
+  s_cc7d6cfac4ebeb::t_82f80530655eaf 1-108
+Android/loop/src/main/java/com/beprajwal/entercom/loop/WireBytes.kt
+  s_cc7d6cfac4ebeb::t_7ae6216111ac76 1-108
+Android/loop/src/test/java/com/beprajwal/entercom/loop/InviteTest.kt
+  s_cc7d6cfac4ebeb::t_6de49c9a75ed08 1-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e5512dbdad11b23a25bbb5b0dea7069d18a41844",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
