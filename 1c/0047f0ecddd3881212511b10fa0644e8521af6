@@ -1,0 +1,55 @@
+Android/core/src/main/java/com/beprajwal/entercom/core/Text.kt
+  s_cc7d6cfac4ebeb::t_18c7ee55c123e8 4,51-65
+Android/loop/src/main/java/com/beprajwal/entercom/loop/Loop.kt
+  s_cc7d6cfac4ebeb::t_9af244a55e8127 74-79,174-175,177
+Android/loop/src/main/java/com/beprajwal/entercom/loop/LoopEndMessage.kt
+  s_cc7d6cfac4ebeb::t_830e2052d1f8eb 85-86
+Android/loop/src/test/java/com/beprajwal/entercom/loop/InviteTest.kt
+  s_cc7d6cfac4ebeb::t_92a01e8536dbac 60
+Android/loop/src/test/java/com/beprajwal/entercom/loop/LoopEndTest.kt
+  s_cc7d6cfac4ebeb::t_180dbded0342e1 55
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/Invite.swift
+  s_cc7d6cfac4ebeb::t_92dff1deeb7c95 57,60
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/Loop.swift
+  s_cc7d6cfac4ebeb::t_3e9efaa10b6f41 204-211,214-217,224
+Entercom/Packages/EntercomKit/Sources/EntercomLoop/LoopStore.swift
+  s_777274bdcfec4c::t_39e529f5d58ef2 437
+Entercom/Packages/EntercomKit/Tests/EntercomCoreTests/FixturesCoreTests.swift
+  s_cc7d6cfac4ebeb::t_c21d21566b4e54 194-197
+Entercom/Packages/EntercomKit/Tests/EntercomLoopTests/FixturesLoopTests.swift
+  s_cc7d6cfac4ebeb::t_b4b4e9d376ff76 304-308,460-464,605-609,771-773,776-779,822-831
+fixtures/invite.json
+  s_cc7d6cfac4ebeb::t_c5be9262741327 517-663
+fixtures/loop-config.json
+  s_cc7d6cfac4ebeb::t_6a2c4ef1317a45 3442-3585
+fixtures/loop-end.json
+  s_cc7d6cfac4ebeb::t_d6a3850c5228b8 869-964
+fixtures/pairing.json
+  s_cc7d6cfac4ebeb::t_9d60883cab99eb 715-764,1008-1250
+fixtures/payloads.json
+  s_cc7d6cfac4ebeb::t_79bf6d4f3b8935 245-299
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1c0047f0ecddd3881212511b10fa0644e8521af6",
+  "prompts": {},
+  "sessions": {
+    "s_777274bdcfec4c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1581b-5a72-7dc2-86f9-1e82c227074d",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    },
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
