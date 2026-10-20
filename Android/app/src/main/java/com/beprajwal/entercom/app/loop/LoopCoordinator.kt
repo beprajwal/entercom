@@ -11,6 +11,8 @@ import com.beprajwal.entercom.loop.LoopConfig
 import com.beprajwal.entercom.loop.LoopConfigMessage
 import com.beprajwal.entercom.loop.LoopConfigRejectionException
 import com.beprajwal.entercom.loop.LoopDecodeException
+import com.beprajwal.entercom.loop.LoopEndMessage
+import com.beprajwal.entercom.loop.LoopEndRejectionException
 import com.beprajwal.entercom.loop.LoopId
 import com.beprajwal.entercom.loop.LoopLibrary
 import com.beprajwal.entercom.loop.LoopLibraryException
@@ -21,6 +23,10 @@ import com.beprajwal.entercom.loop.applying
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +54,7 @@ class LoopCoordinator(
     private val wallClockMillis: () -> Long,
     private val monotonicMillis: () -> Long,
     private val canStart: () -> Boolean = { true },
+    private val isUnlocked: () -> Boolean = { true },
     private val closePairing: () -> Unit = {},
     private val log: (String) -> Unit = {},
 ) {
@@ -58,6 +65,13 @@ class LoopCoordinator(
     private var runningLoopId: LoopId? = null
     private val namesByNode = linkedMapOf<NodeId, String>()
     private var unsaved = false
+    private var endDeletionPending = false
+    private var graceJob: Job? = null
+    private var endSendJob: Job? = null
+    private var retryJob: Job? = null
+    private val pendingDeliveries = linkedMapOf<ULong, Int>()
+    val canSend: Boolean get() = runtimeRunning && mutable.value.library.activeId == runningLoopId &&
+        mutable.value.library.activeId != null && mutable.value.endingUntilMillis == null
     var generation: Long = 0
         private set
 
@@ -115,10 +129,10 @@ class LoopCoordinator(
     suspend fun openStart(like: LoopId? = null) = command {
         val past = like?.let { id -> mutable.value.library.past.firstOrNull { it.loopId == id } }
         val draft = past?.template?.let { StartDraft(past.name, it) }
-        mutable.value = mutable.value.copy(route = LoopRoute.Start, error = null, startDraft = draft)
+        mutable.value = mutable.value.copy(route = LoopRoute.Start, error = uiError(null), startDraft = draft)
     }
 
-    suspend fun navigate(route: LoopRoute) = command { mutable.value = mutable.value.copy(route = route, error = null) }
+    suspend fun navigate(route: LoopRoute) = command { mutable.value = mutable.value.copy(route = route, error = uiError(null)) }
 
     suspend fun removePast(id: LoopId): Boolean = command {
         commit(mutable.value.library.removePast(id), "COULDN'T REMOVE HISTORY · STORAGE ERROR")
@@ -129,7 +143,7 @@ class LoopCoordinator(
         if (mutable.value.load != LoopLoad.Ready) return@command false
         val next = try { mutable.value.library.add(loop.withoutSigningKey, wallClockMillis()) }
         catch (_: LoopLibraryException) {
-            mutable.value = mutable.value.copy(error = "THIS LOOP HAS ENDED")
+            mutable.value = mutable.value.copy(error = uiError("THIS LOOP HAS ENDED"))
             return@command false
         }
         commit(next, "COULDN'T SAVE THE LOOP · STORAGE ERROR")
@@ -149,12 +163,16 @@ class LoopCoordinator(
         if (!commit(mutable.value.library.update(edited), "COULDN'T SAVE KEYS · STORAGE ERROR")) return@command false
         try { runtime.broadcast(MessageType.LOOP_CONFIG, LoopConfigMessage.payload(config)) }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { mutable.value = mutable.value.copy(error = "KEYS SAVED · SEND FAILED") }
+        catch (_: Exception) { mutable.value = mutable.value.copy(error = uiError("KEYS SAVED · SEND FAILED")) }
         true
     }
 
     suspend fun onEvent(event: MessengerEvent, runtimeGeneration: Long) = command {
         if (runtimeGeneration != generation || !runtimeRunning) return@command
+        if (event is MessengerEvent.Delivery) {
+            noteEndDelivery(event)
+            return@command
+        }
         val library = mutable.value.library
         val loop = library.active?.loop ?: return@command
         // saveJoined commits the next selection before PAIR3 and runtime replacement.
@@ -175,6 +193,10 @@ class LoopCoordinator(
         while (namesByNode.size > 256) namesByNode.remove(namesByNode.keys.first())
         val next = when (event) {
             is MessengerEvent.Received -> {
+                if (event.envelope.type == MessageType.LOOP_END) {
+                    receivedEnd(loop, event.envelope.payload)
+                    return@command
+                }
                 if (event.envelope.type != MessageType.LOOP_CONFIG) return@command
                 val config = try { loop.config.applying(LoopConfigMessage.decode(event.envelope.payload), event.envelope.senderId) }
                 catch (_: LoopDecodeException) { return@command }
@@ -197,7 +219,106 @@ class LoopCoordinator(
         if (next == library) return@command
         // Authenticated remote config/history stays correct in memory if disk is temporarily unavailable.
         mutable.value = mutable.value.copy(library = next)
-        if (!persist(next)) mutable.value = mutable.value.copy(error = "STORAGE ERROR · CHANGES NOT SAVED")
+        if (!persist(next)) mutable.value = mutable.value.copy(error = uiError("STORAGE ERROR · CHANGES NOT SAVED"))
+    }
+
+    /** The durable tombstone and secret deletion commit before any signed end is sent. */
+    suspend fun end(): Boolean = command {
+        val library = mutable.value.library
+        val loop = library.active?.loop ?: return@command false
+        if (!runtimeRunning || runningLoopId != loop.loopId || !loop.isStarter || !isUnlocked()) return@command false
+        val endedAt = wallClockMillis()
+        val payload = LoopEndMessage.payload(loop, endedAt)
+        val next = library.retire(loop.loopId, PastReason.EndedBy(loop.starter?.name ?: Text.uppercased(callSign())), endedAt)
+        if (!commit(next, "COULDN'T END THE LOOP · STORAGE ERROR")) return@command false
+        closePairing()
+        runtime.clearTraffic()
+        val token = generation
+        val until = holdOnAir()
+        mutable.value = mutable.value.copy(route = LoopRoute.MyLoops, endReport = EndReport(loop.name, untilMillis = until))
+        endSendJob = scope.launch(mainDispatcher) {
+            val current = command { generation == token && runningLoopId == loop.loopId && mutable.value.endReport?.untilMillis == until }
+            if (!current) return@launch
+            val result = try { runtime.broadcast(MessageType.LOOP_END, payload) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) {
+                command { if (generation == token && mutable.value.endReport?.untilMillis == until)
+                    mutable.value = mutable.value.copy(error = uiError("END SAVED · SEND FAILED")) }
+                return@launch
+            }
+            command {
+                val report = mutable.value.endReport
+                if (generation == token && report?.untilMillis == until) {
+                    val heard = pendingDeliveries.remove(result.msgId) ?: 0
+                    mutable.value = mutable.value.copy(endReport = report.copy(msgId = result.msgId, heard = heard))
+                }
+            }
+        }
+        true
+    }
+
+    private suspend fun receivedEnd(loop: Loop, payload: ByteArray) {
+        val next = try { mutable.value.library.applyEnd(payload, loop.loopId) }
+        catch (_: LoopEndRejectionException) {
+            mutable.value = mutable.value.copy(rejectedEnds = mutable.value.rejectedEnds + 1)
+            log("END IGNORED · NOT FROM THE STARTER")
+            return
+        }
+        mutable.value = mutable.value.copy(library = next, route = LoopRoute.Ended(loop.loopId), endReport = null)
+        closePairing()
+        runtime.clearTraffic()
+        holdOnAir()
+        if (!persist(next)) {
+            endDeletionPending = true
+            mutable.value = mutable.value.copy(error = "KEY NOT DELETED YET · STORAGE ERROR")
+            scheduleEndSaveRetry()
+        }
+    }
+
+    private fun holdOnAir(): Long {
+        val token = generation
+        val id = runningLoopId
+        val until = wallClockMillis() + END_GRACE_MILLIS
+        val untilMonotonic = monotonicMillis() + END_GRACE_MILLIS
+        pendingDeliveries.clear()
+        graceJob?.cancel()
+        mutable.value = mutable.value.copy(endingUntilMillis = until)
+        graceJob = scope.launch(mainDispatcher) {
+            delay(maxOf(0, untilMonotonic - monotonicMillis()))
+            command {
+                if (generation == token && runningLoopId == id) {
+                    stopRuntime(closePairingSession = false)
+                }
+            }
+        }
+        return until
+    }
+
+    private fun noteEndDelivery(event: MessengerEvent.Delivery) {
+        val report = mutable.value.endReport ?: return
+        if (report.msgId == event.msgId) {
+            if (event.acked > report.heard) mutable.value = mutable.value.copy(endReport = report.copy(heard = event.acked))
+        } else if (report.msgId == null) {
+            pendingDeliveries[event.msgId] = maxOf(event.acked, pendingDeliveries[event.msgId] ?: 0)
+            while (pendingDeliveries.size > 64) pendingDeliveries.remove(pendingDeliveries.keys.first())
+        }
+    }
+
+    private fun scheduleEndSaveRetry() {
+        retryJob?.cancel()
+        retryJob = scope.launch(mainDispatcher) {
+            for (attempt in 0 until 6) {
+                delay(1000L shl attempt)
+                val complete = command {
+                    if (!unsaved) true else {
+                        val saved = persist(mutable.value.library)
+                        if (!saved) mutable.value = mutable.value.copy(error = "KEY NOT DELETED YET · STORAGE ERROR")
+                        saved
+                    }
+                }
+                if (complete) return@launch
+            }
+        }
     }
 
     suspend fun resume() {
@@ -231,7 +352,7 @@ class LoopCoordinator(
 
     private suspend fun commit(next: LoopLibrary, failureMessage: String): Boolean {
         if (!persist(next)) {
-            mutable.value = mutable.value.copy(error = failureMessage)
+            mutable.value = mutable.value.copy(error = uiError(failureMessage))
             return false
         }
         mutable.value = mutable.value.copy(library = next)
@@ -241,14 +362,28 @@ class LoopCoordinator(
     private suspend fun persist(next: LoopLibrary): Boolean = try {
         withContext(ioDispatcher) { store.save(next) }
         unsaved = false
+        endDeletionPending = false
+        val retry = retryJob
+        retryJob = null
+        if (retry != currentCoroutineContext()[Job]) retry?.cancel()
         mutable.value = mutable.value.copy(error = null)
         true
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (_: Exception) { unsaved = true; false }
 
-    private fun replaceRuntime() { stopRuntime(); startSelected() }
-    private fun stopRuntime() {
-        closePairing()
+    private fun replaceRuntime() {
+        stopRuntime()
+        mutable.value = mutable.value.copy(endingUntilMillis = null, endReport = null)
+        startSelected()
+    }
+    private fun stopRuntime(closePairingSession: Boolean = true) {
+        endSendJob?.cancel()
+        endSendJob = null
+        graceJob?.cancel()
+        graceJob = null
+        pendingDeliveries.clear()
+        mutable.value = mutable.value.copy(endingUntilMillis = null)
+        if (closePairingSession) closePairing()
         if (runtimeRunning) runtime.stop()
         runtimeRunning = false
         runningLoopId = null
@@ -258,14 +393,16 @@ class LoopCoordinator(
     }
     private fun startSelected() {
         val loop = mutable.value.library.active?.loop ?: return
-        if (!canStart()) { mutable.value = mutable.value.copy(error = "BLUETOOTH PERMISSION OR POWER REQUIRED"); return }
+        if (!canStart()) { mutable.value = mutable.value.copy(error = uiError("BLUETOOTH PERMISSION OR POWER REQUIRED")); return }
         generation++
         try {
             runtime.start(loop, callSign())
             runningLoopId = loop.loopId
             runtimeRunning = true
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { mutable.value = mutable.value.copy(error = "ON AIR UNAVAILABLE · TRY AGAIN") }
+        catch (_: Exception) { mutable.value = mutable.value.copy(error = uiError("ON AIR UNAVAILABLE · TRY AGAIN")) }
     }
+    private fun uiError(proposed: String?): String? = if (endDeletionPending) "KEY NOT DELETED YET · STORAGE ERROR" else proposed
+    private companion object { const val END_GRACE_MILLIS = 30_000L }
     private fun copyLoop(loop: Loop, config: LoopConfig) = Loop(loop.loopId, loop.keyData, config, loop.starter, loop.signingKey)
 }
