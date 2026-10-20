@@ -62,17 +62,35 @@ public enum BLERestoration {
         return plan
     }
 
-    /// How long a connect may stay set up (pending, or connected but
-    /// mid-GATT) before the connection manager cancels it and frees its slot.
+    /// How long a connection may sit in the handshake (connected, GATT
+    /// not done) before the connection manager cancels it and frees its slot.
     public static let connectTimeout: TimeInterval = 10
 
-    /// Connects in `started` (when each began) that are older than
-    /// `timeout` at `now`, in a stable order. A restored link stuck in the
-    /// handshake (or a connect the far phone never answers) otherwise holds
-    /// a slot of the cap forever.
+    /// One entry of the connection manager's `connecting`.
+    public struct PendingConnect: Sendable, Equatable {
+        /// When it began (`now()` clock).
+        public var started: TimeInterval
+        /// The radio link is up (`CBPeripheralState.connected`) but our
+        /// handshake hasn't finished.
+        public var connected: Bool
+        /// Adopted from state restoration.
+        public var restored: Bool
+
+        public init(started: TimeInterval, connected: Bool, restored: Bool) {
+            self.started = started
+            self.connected = connected
+            self.restored = restored
+        }
+    }
+
+    /// Entries older than `timeout` at `now` that are stuck mid-GATT
+    /// (connected) or were restored, in a stable order. A plain pending
+    /// connect to a peer out of range stays armed: it never times out on
+    /// iOS, and it is what reconnects us while the app is suspended.
     public static func staleConnects<ID: Hashable & Comparable>(
-        _ started: [ID: TimeInterval], now: TimeInterval, timeout: TimeInterval = connectTimeout
+        _ pending: [ID: PendingConnect], now: TimeInterval, timeout: TimeInterval = connectTimeout
     ) -> [ID] {
-        started.filter { now - $0.value > timeout }.map(\.key).sorted()
+        pending.filter { ($0.value.connected || $0.value.restored) && now - $0.value.started > timeout }
+            .map(\.key).sorted()
     }
 }

@@ -37,13 +37,15 @@ final class FakeHolds {
     var holds = 0
     var epoch = 0
     var reactivations = 0
+    /// What `AudioSetup.onActivated` does in the app.
+    var onReactivate: (() -> Void)?
 
     var standby: StandbyHolds {
         StandbyHolds(
             acquire: { [self] in holds += 1; return SessionHold(epoch: epoch) },
             release: { [self] hold in if hold.epoch == epoch, holds > 0 { holds -= 1 } },
             isCurrent: { [self] in $0.epoch == epoch },
-            reactivate: { [self] in reactivations += 1 }
+            reactivate: { [self] in reactivations += 1; onReactivate?() }
         )
     }
 
@@ -286,5 +288,22 @@ final class FakeHolds {
         #expect(!clip.contains(5))
         // Cut [2 - 0.25, 2.5 + 0.5) = 1.25 s of the 3.1 s clip.
         #expect(clip.count == 49_600 - 20_000)
+    }
+
+    /// Re-activating the session calls back into `recover()` (the app's
+    /// `onActivated`): one interruption end is still one engine start.
+    @Test func oneInterruptionEndIsOneEngineStart() {
+        holds.onReactivate = { [mic] in mic.recover() }
+        mic.setWanted(true)
+        #expect(input.starts == 1)
+        mic.interruptionBegan()
+        mic.interruptionEnded()
+        #expect(input.starts == 2)
+        #expect(mic.state == .running)
+        // Same through a foreground retry after a missed `.ended`.
+        mic.interruptionBegan()
+        mic.setWanted(true, retry: true)
+        #expect(input.starts == 3)
+        #expect(holds.reactivations == 2)
     }
 }
