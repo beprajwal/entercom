@@ -1,0 +1,21 @@
+Android/loop/src/main/java/com/beprajwal/entercom/loop/LoopLibrary.kt
+  s_71473cd8bef31b::t_b2cbce1af2bffe 1-163
+Android/loop/src/test/java/com/beprajwal/entercom/loop/LoopLibraryTest.kt
+  s_71473cd8bef31b::t_fa1d6ebabed971 1-290
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c7c88d44c2616bb46534fc8021316b533bbd4353",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
