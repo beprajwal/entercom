@@ -1,3 +1,4 @@
+import FixtureKit
 import Foundation
 import Testing
 @testable import EntercomVoice
@@ -31,5 +32,54 @@ import Testing
     @Test func emptyInputIsEmptyOutput() throws {
         #expect(try OpusCodec.encode([]).isEmpty)
         #expect(try OpusCodec.decode([]).isEmpty)
+    }
+
+    /// Written by the real device test, then pulled into fixtures/ for the reverse interop gate.
+    @Test func decodesTheRealmesPackets() throws {
+        let url = Fixture.defaultDirectory.appendingPathComponent("opus-android.json")
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            withKnownIssue("opus-android.json not pulled from the realme yet") {
+                Issue.record("The Android device fixture is absent")
+            }
+            return
+        }
+        let fixture = try JSONDecoder().decode(AndroidOpusFixture.self, from: Data(contentsOf: url))
+        #expect(fixture.name == "opus-android")
+        #expect(fixture.generatedBy == "android")
+        #expect(Set(fixture.cases.map(\.id)) == ["tone440", "noise"])
+        #expect(fixture.cases.count == 2)
+        for clip in fixture.cases {
+            #expect(clip.sampleRate == Signals.sampleRate)
+            #expect(clip.samples == 16_000)
+            #expect(!clip.packets.isEmpty)
+            let packets = try clip.packets.map { hex in
+                let packet = try #require(Fixture.data(hex: hex))
+                let toc = try #require(packet.first)
+                #expect(Signals.isTwentyMsSingleFrame(toc), "\(clip.id): TOC isn't 20 ms x 1")
+                return packet
+            }
+            let decoded = try OpusCodec.decode(packets)
+            #expect(abs(decoded.count - clip.samples) <= 1_000, "\(clip.id): \(decoded.count) samples")
+            let sourceRms = Double(clip.sourceRmsE4) / 10_000
+            let ratio = Signals.rms(decoded) / sourceRms
+            #expect(abs(ratio - 1) <= Signals.rmsTolerance(clip.id), "\(clip.id): RMS ratio \(ratio)")
+            if clip.id == "tone440" {
+                #expect(abs(Signals.peakHz(decoded) - 440) <= 4, "tone440: peak")
+            }
+        }
+    }
+}
+
+private struct AndroidOpusFixture: Decodable {
+    let name: String
+    let generatedBy: String
+    let cases: [Clip]
+
+    struct Clip: Decodable {
+        let id: String
+        let sampleRate: Int
+        let samples: Int
+        let sourceRmsE4: Int
+        let packets: [String]
     }
 }
