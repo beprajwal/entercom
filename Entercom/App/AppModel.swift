@@ -268,6 +268,9 @@ final class AppModel {
     /// Ducks the music under received clips in mix mode (WAKE or STANDBY):
     /// mics paused, `.duckOthers` while the queue plays, then restored.
     @ObservationIgnored let duck: DuckCycle
+    /// Keeps the process running while a duck cycle has the mics paused
+    /// (the phone may lock mid-cycle).
+    @ObservationIgnored private var duckWork: BackgroundWork?
 
     init() {
         let chain = SerialChain()
@@ -818,26 +821,31 @@ final class AppModel {
         let press = pttPress
         ptt = .recording(since: Date())
         lockedApply(.talkBegan(at: Date()))
-        let beepAt = ProcessInfo.processInfo.systemUptime
-        earcons.play(.listenOpen)
-        pttBeepAt = earcons.isPlaying ? beepAt : nil
         pttTrim = 0
         pttFromForeground = appIsActive
         // A received clip plays ducked with standby paused: end the duck
         // early (the clip resumes unducked) so the press is cut from standby,
-        // the one input that starts from the Lock Screen.
+        // the one input that starts from the Lock Screen. The beep comes
+        // after the yield, so it marks a live mic (and is still skipped).
         if standbyMode, duck.isActive {
+            pttBeepAt = nil
             Task {
-                await duck.yieldMic()
-                guard press == pttPress, case .recording = ptt else { return }
-                // The restore waited for the beep: standby's new run starts
-                // after it, so there is nothing of it to skip.
-                if !earcons.isPlaying { pttBeepAt = nil }
-                beginTalk(press)
+                await duck.yieldMic(stillHeld: { press == pttPress && ptt != .idle }) {
+                    playListenOpen()
+                    beginTalk(press)
+                }
             }
             return
         }
+        playListenOpen()
         beginTalk(press)
+    }
+
+    /// The press's listen-open beep, timed for trimming it from the clip.
+    private func playListenOpen() {
+        let beepAt = ProcessInfo.processInfo.systemUptime
+        earcons.play(.listenOpen)
+        pttBeepAt = earcons.isPlaying ? beepAt : nil
     }
 
     /// The input side of `pttDown`: cut from standby if it is live, else
@@ -1063,13 +1071,32 @@ final class AppModel {
 
 /// What the duck cycle needs of the app's engines (see `DuckCycle`).
 extension AppModel: DuckEngines {
-    /// A PTT press (recorder or standby clip) or an open command window.
-    var micBusy: Bool { ptt != .idle || handsFree.isListening }
+    /// Only in front and unlocked: a background mic restart relies on the
+    /// session staying active, which a restore breaks for a moment. Off in
+    /// the background until a device test shows a background restart
+    /// survives deactivate + activate 10x (see `DuckCycle`).
+    var mayDuck: Bool { appIsActive }
+
+    /// A PTT press (recorder or standby clip), or hands-free starting or
+    /// listening in a command window, or any of its mic starts in flight.
+    /// Wake listening alone (`.wake`) is what a cycle pauses, so it doesn't
+    /// count.
+    var micBusy: Bool {
+        if ptt != .idle || handsFree.hasMicStartInFlight { return true }
+        switch handsFree.phase {
+        case .starting, .listening: return true
+        case .idle, .wake, .failed: return false
+        }
+    }
 
     var otherOutputBusy: Bool { earcons.isPlaying }
 
+    func stopOtherOutput() { earcons.stop() }
+
     func pauseMics() async {
         standby.pause(.duck)
+        // Also disarms the earbud trigger until `resumeMics()` re-arms it:
+        // a press in between does nothing (known flicker, issue #60).
         await handsFree.stopAll()
     }
 
@@ -1077,5 +1104,23 @@ extension AppModel: DuckEngines {
         handsFree.resume()
         standby.resume(.duck)
         lockedApply(.mic(lockedMic))
+        // Locked mid-cycle: the restart came after deactivate / activate.
+        if !appIsActive, case .failed(let reason) = standby.state {
+            EntercomLog.audio.error("duck: standby failed to restart in the background: \(reason, privacy: .public)")
+            log("MIC ERROR", urgent: true)
+            lockedApply(.refused(.micError, at: Date()))
+        }
     }
+
+    func cycleStarted() {
+        duckWork?.end()
+        duckWork = BackgroundWork("duck cycle")
+    }
+
+    func cycleEnded() {
+        duckWork?.end()
+        duckWork = nil
+    }
+
+    func restoreFailed() { queueSessionReapply() }
 }
