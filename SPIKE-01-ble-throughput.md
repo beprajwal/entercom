@@ -57,20 +57,23 @@ Android probe: `spikes/BLEProbeAndroid` (Kotlin, package `com.beprajwal.bleprobe
 | Metric | Android↔Mac | iOS↔Android | Verdict (Android↔Mac) |
 |---|---|---|---|
 | Throughput, Mac central → Android peripheral (TX write-without-response) | 160–178 kbps, 0% loss (3 × 500)† | iPhone central → Android: UNTESTED | **Pass** |
-| Throughput, Android peripheral → Mac central (RX notify) | 159–179 kbps, 0% loss (4 × 500) | Android → iPhone central: UNTESTED | **Pass** |
-| Throughput, Android central → peripheral (TX write-without-response) | UNTESTED (blocked, see below) | Android central → iPhone: UNTESTED | — |
-| 1.5 KB blob (9×180 B, no gap) | Mac→Android 9/9, ≤ 0.18–0.27 s*; Android→Mac 9/9, ~0.07–0.09 s‡ | UNTESTED | **Pass** |
-| Text message (1×100 B) | Mac→Android 1/1, ≤ 0.15–0.18 s* | UNTESTED | **Pass** |
-| Discovery→connected, foreground (Mac central finds Android) | 1.7–2.6 s | iPhone finds Android: UNTESTED; Android finds iPhone: UNTESTED | **Pass** |
+| Throughput, Android peripheral → Mac central (RX notify) | 159–198 kbps, 0% loss (5 × 500) | Android → iPhone central: UNTESTED | **Pass** |
+| Throughput, Android central → Mac peripheral (TX write-without-response) | 174–178 kbps, 0% loss (3 × 500); sender-side 175–179 kbps | Android central → iPhone: UNTESTED | **Pass** |
+| 1.5 KB blob (9×180 B, no gap) | Mac→Android 9/9, ≤ 0.18–0.27 s*; Android central→Mac 9/9, 0.07–0.08 s§; Android notify→Mac 9/9, ~0.07–0.09 s‡ | UNTESTED | **Pass** |
+| Text message (1×100 B) | Mac→Android 1/1, ≤ 0.15–0.18 s*; Android central→Mac 1/1, 0.045 s§; Android notify→Mac 3/3 delivered (no timing‡) | UNTESTED | **Pass** |
+| Discovery→connected, foreground | Mac central finds Android: 1.7–2.6 s; Android central finds Mac: 6.0 s (5 s of it in connectGatt → link up; one run) | iPhone finds Android: UNTESTED; Android finds iPhone: UNTESTED | **Pass** (Mac central); **Marginal** (Android central, 1 run) |
 | Discovery / throughput, iPhone screen locked | n/a | UNTESTED | — |
 | Discovery / throughput, Android screen locked (foreground service keeps the link) | UNTESTED | UNTESTED | — |
 | Range / walk-away, reconnect unaided | UNTESTED | UNTESTED | — |
 
 \* Same upper bound as the iOS↔Mac table: the receiver's clock starts on the CTRL write and blepeer sleeps 150 ms before the first chunk. The Android sender waits for the CTRL write response instead of sleeping, so Android-as-sender blob/text numbers will read lower than iOS/Mac-as-sender ones for the same air time.
 † A first run at 79 kbps was excluded: the Android side was sending notifications at the same time (auto mode on), so the link carried both directions.
-‡ Notify direction: the receiver (central) starts its clock on the first chunk, so this excludes the first chunk's air time.
+‡ Notify direction: the receiver (central) starts its clock on the first chunk, so this excludes the first chunk's air time. A one-chunk text therefore has no duration, only delivery.
+§ The Android sender waits for the CTRL write response, not a fixed 150 ms, so this is close to true air time from CTRL receipt to the last chunk.
 
-**Android central → Mac peripheral could not be measured.** The Entercom Mac app was running and advertising its own service (`E5C0DE02-…`). macOS put that UUID in the advert as an incomplete list and dropped blepeer's `E5C0DE01-…`, so the Android scan never saw the probe. Rerun with the Entercom Mac app quit. Expect the same problem on a backgrounded iPhone: iOS moves service UUIDs into the Apple "overflow area" when the app is not foreground, and Android's service-UUID scan filter can't match it. **Android central + locked iPhone peripheral is the pairing most likely to fail**, so test it on purpose.
+**Bug found and fixed:** a one-chunk notify run (Android TEXT → a Mac or iPhone central) crashed the receiver. A lazily started run stamps `startedAtNanos` after the chunk's `receivedAtNanos`, and `RunStats.kbps` then underflowed a UInt64 (blepeer exit 133, SIGTRAP). `MeasureCore.RunStats.kbps` now returns 0 when the run ends before it starts. Both blepeer and BLEProbe iOS were rebuilt with the fix.
+
+**Advertising gotcha:** while the Entercom Mac app was running, it advertised its own service (`E5C0DE02-…`). macOS put that UUID in the advert as an incomplete list and dropped blepeer's `E5C0DE01-…`, so Android couldn't find the probe until that app quit. One advert per Mac radio: quit other BLE apps before probing. A related problem is likely on a backgrounded iPhone: iOS moves service UUIDs into the Apple "overflow area" when the app is not foreground, and Android's service-UUID scan filter can't match it. **Android central + locked iPhone peripheral is the pairing most likely to fail**, so test it on purpose.
 
 Latency column in the Android CSV is 0: cross-device clocks are unsynced (the same caveat as above).
 
