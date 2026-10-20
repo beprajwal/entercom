@@ -49,4 +49,17 @@ class LockedSurfaceStoreTest {
         assertFalse(store.state.value.eligibility.canCutLocked)
         store.updateEligibility(ref,armed.copy(inputActive=false));assertEquals(LockedMic.Off,store.state.value.content.mic)
     }
+    @Test fun nativeClockAndConfigurationCannotBeOverwrittenByRetiredSessionOrRestore() {
+        val store=LockedSurfaceStore();store.begin(ref,"OLD","BLE",keys,1000)
+        store.updateTalkClock(ref,900);store.begin(newer,"NEW","BLE",keys,1100)
+        assertNull(store.state.value.talkStartedAtElapsedMillis)
+        assertTrue(store.updateTalkClock(newer,1200));assertFalse(store.updateTalkClock(ref,9999))
+        assertEquals(1200L,store.state.value.talkStartedAtElapsedMillis)
+        val edited=keys.map{it.copy(label="${it.label}X")}
+        assertTrue(store.updateConfiguration(newer,"EDITED",edited));assertFalse(store.updateConfiguration(ref,"STALE",keys))
+        assertEquals("EDITED",store.state.value.loopName);assertEquals(edited,store.state.value.allKeys)
+        assertFalse(store.updateBackground(null,BackgroundStatus(BackgroundPhase.Restoring)))
+        assertTrue(store.end(newer,null,1300));assertNull(store.state.value.talkStartedAtElapsedMillis)
+    }
+
 }

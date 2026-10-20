@@ -13,10 +13,13 @@ data class LockedSurfaceState(
     val eligibility: MicEligibility = MicEligibility(),
     val background: BackgroundStatus = BackgroundStatus(),
     val pressed: ControlState.Pressed? = null,
+    /** Actual A5 capture start in elapsedRealtime milliseconds, separate from LCD wall-clock stamps. */
+    val talkStartedAtElapsedMillis:Long? = null,
 )
 
 /** Process-scoped derived state. Only the service writes; surfaces observe [state]. Never serialize it. */
 class LockedSurfaceStore {
+    companion object { val process=LockedSurfaceStore() }
     private val mutable = MutableStateFlow(LockedSurfaceState())
     val state: StateFlow<LockedSurfaceState> = mutable.asStateFlow()
     private var reducer = LockedTalkState()
@@ -56,6 +59,22 @@ class LockedSurfaceStore {
         // Silencing only changes eligibility/tags here. A5 alone finalizes any retained recording.
         return updateEligibility(session,value)
     }
+    fun updateConfiguration(session:SessionRef,name:String,keys:List<LockedKey>):Boolean {
+        if(!current(session))return false
+        reducer.apply(LockedEvent.Keys(keys))
+        mutable.value=mutable.value.copy(loopName=name,allKeys=keys.toList(),content=reducer.content)
+        return true
+    }
+    fun updateBackground(session:SessionRef?,value:BackgroundStatus):Boolean {
+        if(mutable.value.session!=session)return false
+        mutable.value=mutable.value.copy(background=value)
+        return true
+    }
+    fun updateTalkClock(session:SessionRef,startedAtElapsedMillis:Long?):Boolean {
+        if(!current(session))return false
+        mutable.value=mutable.value.copy(talkStartedAtElapsedMillis=startedAtElapsedMillis)
+        return true
+    }
     fun notePressed(session: SessionRef, index: Int, value: String, atMillis: Long): Boolean {
         if (!current(session)) return false
         mutable.value = mutable.value.copy(pressed=ControlState.Pressed(index,value,atMillis+ControlState.PRESSED_FOR_MILLIS))
@@ -67,7 +86,7 @@ class LockedSurfaceStore {
         reducer.apply(LockedEvent.Ended(by,atMillis))
         captureEpoch = null
         mutable.value = mutable.value.copy(session=null,content=reducer.content,allKeys=emptyList(),eligibility=MicEligibility(),
-            background=mutable.value.background.copy(phase=BackgroundPhase.NoLoop),pressed=null)
+            background=mutable.value.background.copy(phase=BackgroundPhase.NoLoop),pressed=null,talkStartedAtElapsedMillis=null)
         return true
     }
 }
