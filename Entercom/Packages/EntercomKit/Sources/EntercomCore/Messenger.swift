@@ -263,6 +263,12 @@ public actor Messenger {
     /// (heard within the last minute) are expected to ACK. Riders gone
     /// silent longer are not counted against delivery.
     static let expectedMinSegments = 2
+    /// Most msgIds the reliable-only dedup holds.
+    static let reliableDedupCapacity = 2048
+    /// Most ttl-1 first copies remembered (sealed), and for how long: a
+    /// minute is plenty for the genuine copy to catch up.
+    static let lowTTLCapacity = 256
+    static let lowTTLMaxAge: TimeInterval = 60
 
     /// Real-time sleep, the default for `sleep`. Via `Task.sleep(nanoseconds:)`:
     /// with this toolchain (Xcode's Swift 6.2), `Task.sleep(for:)` reached
@@ -348,7 +354,9 @@ public actor Messenger {
     /// Reliable msgIds only, kept longer than any reliable message lives
     /// (`reliableMaxOriginAge`), so other traffic pushing one out of the
     /// shared `dedup` can't make it look new when a neighbour replays it.
-    private var reliableDedup = DedupCache(capacity: 2048, maxAge: Messenger.reliableDedupRetention)
+    private var reliableDedup = DedupCache(
+        capacity: Messenger.reliableDedupCapacity, maxAge: Messenger.reliableDedupRetention
+    )
     /// Seals our payloads and opens everyone's; nil = plaintext.
     private let sealer: (any PayloadSealer)?
     /// Links each recent message arrived on, so relays skip them.
@@ -356,7 +364,9 @@ public actor Messenger {
     /// Sealed: msgIds whose first copy arrived with ttl 1 from a relay
     /// (true until a copy with ttl to spare has been relayed). A minute is
     /// plenty for the genuine copy to catch up.
-    private var lowTTLFirstCopies = ExpiringStore<Bool>(capacity: 256, maxAge: 60)
+    private var lowTTLFirstCopies = ExpiringStore<Bool>(
+        capacity: Messenger.lowTTLCapacity, maxAge: Messenger.lowTTLMaxAge
+    )
     /// Each direct neighbour's own neighbours, from its latest presence, when
     /// that was heard, and the presence's origin timestamp (so an older one
     /// arriving late can't overwrite it): the nodes it sends every relay to.
@@ -1595,7 +1605,10 @@ struct ArrivalLinks: Sendable {
 
     /// It only needs to outlast one relay wait, so it keeps M2's 500 / 15 min
     /// rather than the sealing-sized dedup.
-    init(capacity: Int = 500, maxAge: TimeInterval = 15 * 60) {
+    static let defaultCapacity = 500
+    static let defaultMaxAge: TimeInterval = 15 * 60
+
+    init(capacity: Int = ArrivalLinks.defaultCapacity, maxAge: TimeInterval = ArrivalLinks.defaultMaxAge) {
         self.capacity = capacity
         self.maxAge = maxAge
     }
