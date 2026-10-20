@@ -16,14 +16,20 @@ An Android app that is a full member of an Entercom loop: same 32-byte envelope,
 | Wire format | Fixed; byte-identical to iOS. Android must pass the same golden fixtures | Interop in one loop with iPhones and the Mac |
 | Roles on BLE | Dual role. Android always advertises (so a locked iPhone, which scans by service UUID, can connect as central); Android scans and connects as central by the same lower-ID-is-central rule as iOS | SPIKE-01b verdict: a locked iPhone's service UUID sits in the overflow area Android can't filter on |
 | Modules | Kotlin modules mirroring EntercomKit: `core`, `loop`, `voice`, `ble`, `listen`, `app` | Same seams, same tests, same names |
-| Crypto | JCA for AES-GCM, HMAC, PBKDF2, SHA-256; **Tink** (`tink-android`, pure Java `subtle` classes) for X25519 and Ed25519; HKDF written by us (RFC 5869, 40 lines) | API 33's JCA has no raw-key X25519/Ed25519; see §4 |
-| Opus | **libopus 1.5.x via the NDK** (CMake, 4-function JNI) | MediaCodec's Opus encoder is optional on vendor builds and its decoder emits 48 kHz with OpusHead CSD plumbing; see §5 |
+| Crypto | JCA for AES-GCM, HMAC, PBKDF2, SHA-256; **Tink** (`tink-android`, pure Java `subtle` classes) for X25519 and Ed25519; HKDF written by us (RFC 5869, 40 lines) | **Decided (user, 2026-10-20): Tink approved.** API 33's JCA has no raw-key X25519/Ed25519; see §4 |
+| Opus | **MediaCodec** (`c2.android.opus.encoder` / `c2.android.opus.decoder`, both present on the realme), **no NDK**. 16 kHz mono in, the iOS packetisation (20 ms / 320 frames, 8 kbps), CSD/OpusHead stripped on encode and synthesised on decode, verified against the Opus golden fixtures both ways. A phone without an encoder is decode-only with a `VOICE SEND UNSUPPORTED` state — never a libopus fallback | **Decided (user, 2026-10-20).** Byte-compatibility plan in §5 |
 | Audio | `AudioAttributes` navigation-guidance speech + transient-may-duck focus; the OS ducks other apps | Replaces the iOS `DuckCycle`; Android's focus model does the ducking for us |
 | Background | Foreground service, `connectedDevice` type always while a loop is on air, `microphone` type added for standby/wake; battery-optimisation exemption requested; partial wake lock while on air | Android 14+ FGS rules; Doze; realme background killing |
-| Lock screen | Ongoing notification with TALK + two keys (lock-screen visible), Quick Settings TALK tile, `MediaSession` for earbud buttons | Android's equivalents of the Live Activity, Control and earbud trigger |
-| Wake word | v1: Android on-device `SpeechRecognizer` (segmented session, API 33) behind a `Recogniser` interface; Vosk as the fallback; ship without it if SPIKE-03 fails on Android | §2.5 |
+| Lock screen | Ongoing notification with TALK + two keys (lock-screen visible), Quick Settings TALK tile; TALK is **tap to start / tap to stop with the 10 s cap**, as on the iOS card | **Decided (user, 2026-10-20).** Android's equivalents of the Live Activity and Control |
+| Earbud / media button | `MediaSession` media-button trigger stays **BETA, off by default**, matching iOS (shelved there, #66) | **Decided (user, 2026-10-20)** |
+| Locked iPhone discovery | Rely on the **~25–30 s lonely fallback** (M2.3 §3): the locked iPhone connects to the always-advertising Android as central. **No overflow-area scan-filter work** | **Decided (user, 2026-10-20).** §2.3.1 |
+| Wake word | **On-device `SpeechRecognizer` first (BETA)** (segmented session, API 33) behind a `Recogniser` interface; Vosk only as a fallback if the realme's recogniser proves poor; ship without it if SPIKE-03 fails on Android | **Decided (user, 2026-10-20).** §2.5 |
 | UI | Jetpack Compose, no Material components; Field Radio tokens, Chakra Petch + Fragment Mono bundled, `CutCornerShape` plates, System / Light / Dark | Mirror the iOS screens |
-| Toolchain | JDK 17 (Homebrew), Android SDK 35/36 at `/opt/homebrew/share/android-commandlinetools`, Gradle 9.8, AGP 9.x built-in Kotlin, adb over Wi-Fi, no Android Studio; NDK + CMake to be installed with `sdkmanager` for Opus | As the spike |
+| QR scanning | **ZXing** `core` (offline, no GMS) over CameraX; ZXing `QRCodeWriter` for the plate | **Decided (user, 2026-10-20)** |
+| Battery optimisation | Exemption asked on the **first "on air"**, preceded by an explanation screen (P1-b) | **Decided (user, 2026-10-20).** §7 |
+| Project | `Android/` at the repo root, `applicationId` and package `com.beprajwal.entercom` | **Decided (user, 2026-10-20)** |
+| Distribution | adb sideload only; no Play signing | **Decided (user, 2026-10-20)** |
+| Toolchain | JDK 17 (Homebrew), Android SDK 35/36 at `/opt/homebrew/share/android-commandlinetools`, Gradle 9.8, AGP 9.x built-in Kotlin, adb over Wi-Fi, no Android Studio, **no NDK** | As the spike |
 
 ## 1. Architecture
 
@@ -31,7 +37,7 @@ An Android app that is a full member of an Entercom loop: same 32-byte envelope,
 Android/                                 Gradle project, applicationId com.beprajwal.entercom
 ├── app/            Compose UI, AppModel, foreground service, notification, QS tile, settings
 ├── listen/         wake word + command window on an on-device recogniser     → voice, core
-├── voice/          libopus JNI, AudioRecord/AudioTrack, TTS, earcons, queue  → core
+├── voice/          MediaCodec Opus, AudioRecord/AudioTrack, TTS, earcons, queue → core
 ├── ble/            Transport over android.bluetooth GATT; pairing radio       → core
 ├── loop/           LoopCipher, invites, pairing handshake, loop library/store → core
 └── core/           envelope, payloads, dedup, roster, Messenger, Transport, LoopTags, sealer interface
@@ -147,13 +153,13 @@ Central role:
 
 Locked iPhone (the SPIKE-01b risk):
 - An iPhone that is locked still scans for our service UUID and connects to the Android peripheral. If the iPhone's node ID is lower it is the central anyway (normal case, no delay). If it is higher, it reads our lower ID, backs off, and after **25 s** without a link to us connects as a **lonely fallback** (M2.3 §3), which our peripheral accepts (`acceptsCentral`: higher-ID central taken when we hold no verified link to that node). So the pair links in ≤ ~30 s with no change to the iOS rules. Measured in the A3 interop checklist.
-- Improvement to spike in A3 (not required): Apple's overflow area is in manufacturer data (company 0x004C, type 0x01, a 128-bit field with one bit per hashed service UUID). A `ScanFilter.setManufacturerData(0x004C, pattern, mask)` matching our UUID's bit would let the Android central find a locked iPhone directly. The bit derivation is reverse-engineered by the community, not documented by Apple; worth one evening on device, recorded as a risk (§14).
+- Decided (user, 2026-10-20): this fallback is the design. No work on Apple's overflow area (manufacturer-data scan filters on the hashed service-UUID bit): the derivation is reverse-engineered and undocumented, and the fallback already links the pair. Interop item 6 measures the time.
 
 ### 2.4 `voice` ← EntercomVoice
 
 | Swift | Kotlin | Compatibility points |
 |---|---|---|
-| `OpusCodec` (AudioToolbox, 16 kHz mono Float32, 20 ms = 320 frames, 8 kbps) | `OpusCodec` over libopus JNI | Standard Opus packets; `opus_encoder_create(16000, 1, OPUS_APPLICATION_VOIP)`, `OPUS_SET_BITRATE(8000)`, `OPUS_SET_VBR(1)`, `OPUS_SET_COMPLEXITY(5)`, frame size 320; decode with `opus_decode_float(16000, 1)`; `VoiceClip.codec` 1, `frameMs` 20. Packets are variable-size; iOS-encoded packets must decode here and vice versa (fixture §3) |
+| `OpusCodec` (AudioToolbox, 16 kHz mono Float32, 20 ms = 320 frames, 8 kbps) | `OpusCodec` over `MediaCodec` (`audio/opus`), see §5 | Standard Opus packets, one per 20 ms frame, 16 kHz mono input, 8 kbps; codec-config buffers stripped on encode, OpusHead CSD synthesised on decode; decoder output resampled to 16 kHz so the rest of the pipeline is sample-identical to iOS; `VoiceClip.codec` 1, `frameMs` 20; `canEncode` false → decode-only + `VOICE SEND UNSUPPORTED`. iOS-encoded packets must decode here and vice versa (fixture §3, instrumentation test on the realme) |
 | `VoiceRecorder` (`AVAudioEngine`) | `VoiceRecorder` over `AudioRecord` (`VOICE_RECOGNITION` source, 16 kHz mono PCM16 → Float, 48 kHz + resample fallback) | min 0.3 s, max 10 s |
 | `InputRing`, `StandbyMic`, `OwnAudioTimeline`, `TranscriptSegment`, `SampleRing` | same (pure + an Android mic feeder) | 14 s ring at 16 kHz, 0.3 s pre-roll, 10 s cap; echo cut of our own playback by audio time |
 | `PlaybackQueue`, `AudioOutput` | same, pure | FIFO; urgent preempts, paused clip resumes at the frame reached |
@@ -170,10 +176,10 @@ Locked iPhone (the SPIKE-01b risk):
 | `KeyMatcher` (exact + sound-alike skeleton, 0.7 / 0.15) | same, pure; fixture of SPIKE-03 mis-hearings |
 | `CommandWindow`, `CommandListener`, `ListenPipeline`, `HandsFree`, `HandsFreeEngine` | same, over a `Recogniser` interface |
 | `SpeechModel` (SpeechAnalyzer asset) | `Recogniser` implementations: (1) `SpeechRecognizer.createOnDeviceSpeechRecognizer()` with `EXTRA_SEGMENTED_SESSION` (API 33) and a bias list of "entercom" + the six labels via `EXTRA_BIASING_STRINGS`; (2) Vosk small English model (≈ 40 MB, Apache-2.0) with a grammar of the seven words for the command window. On-device recognition on the realme needs Google's speech services and a one-time model download, as the iOS asset does |
-| `MuteGestureTrigger` (AirPods press) | `MediaSession` media-button callback (headset hook / play-pause): press = listen-open, as tier 2 of the v1 spec. Android's `MediaSession` gets the button without owning Now Playing, so this is sturdier than on iOS |
+| `MuteGestureTrigger` (AirPods press) | `MediaSession` media-button callback (headset hook / play-pause): press = listen-open, as tier 2 of the v1 spec. Android's `MediaSession` gets the button without owning Now Playing, so it is sturdier than on iOS — still BETA and off by default (Decisions) |
 | `ListenPermissions` | `RECORD_AUDIO` only (no speech permission on Android) |
 
-Recommendation: build A8 on (1) first — no model to ship, same transcript-matching logic as iOS, the realme has GMS. Switch to Vosk if false wakes or battery fail the SPIKE-03 bars; its grammar mode is the better command-window engine either way. Porcupine is kept out (commercial licence for custom keywords). If neither passes, v1 ships with tiers 1 and 2 only.
+Decided (user, 2026-10-20): build A8 on (1) first, as BETA — no model to ship, same transcript-matching logic as iOS, the realme has GMS. Vosk only as a fallback if the realme's recogniser proves poor (false wakes or misses past the SPIKE-03 bars). Porcupine is kept out (commercial licence for custom keywords). If neither passes, v1 ships with tiers 1 and 2 only.
 
 ### 2.6 Lock-screen surfaces ← EntercomLocked
 
@@ -196,7 +202,7 @@ Recommendation: build A8 on (1) first — no model to ship, same transcript-matc
 | `pairing.json` | PBKDF2 with 1 000 iterations (fast) and the 600 000 production case: Kc, tag; advertisement split; fixed X25519 private keys a, b → A, B, shared, Kp; PAIR2 with a fixed GCM nonce; PAIR3; PairingFrame encodings incl. all REFUSED reasons; PairingCode parse table (`k7qm-4xrd p2ab`, `O`/`I`/`L` fixes, bad chars, wrong length) |
 | `ble.json` | `BLECtrl` 8 B / 12 B / malformed; chunker splits for sizes 20, 182, 512 incl. the empty frame; reassembly order cases |
 | `earcons.json` | all six earcons at 16 kHz: sample count, peak, and the full sample array (≈ 4 k floats each) compared at 1e-4; 48 kHz roger length |
-| `opus.json` | an iOS-encoded 1 s 440 Hz tone and 1 s of speech-like noise as `VoiceClip` packets; Android must decode to 16 000 ± 320 samples with RMS within 10 % of the stored value. A3/A5 adds `opus-android.json` encoded on the realme and checked by `OpusCodecTests` on the Mac |
+| `opus.json` | an iOS-encoded 1 s 440 Hz tone and 1 s of speech-like noise as `VoiceClip` packets, with the source PCM's RMS; Android (instrumentation test on the realme, `MediaCodec` is not available on the host JVM) must decode to 16 000 ± 320 samples at 16 kHz with RMS within 10 % and a 440 Hz peak in the spectrum. A3/A5 adds `opus-android.json` encoded on the realme (packets pulled with adb, TOC bytes asserted as 20 ms frames) and checked by `OpusCodecTests` on the Mac — the other direction of the same contract |
 | `key-matcher.json` | the SPIKE-03 mis-hearing table ("hajjad" → HAZARD, "write" → RIGHT, "lift" → LEFT, "re group" → REGROUP, ambiguous → null) for every built-in template |
 | `roster.json`, `dedup.json` | scripted event sequences with expected snapshots (optional; the ported unit tests cover them) |
 
@@ -217,17 +223,23 @@ The **mesh simulator** (`MeshSim`, `SimTransport`, `SimRadio`, `VirtualScheduler
 | Constant-time compare | `MessageDigest.isEqual` | loop tags, pairing tags, session IDs |
 | Key storage | Android Keystore AES-256-GCM wrapping key (`setUnlockedDeviceRequired(false)`, no user authentication), one wrapped blob per loop key and per starter signing key in `filesDir/keys/<loopId>.bin`, index `filesDir/loops.json`, written atomically (`AtomicFile`) | Credential-encrypted storage is readable after first unlock, matching `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`; Keystore keys never leave the device. `androidx.security:security-crypto` is deprecated and not used. BouncyCastle is not added (Android's bundled BC is deprecated; a second copy needs provider renaming) |
 
-Dependency: `com.google.crypto.tink:tink-android:1.17.0` (Apache-2.0, pure Java in the parts we use, no GMS). It is the one third-party crypto library on either platform; the iOS rule "no third-party crypto" was a CryptoKit-availability argument that does not hold on Android. If the user prefers zero dependencies, the fallback is JCA `XDH` + `Ed25519` with DER wrappers (both present in Conscrypt on API 33) — verified by one device test before A1 Task 9 (§15).
+Dependency: `com.google.crypto.tink:tink-android:1.17.0` (Apache-2.0, pure Java in the parts we use, no GMS). It is the one third-party crypto library on either platform; the iOS rule "no third-party crypto" was a CryptoKit-availability argument that does not hold on Android. Approved by the user (2026-10-20, §15).
 
 ## 5. Opus
 
 iOS settings (from `OpusCodec.swift`): `kAudioFormatOpus`, 16 000 Hz, mono, 320 frames per packet (20 ms), `AVAudioConverter.bitRate = 8 000`, Float32 PCM in and out, whole-clip encode on release, decode whole clip then play. Packets are standard Opus (SILK wideband at 8 kbps).
 
-Android options on API 33:
-- `MediaCodec` `audio/opus` **decoder**: mandatory since API 21, but outputs 48 kHz and needs `csd-0/1/2` (OpusHead, pre-skip, seek pre-roll) at configure time; **encoder** `c2.android.opus.encoder` exists in AOSP since Android 10 but is optional on vendor builds, fixes its own frame size and complexity, and prepends a CSD packet. Workable, fiddly, unverified on the Unisoc build.
-- **libopus 1.5.2 via the NDK** (BSD-3): CMake `externalNativeBuild` compiling the libopus sources (vendored under `Android/voice/src/main/cpp/opus`, ~2 MB, arm64-v8a + x86_64 for the host), a 4-function JNI surface (`encoderCreate/encode/decoderCreate/decode` on float arrays). Exact control of rate, frame size, bitrate, VBR and complexity; the same library the rest of the world interoperates with. Cost: `sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"` (~1.5 GB) once.
+**Decided (user, 2026-10-20): `MediaCodec`, no NDK.** The user checked the realme: `c2.android.opus.encoder` and `c2.android.opus.decoder` are both present (AOSP software codecs, in every build since Android 10 unless a vendor strips them; the decoder is mandatory since API 21).
 
-**Choice: libopus via the NDK.** A3-era spike: encode on the realme, decode on the Mac (`opus-android.json`), and the reverse (`opus.json`), before any UI depends on voice.
+Byte-compatibility plan — what travels is a `VoiceClip` of standard Opus packets, one per 20 ms frame, exactly as iOS produces them:
+
+- **Encode.** `MediaCodecList.findEncoderForFormat(MediaFormat.createAudioFormat("audio/opus", 16_000, 1))`; `KEY_BIT_RATE = 8_000`, `KEY_PCM_ENCODING = ENCODING_PCM_16BIT` (Float32 from the ring → PCM16), `KEY_MAX_INPUT_SIZE = 640`. Input buffers carry **exactly 320 samples (640 bytes)** each with presentation time `index × 20 000 µs`, EOS on the last; the AOSP encoder frames at 20 ms. Output: the first buffer carries `BUFFER_FLAG_CODEC_CONFIG` (OpusHead · codec delay · seek pre-roll, the Android CSD layout) — **dropped**; every following buffer is one Opus packet → one `VoiceClip` packet. A debug assertion parses each packet's TOC byte (config bits 3–7 → frame duration, bits 0–1 → frame count) and requires 20 ms × 1 frame, so a codec that framed differently fails loudly in the spike rather than silently on iPhones. Bitrate and VBR are the codec's defaults under `KEY_BIT_RATE`; complexity is not controllable (AOSP uses 10) and does not affect the wire.
+- **Decode.** Configure `audio/opus` with synthesised CSD: `csd-0` = OpusHead (19 bytes: `"OpusHead"` · version 1 · channels 1 · pre-skip u16 LE 0 · input rate u32 LE 16 000 · output gain i16 LE 0 · mapping family 0), `csd-1` = codec delay 8 B LE 0 ns, `csd-2` = seek pre-roll 8 B LE 0 ns — so no samples are trimmed. Each `VoiceClip` packet is one input buffer at `index × 20 000 µs`, EOS after the last; outputs are concatenated. The AOSP decoder emits **48 kHz** regardless of OpusHead (read `KEY_SAMPLE_RATE` from the output format rather than assuming); a small FIR low-pass + decimate by 3 brings it to **16 kHz Float32**, so `PlaybackQueue`, `OwnAudioTimeline` and the echo cut work on the same sample counts as iOS. Expected length for N packets: N × 320 ± one frame (encoder look-ahead is inside the packets; pre-skip 0 means the decoder trims nothing — the first ~6 ms of a clip from iOS, which AudioToolbox already accounts for, play as silence at worst).
+- **Golden fixtures (§3).** `opus.json` (iOS-encoded) decoded on the realme in an instrumentation test: 16 000 ± 320 samples, RMS within 10 %, spectral peak at 440 Hz. `opus-android.json` (realme-encoded, TOC-checked) decoded on the Mac by `OpusCodecTests` with the same bars. Both directions are the contract; a vendor build whose codec fails either stays on the decode-only path.
+- **No encoder** (`findEncoderForFormat` → null, or configure throws): `OpusCodec.canEncode = false`. The Talk plate shows **`VOICE SEND UNSUPPORTED`** (T1 state; PTT disabled, presets unaffected), Settings › VOICE shows the reason, clips still play. Never a libopus / NDK fallback.
+- **Threads.** `MediaCodec` is driven synchronously on the voice thread (whole-clip encode on release, whole-clip decode on arrival, as iOS); instances are created per clip and released — the AOSP software codecs start in a few ms, and holding one open across clips costs a codec slot while the phone is locked.
+
+Spike in A3 (before any UI depends on voice): the two fixture tests above on the realme, plus a 10 s clip at 8 kbps ≈ 10 KB as on iOS.
 
 ## 6. Audio focus, ducking and routing
 
@@ -245,7 +257,7 @@ Android equivalents — simpler, because focus and ducking are per request, not 
 
 - **`OnAirService`** (FGS) runs while a loop is on air: `foregroundServiceType="connectedDevice|microphone"` in the manifest; started with `connectedDevice` when the loop goes on air (a foreground action), `microphone` added via `startForeground(id, notification, CONNECTED_DEVICE | MICROPHONE)` only when standby / wake is on **and the app is in the foreground at that moment** (Android 14 refuses a microphone FGS started from the background). Permissions: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `WAKE_LOCK`, `CAMERA` (join), `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
 - The service owns the radios, the Messenger and the audio graph (the equivalent of `AppModel`'s background half); the Activity binds to it and renders state. Killing the Activity leaves the loop on air; stopping the loop stops the service. `START_STICKY` so a process death relaunches it; on relaunch it reloads the library and puts the active loop back on air (the iOS BLE-restoration path, without the restoration).
-- **Doze.** With the screen off for a while Android defers timers and ignores wake locks for apps that are not exempt from battery optimisation. BLE GATT callbacks still arrive, so (a) `tickPresenceIfDue()` on every transport event (ported) keeps presence going on the neighbours' cadence, (b) the app asks once for the battery-optimisation exemption (`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, a system dialog) and holds a `PARTIAL_WAKE_LOCK` tagged `entercom:onair` while on air so relay holds, ACK windows and replays run on time, (c) Settings shows the exemption state. Measured in A7: 1 h locked, presence seen by an iPhone at 4 bars throughout.
+- **Doze.** With the screen off for a while Android defers timers and ignores wake locks for apps that are not exempt from battery optimisation. BLE GATT callbacks still arrive, so (a) `tickPresenceIfDue()` on every transport event (ported) keeps presence going on the neighbours' cadence, (b) the app asks once for the battery-optimisation exemption on the **first "on air"** — an explanation screen first (P1-b: why the loop needs it, what it costs), then the system dialog (`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) — and holds a `PARTIAL_WAKE_LOCK` tagged `entercom:onair` while on air so relay holds, ACK windows and replays run on time, (c) Settings shows the exemption state. Decided (user, 2026-10-20). Measured in A7: 1 h locked, presence seen by an iPhone at 4 bars throughout.
 - **realme / ColorOS.** The vendor kills background apps aggressively. Settings › BATTERY has a one-time checklist: "Allow background activity", "Auto-launch", lock the app in Recents, battery optimisation OFF — with deep links where ColorOS exposes them (`com.coloros.safecenter` intents are undocumented; fall back to opening App info). Recorded as a risk; the FGS + exemption is the supported path.
 - **Bluetooth off / permission revoked:** `BluetoothAdapter.ACTION_STATE_CHANGED` → radios stop and restart; a permission notice screen like the iOS one.
 - **Android 14 lets the user swipe away an FGS notification** (connectedDevice type is not exempt). The service keeps running; the notification is re-posted on the next state change. The notification therefore carries no state the app can't rebuild.
@@ -266,7 +278,7 @@ Same protocol, both roles, over `BlePairingRadio`:
 | Live Activity card (LA-1…LA-14) | **Ongoing FGS notification** `N1`: custom `RemoteViews` (collapsed: loop name · members · bars · LCD line; expanded: + three action buttons TALK · urgent key · first other key), `VISIBILITY_PUBLIC` so it shows on the lock screen, `setOngoing`, `IMPORTANCE_LOW` channel (no sound), updated ≤ 2/s from `LockedTalkState`. Tap TALK = start, tap again = stop (10 s cap), the same semantics as the iOS card. Actions are `PendingIntent`s to the service (`FOREGROUND_SERVICE_IMMEDIATE`), no unlock needed because the service is already allowed to record (§7) |
 | Dynamic Island | none (status-bar icon: mark; orange while on air) |
 | Controls (TALK toggle, PRESET button) | **Quick Settings tiles** `Q1 TALK` (`TileService`, state active while talking, subtitle loop name / NO LOOP) and `Q2 URGENT KEY`; `isLocked` → still perform (no `unlockAndRun`), as iOS controls run locked by default. Tiles are added by the user from the QS editor; Settings has the "ADD THE TALK TILE" line |
-| Earbud trigger (BETA) | `MediaSession` with `MEDIA_BUTTON` callback: single press = listen-open / tap-to-talk; works on wired and Bluetooth headsets without Now Playing ownership. First-class tier 2, not BETA |
+| Earbud trigger (BETA, shelved on iOS: #66) | `MediaSession` with `MEDIA_BUTTON` callback: single press = listen-open / tap-to-talk; works on wired and Bluetooth headsets without Now Playing ownership. **BETA, off by default** (Settings rocker), matching iOS — decided (user, 2026-10-20) |
 | App Group + `ControlState` | `DataStore` in the app process; tiles and the notification are in the same process, so no shared store |
 | `BackgroundPolicy` (MPC off while locked) | no equivalent (BLE only) |
 
@@ -291,8 +303,8 @@ Design in the design canvas, Field Radio style, one board per row; approve befor
 | LP2 | Loop | members (direct / hops / bars / STARTER tag) · template + EDIT KEYS · INVITE · LEAVE · END FOR EVERYONE (starter only) · "Only NAME can end" |
 | LP3 / LP4 / LP5 | End confirm · Ended · Past loop | as iOS |
 | K1 | Key editor | six labels, urgent pick, validation errors (length, duplicate, two urgent) |
-| S1 | Settings | call sign · APPEARANCE System/Light/Dark · EARCONS · MIC STANDBY (BETA) · WAKE (BETA, voice model download) · LOCK SCREEN (notification keys, "ADD THE TALK TILE") · BATTERY (exemption state, realme checklist) · ABOUT (sound credits, fonts, libopus/Tink/ZXing licences) |
-| P1 | Permissions notice | Bluetooth off · BT permissions denied · mic denied · notifications denied · camera denied · battery optimisation on — each with the system-settings button |
+| S1 | Settings | call sign · APPEARANCE System/Light/Dark · EARCONS · MIC STANDBY (BETA) · WAKE (BETA, voice model download) · LOCK SCREEN (notification keys, "ADD THE TALK TILE") · BATTERY (exemption state, realme checklist) · ABOUT (sound credits, fonts, Tink/ZXing licences) · VOICE (Opus encoder present / `VOICE SEND UNSUPPORTED` reason, earbud button BETA rocker off by default) |
+| P1 | Permissions notice | Bluetooth off · BT permissions denied · mic denied · notifications denied · camera denied · battery optimisation on — each with the system-settings button; P1-b the battery-exemption explanation shown before the system dialog on the first "on air"; T1 state `VOICE SEND UNSUPPORTED` (no Opus encoder) |
 | N1 | Notification | collapsed and expanded for LA-1 idle, LA-2 talking, LA-3 sending, LA-4 receiving, LA-5 delivery, LA-6 not delivered, LA-7 no peers, LA-8 standby/wake tag, LA-10 caught up, LA-11 ended/left (final, no actions), LA-12 asleep; lock-screen rendering |
 | Q1 / Q2 | Quick Settings tiles | TALK inactive / active / NO LOOP; URGENT KEY; tile gallery preview |
 | I1 | App icon, splash | adaptive icon from `docs/brand`, status-bar icon (mark, monochrome) |
@@ -325,9 +337,9 @@ Each produces a working, testable increment, its own PR(s), and a GitHub issue u
 |---|---|---|---|
 | A1 (#69) | **Core codecs + crypto + golden vectors** | `Android/` Gradle project; `core` (bytes, CRC, envelope, payloads, dedup, roster, loop tags, sealer interface, transport interfaces, loopback) and `loop` (HKDF, LoopCipher, loop model, invites, config/end messages, pairing code/secret/crypto/inviter/joiner/frames); Swift `FixtureWriter` + `fixtures/*.json`; Kotlin suites consume them | `swift test` and `./gradlew test` green on the Mac; every fixture file has a Kotlin consumer |
 | A2 (#70) | **Messenger + mesh simulator** | `Messenger`, `CompositeTransport`, `MeshSim` on virtual time; relay / reliable / freshness / sealing / property / loop-mesh / composite suites ported | the ported suites pass with the same bounds as Swift (full mesh of 6 = 5 transmissions, ring = 6, tail = 4; ACK bounds; 504-message property test) |
-| A3 (#71) | **BLE transport + first interop** | `ble` module (`BleTransport`, chunker, link rules, selector, foreign peers), `OnAirService` skeleton, a debug Talk screen (presets only, paste-invite join, roster, LCD); libopus NDK build spike with `opus-android.json` | interop items 1–6 pass |
+| A3 (#71) | **BLE transport + first interop** | `ble` module (`BleTransport`, chunker, link rules, selector, foreign peers), `OnAirService` skeleton, a debug Talk screen (presets only, paste-invite join, roster, LCD); `MediaCodec` Opus spike on the realme: `opus.json` decoded, `opus-android.json` produced and checked on the Mac | interop items 1–6 pass |
 | A4 (#72) | **Loops: pairing, library, screens** | `BlePairingRadio`, host/guest, QR show/scan, `LoopStore` over Keystore, `LoopLibrary`; screens L1–L5, LP1–LP5, K1 (after boards) | interop 7–10 pass |
-| A5 (#73) | **Voice** | `voice` module: libopus JNI, `InputRing` + `AudioRecord` feeder, `PlaybackQueue`, `AudioTrack` output, TTS, earcons, audio focus; T1 hold-to-talk | interop 11 passes; `opus.json` and `earcons.json` consumed |
+| A5 (#73) | **Voice** | `voice` module: `MediaCodec` Opus (CSD handling, 48 → 16 kHz, TOC check, decode-only path + `VOICE SEND UNSUPPORTED`), `InputRing` + `AudioRecord` feeder, `PlaybackQueue`, `AudioTrack` output, TTS, earcons, audio focus; T1 hold-to-talk | interop 11 passes; `opus.json` (instrumentation) and `earcons.json` consumed; `opus-android.json` passes on the Mac |
 | A6 (#74) | **Full UI** | Compose theme, all boards implemented (T1 complete, S1, P1, I1), System/Light/Dark, copy parity | screen-by-screen review against the boards on the realme |
 | A7 (#75) | **Background, notification, tiles, earbud** | FGS types, wake lock + exemption, Doze test, realme checklist, N1, Q1/Q2, `MediaSession`, `LockedTalkState` port | interop 12–14 pass; 1 h locked at 4 bars |
 | A8 (#76) | **Wake word (BETA)** | `listen` module on `SpeechRecognizer` on-device (Vosk fallback), `WakeWordDetector` + `KeyMatcher` + command window | SPIKE-03 bars on the realme, or an explicit decision to ship without |
@@ -344,41 +356,45 @@ Not implemented now because: the realme C51 lacks `android.hardware.wifi.aware` 
 
 | Risk | Mitigation |
 |---|---|
-| Locked iPhone invisible to the Android central (overflow area) | Android always advertises; lonely fallback links in ≤ ~30 s (measured in interop 6); optional manufacturer-data overflow-bit scan filter spike |
+| Locked iPhone invisible to the Android central (overflow area) | Android always advertises; lonely fallback links in ≤ ~30 s (measured in interop 6). Decided: no overflow-area scan work |
 | Unisoc BT stack: few concurrent GATT clients, notification throughput with several centrals, legacy advert stops on connect, scan-response support | `close()` every `BluetoothGatt`; restart advertising on connect; measure 3 centrals in A3; pairing UUID in the scan response verified in A4 |
 | Android scan throttling (5 starts / 30 s) and screen-off scan rules | one long-running filtered scan; never restart to refresh RSSI |
 | Doze defers timers; vendor kills the process | FGS + wake lock + exemption; `tickPresenceIfDue` on events; `START_STICKY`; A7 one-hour test; ColorOS checklist |
 | Android 14 users can dismiss the FGS notification | service survives; re-post on the next state change |
 | PBKDF2 600 000 iterations slow on the T612 | off the main thread, 2 at once, progress on L4 ("CHECKING CODE") |
-| libopus NDK build on a Mac without Android Studio | `sdkmanager` installs NDK + CMake; arm64-v8a + x86_64 only; verified in the A3 spike |
-| Opus packet interop AudioToolbox ↔ libopus | `opus.json` / `opus-android.json` both ways before A5 |
+| `MediaCodec` Opus encoder frames other than 20 ms × 1, or absent on another phone | TOC-byte assertion in the spike and a debug check in production; `canEncode` false → decode-only + `VOICE SEND UNSUPPORTED` |
+| `MediaCodec` decoder output rate / pre-skip handling differs between builds | read the output format's sample rate; synthesised CSD with pre-skip 0; fixture bars (length ± one frame, RMS, 440 Hz peak) run on the realme |
+| Opus packet interop AudioToolbox ↔ AOSP codec | `opus.json` / `opus-android.json` both ways before A5 |
 | `AudioRecord` at 16 kHz on the device | 48 kHz capture + resample fallback |
 | Offline TTS voice missing | Settings guidance; presets still show on the LCD |
 | Raw X25519/Ed25519 keys on API 33 | Tink (pure Java); JCA fallback with DER wrappers |
 | Clock skew (a realme without network time) | the iOS freshness rules apply; `staleFrames` → "CHECK YOUR CLOCK" LCD hint |
 | Earcon samples not bit-identical across libm | fixtures compared at 1e-4 |
 | Kotlin/AGP 9 built-in Kotlin vs a serialization plugin | fixtures read with Gson in tests only; no Kotlin compiler plugins |
-| Wake word on-device model availability on the realme | `isOnDeviceRecognitionAvailable` gate; Vosk fallback; may ship without |
+| Wake word on-device model availability on the realme | `isOnDeviceRecognitionAvailable` gate; Vosk only if the recogniser proves poor; may ship without |
+| Battery-exemption prompt refused by the user | explanation screen first; Settings keeps the state and the ColorOS checklist; the loop still works in wake windows, as iOS with standby off |
 
-## 15. Open questions for the user
+## 15. Decisions on the open questions (user, 2026-10-20)
 
-1. **Tink** as the one third-party crypto library (X25519, Ed25519) — acceptable, or test JCA `XDH`/`Ed25519` on the realme first and go dependency-free if they work?
-2. **NDK + CMake install** (~1.5 GB) for libopus — fine? (Alternative: MediaCodec, with the 48 kHz / CSD caveats in §5.)
-3. **Notification TALK semantics:** tap to start / tap to stop with the 10 s cap (same as the iOS card), or a fixed burst?
-4. **Earbud button as a first-class tier on Android** (it is BETA on iOS) — yes?
-5. **Wake word (A8):** build on Android's on-device `SpeechRecognizer` first, Vosk second, or drop the tier on Android for v1?
-6. **Project location and IDs:** `Android/` at the repo root, `applicationId com.beprajwal.entercom`, package `com.beprajwal.entercom` — OK?
-7. **Battery-optimisation exemption prompt** on first "on air" — acceptable UX? (It is the only way to keep relay timers honest in Doze.)
-8. **QR scanning:** ZXing (offline, no GMS) vs ML Kit (GMS, faster) — ZXing proposed.
-9. **Overflow-area scan filter spike** (find a locked iPhone directly) — worth an evening in A3, or rely on the lonely fallback?
-10. **Distribution:** adb sideload only for now (no Play signing) — confirm.
+All answered; the Decisions table carries them. None remain open.
+
+1. **Crypto:** Tink approved as the one third-party crypto library (X25519, Ed25519).
+2. **Opus:** `MediaCodec`, no NDK install. Both AOSP Opus codecs are present on the realme. Byte-compatibility plan in §5: 16 kHz mono in, the iOS packetisation (20 ms / 320 frames, 8 kbps), CSD/OpusHead stripped on encode and synthesised on decode, verified against the Opus golden fixtures in both directions. A phone without an encoder is decode-only with a clear `VOICE SEND UNSUPPORTED` state — never an NDK fallback.
+3. **Notification TALK:** tap to start / tap to stop with the 10 s cap, as on iOS.
+4. **Earbud / media button:** stays BETA, off by default, matching iOS (shelved there, #66).
+5. **Wake word:** on-device `SpeechRecognizer` first (BETA); Vosk only as a fallback if the realme's recogniser is poor.
+6. **Project:** `Android/` at the repo root, `com.beprajwal.entercom`.
+7. **Battery-optimisation prompt:** on the first "on air", with an explanation screen first.
+8. **QR scanning:** ZXing.
+9. **Locked iPhone:** rely on the ~25–30 s lonely fallback; no overflow-area scan work.
+10. **Distribution:** adb sideload only.
 
 ## Environment
 
 ```
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
-export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools   # platforms/android-35, build-tools 35/36
-sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"                        # A3, for libopus
+export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools   # platforms/android-35, build-tools 35/36; no NDK
 cd Android && ./gradlew test                                          # JVM unit tests, every module
+./gradlew :voice:connectedDebugAndroidTest                            # Opus fixtures on the realme (A3/A5)
 ./gradlew :app:installDebug && adb shell am start -n com.beprajwal.entercom/.MainActivity
 ```
