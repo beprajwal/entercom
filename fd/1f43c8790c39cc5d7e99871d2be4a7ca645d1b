@@ -1,0 +1,39 @@
+Android/.gitignore
+  s_cc7d6cfac4ebeb::t_7c7d9468191a5d 1-6
+Android/build.gradle.kts
+  s_cc7d6cfac4ebeb::t_8cdc4922fa5228 1-30
+Android/core/build.gradle.kts
+  s_cc7d6cfac4ebeb::t_a5411e8b8c808e 1-38
+Android/core/src/test/java/com/beprajwal/entercom/core/Fixtures.kt
+  s_cc7d6cfac4ebeb::t_bbe31c393cdc06 1-43
+Android/core/src/test/java/com/beprajwal/entercom/core/SmokeTest.kt
+  s_cc7d6cfac4ebeb::t_59cefb19a3f64c 1-16
+Android/gradle.properties
+  s_cc7d6cfac4ebeb::t_016d8536fab67c 1
+Android/gradle/wrapper/gradle-wrapper.properties
+  s_cc7d6cfac4ebeb::t_96d360ac7990aa 1-9
+Android/gradlew
+  s_cc7d6cfac4ebeb::t_d46e6fbf78bbd2 1-248
+Android/gradlew.bat
+  s_cc7d6cfac4ebeb::t_cb6438a87b5d9b 1-112
+Android/loop/build.gradle.kts
+  s_cc7d6cfac4ebeb::t_43d7d7d2834a34 1-41
+Android/settings.gradle.kts
+  s_cc7d6cfac4ebeb::t_3d20480884938a 1-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fd1f43c8790c39cc5d7e99871d2be4a7ca645d1b",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
