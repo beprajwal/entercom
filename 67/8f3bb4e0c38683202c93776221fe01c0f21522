@@ -1,0 +1,31 @@
+Android/voice/src/main/java/com/beprajwal/entercom/voice/CodecBuffers.kt
+  s_71473cd8bef31b::t_231d5cc3516343 1-11
+Android/voice/src/main/java/com/beprajwal/entercom/voice/CodecPump.kt
+  s_71473cd8bef31b::t_42649732006949 1-145
+Android/voice/src/main/java/com/beprajwal/entercom/voice/Pcm16.kt
+  s_71473cd8bef31b::t_c68e42439316e7 1-16
+Android/voice/src/main/java/com/beprajwal/entercom/voice/SerializedCodecPort.kt
+  s_71473cd8bef31b::t_31439dda13edab 1-19
+Android/voice/src/test/java/com/beprajwal/entercom/voice/CodecPumpTest.kt
+  s_71473cd8bef31b::t_d5f58aeb069c2d 1-159
+Android/voice/src/test/java/com/beprajwal/entercom/voice/Pcm16Test.kt
+  s_71473cd8bef31b::t_f19687a6ac506b 1-21
+Android/voice/src/test/java/com/beprajwal/entercom/voice/SerializedCodecPortTest.kt
+  s_71473cd8bef31b::t_8b5eecacd176cd 1-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "678f3bb4e0c38683202c93776221fe01c0f21522",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
