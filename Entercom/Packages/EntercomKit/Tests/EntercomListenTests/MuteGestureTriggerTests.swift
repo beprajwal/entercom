@@ -11,17 +11,24 @@ final class FakeInputMute: InputMuteSource {
     var onChange: (@MainActor @Sendable (Bool) -> Void)?
     var observing: Bool { onChange != nil }
     var sets: [Bool] = []
+    struct Refused: Error {}
+    var failSet = false
+    var failObserve = false
     /// Changes not yet reported.
     var pending: [Bool] = []
 
     func setInputMuted(_ muted: Bool) throws {
+        if failSet { throw Refused() }
         sets.append(muted)
         guard muted != isInputMuted else { return }
         isInputMuted = muted
         pending.append(muted)
     }
 
-    func observe(_ onChange: @escaping @MainActor @Sendable (Bool) -> Void) throws { self.onChange = onChange }
+    func observe(_ onChange: @escaping @MainActor @Sendable (Bool) -> Void) throws {
+        if failObserve { throw Refused() }
+        self.onChange = onChange
+    }
     func stopObserving() { onChange = nil }
 
     /// A stem press: the system toggles the mute and tells the app.
@@ -75,16 +82,81 @@ final class Clock {
         #expect(presses == 2)
     }
 
-    @Test func aLateEchoIsStillDroppedInsideTheWindow() {
+    @Test func aLateEchoIsStillDropped() {
         let (trigger, source, clock) = make()
         var presses = 0
         trigger.start { presses += 1 }
         source.isInputMuted = true
         source.onChange?(true) // the press, alone
         #expect(presses == 1)
-        clock.t += MuteGestureTrigger.echoWindow / 2
-        source.deliver() // the echo of our reset arrives a little later
+        clock.t += 5 // the echo of our reset comes much later
+        source.deliver()
         #expect(presses == 1)
+    }
+
+    @Test(arguments: [0.36, 0.42, 0.5])
+    func aQuickRealDoublePressCountsTwice(gap: TimeInterval) {
+        let (trigger, source, clock) = make()
+        var presses = 0
+        trigger.start { presses += 1 }
+        source.press()
+        clock.t += gap // past the debounce, inside the old echo window
+        source.press()
+        #expect(presses == 2)
+        #expect(!source.isInputMuted)
+    }
+
+    @Test func aMuteClearsAnEchoThatNeverCame() {
+        let (trigger, source, clock) = make()
+        var presses = 0
+        trigger.start { presses += 1 }
+        source.isInputMuted = true
+        source.onChange?(true) // press; our reset's echo is lost
+        source.pending = []
+        clock.t += 1
+        source.isInputMuted = true
+        source.onChange?(true) // next press: a mute, so it counts…
+        #expect(presses == 2)
+        source.deliver() // …and only its own echo is dropped
+        clock.t += 1
+        source.onChange?(false) // an unmute with nothing pending is a press
+        #expect(presses == 3)
+    }
+
+    @Test func eventsFromAnEarlierStartAreDropped() {
+        let (trigger, source, clock) = make()
+        var presses = 0
+        trigger.start { presses += 1 }
+        let old = source.onChange
+        trigger.start { presses += 1 }
+        clock.t += 1
+        old?(true)
+        #expect(presses == 0)
+        source.press()
+        #expect(presses == 1)
+    }
+
+    @Test func aFailedResetStillCountsThePressAndExpectsNoEcho() {
+        let (trigger, source, clock) = make()
+        var presses = 0
+        trigger.start { presses += 1 }
+        source.failSet = true
+        source.press() // muted, and our reset is refused
+        #expect(presses == 1)
+        #expect(source.isInputMuted)
+        clock.t += 1
+        source.press() // the unmute press is a press, not an echo
+        #expect(presses == 2)
+    }
+
+    @Test func aRefusedObserveLeavesItUnarmed() {
+        let (trigger, source, _) = make()
+        source.failObserve = true
+        var presses = 0
+        trigger.start { presses += 1 }
+        #expect(!trigger.isArmed)
+        source.press()
+        #expect(presses == 0)
     }
 
     @Test func anUnmuteWithNoResetPendingIsAPress() {
@@ -163,6 +235,31 @@ final class Clock {
         #expect(await eventually { !rig.handsFree.isListening })
         #expect(rig.results == [.cancelled])
         #expect(!source.isInputMuted)
+    }
+
+    @Test func pttKeepsTheGestureClaimedAndIgnoresPresses() async {
+        let source = FakeInputMute()
+        let clock = Clock()
+        let rig = Rig()
+        rig.pressTrigger = MuteGestureTrigger(source: source, now: { clock.t })
+        rig.configure = { $0.granted = true }
+        rig.handsFree.rebuild(labels: HandsFreeTests.keys)
+        rig.handsFree.configure(active: true, earbud: true, wake: true)
+        #expect(await eventually { source.observing && rig.current.phase == .wake })
+
+        await rig.handsFree.pauseForPTT()
+        #expect(source.observing) // still claimed: no "cannot control" banner
+        source.press()
+        await settle()
+        #expect(!rig.handsFree.isListening)
+        #expect(rig.opens == 0)
+        #expect(!source.isInputMuted)
+
+        rig.handsFree.resumeAfterPTT()
+        #expect(await eventually { rig.current.phase == .wake })
+        clock.t += 1
+        source.press()
+        #expect(await eventually { rig.handsFree.isListening })
     }
 
     @Test func noPressesWhileTheEarbudIsOff() async {
