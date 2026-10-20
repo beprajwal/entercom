@@ -4,7 +4,7 @@ import PackageDescription
 // EntercomKit — walkie-talkie slice libraries.
 // Dependency direction is enforced by target dependencies:
 // EntercomBLE / EntercomMPC / EntercomVoice → EntercomCore; EntercomListen →
-// EntercomVoice (the shared input ring). Core imports
+// EntercomVoice (the shared input ring); EntercomLocked → nothing. Core imports
 // Foundation (and os for logging) only (no CoreBluetooth, MultipeerConnectivity
 // or AVFoundation).
 let package = Package(
@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "EntercomVoice", targets: ["EntercomVoice"]),
         .library(name: "EntercomLoop", targets: ["EntercomLoop"]),
         .library(name: "EntercomListen", targets: ["EntercomListen"]),
+        .library(name: "EntercomLocked", targets: ["EntercomLocked"]),
     ],
     targets: [
         .target(name: "EntercomCore"),
@@ -30,6 +31,9 @@ let package = Package(
         // SpeechAnalyzer (iOS/macOS 26 APIs are availability-gated inside).
         // Shares EntercomVoice's `InputRing` with the standby mic.
         .target(name: "EntercomListen", dependencies: ["EntercomVoice"]),
+        // Locked phone (M4): the lock-screen card's content state as a pure
+        // reducer. Foundation only (ActivityKit glue is availability-gated).
+        .target(name: "EntercomLocked"),
         // Core's tests also run the mesh with the real LoopCipher sealing
         // payloads (Core itself only sees the PayloadSealer protocol).
         .testTarget(name: "EntercomCoreTests", dependencies: ["EntercomCore", "EntercomLoop"]),
@@ -38,5 +42,6 @@ let package = Package(
         .testTarget(name: "EntercomVoiceTests", dependencies: ["EntercomVoice"]),
         .testTarget(name: "EntercomLoopTests", dependencies: ["EntercomLoop"]),
         .testTarget(name: "EntercomListenTests", dependencies: ["EntercomListen", "EntercomLoop", "EntercomVoice"]),
+        .testTarget(name: "EntercomLockedTests", dependencies: ["EntercomLocked"]),
     ]
 )
