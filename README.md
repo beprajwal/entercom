@@ -8,7 +8,7 @@
 
 Offline, internet-free group comms for cyclists. Riders talk to each other over a phone-to-phone radio link: hold-to-talk voice clips and one-tap presets ("HAZARD", "STOPPING", "LEFT"…) that the receiving phone speaks aloud. No accounts, no servers, no cell signal needed.
 
-**Status:** building milestone **M1 · Walkie-talkie slice** — an iPhone and a Mac talking over Bluetooth LE or MultipeerConnectivity, single hop. Android is deferred until there's hardware to test on. Track progress on the [project board](https://github.com/users/beprajwal/projects/2) and [milestones](https://github.com/beprajwal/entercom/milestones).
+**Status:** building milestone **M1 · Walkie-talkie slice** — an iPhone and a Mac talking over Bluetooth LE or MultipeerConnectivity, single hop. The Android port has merged BLE and loop management; voice passes its host gate and awaits the refactored codec's device verification. See [Android voice verification](docs/android/A5-VOICE-VERIFICATION.md). Track progress on the [project board](https://github.com/users/beprajwal/projects/2) and [milestones](https://github.com/beprajwal/entercom/milestones).
 
 ## How it works
 
@@ -37,7 +37,7 @@ App (SwiftUI, iOS + macOS)        Ride screen: roster, traffic LCD, presets, PTT
 | `docs/brand/` | Logo (diagonal relay mark, SVG), README banner, social card, app icon master, and `render.swift` that regenerates every raster |
 | `DESIGN.md` | Transport landscape and why BLE is the backbone |
 | `SPIKE-0*.md`, `spikes/` | Feasibility spikes and their probe apps |
-| `Android/` | The Android port (Gradle, Kotlin): pure rules in `core` and `loop`, BLE transport in `ble`, MediaCodec Opus spike in `voice`, the `ui` kit and `catalog`, and the `app` foreground service/debug Talk screen |
+| `Android/` | The Android port (Gradle, Kotlin): pure rules in `core` and `loop`, BLE transport in `ble`, voice capture/playback and Opus in `voice`, the `ui` kit and `catalog`, and the service-owned loop/Talk app |
 | `fixtures/` | Golden vectors (JSON) written by the Swift tests and checked by both the Swift and the Kotlin suites, so both platforms pin the same wire bytes |
 | `scripts/check-fixtures.sh` | Regenerates `fixtures/` from Swift, fails on drift, then runs the Kotlin suites |
 

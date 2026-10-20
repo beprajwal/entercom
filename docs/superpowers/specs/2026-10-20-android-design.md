@@ -188,6 +188,8 @@ Decided (user, 2026-10-20): build A8 on (1) first, as BETA — no model to ship,
 
 ## 3. Cross-platform test vectors
 
+A5 execution (2026-10-21): `earcons.json` now contains twelve genuine Swift 16/48 kHz cases (55,040 samples), consumed by Kotlin. Complete fixture regeneration/drift checking passes; see [A5 verification](../../android/A5-VOICE-VERIFICATION.md).
+
 **Source of truth: the Swift tests.** A `FixtureWriter` in each Swift test target writes `fixtures/<name>.json` at the repo root when run with `ENTERCOM_WRITE_FIXTURES=1 swift test --filter Fixtures`; the same Swift tests always *read* the files back and assert against them, so a Swift change that moves bytes fails its own suite until the fixture is regenerated and reviewed in the diff. The Kotlin suites read the same files (`$rootDir/../fixtures`, via a Gradle `test.resources.srcDir`). Fixtures are checked in; CI (`swift test` on the Mac, `./gradlew test` on the Mac) consumes, never regenerates. Bytes are lower-case hex strings; the schema is `{ "name", "generatedBy", "cases": [ { "id", ...inputs, "expect": {...} | "error": "<name>" } ] }`.
 
 | File | Cases |
@@ -233,6 +235,8 @@ Dependency: `com.google.crypto.tink:tink-android:1.17.0` (Apache-2.0, pure Java 
 
 ## 5. Opus
 
+A5 execution: the pure bounded/cancellable pump and runtime capability seams pass host tests. The refactored Android backend/adapter and dependent app integration remain drafts until genuine bidirectional device verification. The A3 fixture evidence and unchanged realme timing failure are recorded separately in [A5 verification](../../android/A5-VOICE-VERIFICATION.md); no hardware allowlist or approval flag is introduced.
+
 iOS settings (from `OpusCodec.swift`): `kAudioFormatOpus`, 16 000 Hz, mono, 320 frames per packet (20 ms), `AVAudioConverter.bitRate = 8 000`, Float32 PCM in and out, whole-clip encode on release, decode whole clip then play. Packets are standard Opus (SILK wideband at 8 kbps).
 
 **Decided (user, 2026-10-20): `MediaCodec`, no NDK.** The user checked the realme: `c2.android.opus.encoder` and `c2.android.opus.decoder` are both present (AOSP software codecs, in every build since Android 10 unless a vendor strips them; the decoder is mandatory since API 21).
@@ -248,6 +252,8 @@ Byte-compatibility plan — what travels is a `VoiceClip` of standard Opus packe
 Spike in A3 (before any UI depends on voice): the two fixture tests above on the realme, plus a 10 s clip configured at 8 kbps. The size probe scales the one-second 600…1,600 B VBR tolerance to **6,000…16,000 B**, with 498…502 code-0 20 ms packets and source length/RMS/peak checks; encode and decode each retain a <1 s timing assertion. The realme measured **6,645 B** for the steady tone: VBR legitimately compresses it below 10 KB. CBR was tested but emitted padded code-3 packets, conflicting with the required wire guard, so defaults and the 8,000 bps target remain. The first run's **2,063 / 2,120 ms** encode/decode timing is an open performance result, not a passed gate; see the A3 execution notes for the packet evidence and profiling.
 
 ## 6. Audio focus, ducking and routing
+
+A5 execution: one AudioRecord feeds a synchronized Long-frame ring and has no output-focus lease. Independent recorder silencing closes the append gate before publishing status. Queued track/TTS output and cues share transient focus; actual sounding excludes silent focus-held gaps. Host tests cover interruption/retirement and stale callback races; physical routes, music restoration and calls remain pending.
 
 iOS rule (M1 §4, M4): `.playAndRecord` set once, session activated only while a clip/preset plays or the mic is live, `.duckOthers` from activation, `.mixWithOthers` whenever a mic runs all ride (`DuckCycle` switches between the two around each run of the queue).
 
@@ -317,6 +323,8 @@ Design in the design canvas, Field Radio style, one board per row; approve befor
 
 ## 11. Interop test plan (iPhone 14 Pro Max + iPhone 13 + Mac + realme, one loop)
 
+A5 execution: host gate passes (1,223 Android debug tests; Swift724/79; fixture drift clean). Item11 is still pending actual device evidence. A compiled instrumentation APK is not interop signoff; see [A5 verification](../../android/A5-VOICE-VERIFICATION.md).
+
 Run at the end of A3 and again at A5/A7; bench at 1 m unless noted.
 
 1. **Join by pasted invite** (A3): Mac shows L3; paste the invite text on the realme; realme appears in every roster with 4 bars within 15 s, name correct.
@@ -336,6 +344,8 @@ Run at the end of A3 and again at A5/A7; bench at 1 m unless noted.
 15. **Wake word** (A8): SPIKE-03 bars on the realme.
 
 ## 12. Milestones
+
+A5 host implementation and reviewed drafts have passed the full host gate; the refactored encoder integration commit/merge still requires actual bidirectional fixture verification. Other A6–A8 host work continues independently. This checkpoint does not close #73 or change the device completion criteria below.
 
 Each produces a working, testable increment, its own PR(s), and a GitHub issue under the **Android** milestone.
 
@@ -359,6 +369,8 @@ Recorded per the user's decision (2026-10-20): Android ships **BLE-only**. Later
 Not implemented now because: the realme C51 lacks `android.hardware.wifi.aware` (no test device), and iOS 26's `WiFiAware` framework needs a paid-account entitlement (SPIKE-02). What the transport layer keeps ready for it: `Transport` / `SuspendableTransport` interfaces, `LinkInfo.peer` identity from the radio, `CompositeTransport.linkCount(to:excludingMember:)` for the BLE sole-path check, and the BLE verified-link rule counting per node, not per radio. When it comes: an `AwareTransport` publishes/subscribes a service named by the loop tag (as MPC's discovery info), carries whole frames over its socket (no chunking), and reports `LinkInfo.reliable = true`.
 
 ## 14. Risks
+
+Measured A3 codec timing remains an open performance issue: ten-second encode1,481ms/decode1,949ms against unchanged <1s assertions. The new backend has not yet been measured on the phone. Preserve this distinction from packet/fixture interoperability and from BLE release-to-play latency.
 
 | Risk | Mitigation |
 |---|---|

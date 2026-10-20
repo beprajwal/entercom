@@ -11,10 +11,12 @@ The Android port of EntercomKit, module for module (spec: `docs/superpowers/spec
 | `catalog` | — | Debug-only app showing every `ui` component in every state, light and dark, plus a static T1 Talk screen for comparing against the A6 boards |
 | `loop` | EntercomLoop | HKDF and AES-GCM helpers, `LoopCipher`, the loop model, invites v1/v2, loop config and loop end messages, pairing code, PBKDF2 secret, X25519 handshake and frames, host/guest state machines, immutable loop library and transactional format-2 store |
 | `ble` | EntercomBLE | BLE transport, CTRL handshake, link selection, foreign-device memory and chunk queues; pure rules behind `BleRadio`/`PairingPort`, with one shared Android GATT server, advertiser and throttled scanner for isolated loop/pairing leases |
-| `voice` | EntercomVoice (codec spike) | Host-tested Opus TOC and resampling, synchronous MediaCodec encode/decode, and real-device bidirectional fixture probes |
-| `app` | AppModel / loop screens | `OnAirService` owns the loop library, Messenger and pairing; start, QR/code/URL confirmation, saved loops, key editing, leave/end, roster, LCD, preset keys and TTS. Voice controls arrive in A5. |
+| `voice` | EntercomVoice | Bounded codec operations, shared ring/capture, retained-sample recorder, ordered/urgent playback, rendered AudioTrack cursor, offline speech, deterministic Swift earcons and shared audio focus |
+| `app` | AppModel / loop screens | `OnAirService` owns the loop library, Messenger and pairing; start, QR/code/URL confirmation, saved loops, key editing, leave/end, roster, LCD, preset keys and TTS. The A5 working tree adds service-owned hold-to-talk and voice settings; its backend integration awaits device verification. |
 
 `core` and `loop` are pure JVM code (`core` on `kotlinx-coroutines-core`): no `android.*` imports (`./gradlew check` enforces it), so the host-JVM unit tests exercise exactly what ships. Crypto is JCA plus Tink for X25519 and Ed25519 (spec §4). The `ble` and `voice` modules keep their rules pure and isolate platform imports under `android` packages. `listen` arrives with wake phrases in A8.
+
+The [A5 verification record](../docs/android/A5-VOICE-VERIFICATION.md) separates the passing host gate from pending codec/device evidence. Android capture uses one input and no focus lease; queued outputs/cues share transient focus, and offline speech checks installed voice metadata before selection.
 
 ## Tests
 
@@ -29,7 +31,7 @@ The suites read the golden vectors in `../fixtures/` (Gradle passes the path as 
 
 The messenger suites (`core`'s `MessengerTest`, `RelayTest`, `ReliableTest`, `HelloRetryTest`, `PropertyTest`, …) run on `kotlinx-coroutines-test` virtual time: every messenger, transport and the mesh simulator (`MeshSim`, in `core`'s test sources, sealing with the real `LoopCipher`) share one `StandardTestDispatcher`, so a relay wait or a two-minute hello back-off costs nothing and every run repeats exactly. `TestSupport.kt` has the rules: `runMeshTest` (stops every transport when the body ends), a foreground `mesh()` scope for run loops and recorders (never `backgroundScope`, whose work `advanceUntilIdle()` skips), `until { }` for waiting and `idle()` for "nothing left to happen".
 
-Device probes run on the paired phone: `core` has three payload/grapheme tests using Android ICU; `voice` has six Opus codec probes. Run `adb devices -l` first, connect the current wireless debugging port, and select one device:
+Device probes run on the paired phone: `core` has three payload/grapheme tests using Android ICU; `voice` has the six A3 Opus probes plus A5 capture, track and speech probes. Run `adb devices -l` first, connect the current wireless debugging port, and select one device:
 
 ```bash
 ANDROID_SERIAL='<device serial>' ./gradlew :core:connectedDebugAndroidTest
