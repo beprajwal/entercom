@@ -310,7 +310,7 @@ class OnAirService : Service() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher).setContentTitle(title).setContentIntent(tap).setOngoing(true).build()
+            .setSmallIcon(R.drawable.ic_entercom_status).setContentTitle(title).setContentIntent(tap).setOngoing(true).build()
         startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         foreground = true
     }

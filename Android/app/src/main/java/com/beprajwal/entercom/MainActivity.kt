@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
         model.cameraPermissionResult(granted, !granted && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA))
     }
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_Entercom)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         model = ViewModelProvider(this)[EntercomViewModel::class.java]
