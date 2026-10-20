@@ -1,0 +1,31 @@
+Android/ble/build.gradle.kts
+  s_cc7d6cfac4ebeb::t_e42d0152b32070 1-51
+Android/ble/src/main/java/com/beprajwal/entercom/ble/BleCtrl.kt
+  s_cc7d6cfac4ebeb::t_d2c4d00ec5810d 1-30
+Android/ble/src/main/java/com/beprajwal/entercom/ble/EntercomGatt.kt
+  s_cc7d6cfac4ebeb::t_ec74fe70bc79df 1-20
+Android/ble/src/test/java/com/beprajwal/entercom/ble/BleCtrlTest.kt
+  s_cc7d6cfac4ebeb::t_8aa103e8303f48 1-53
+Android/ble/src/test/java/com/beprajwal/entercom/ble/Fixtures.kt
+  s_cc7d6cfac4ebeb::t_df16b07a52b832 1-43
+Android/build.gradle.kts
+  s_cc7d6cfac4ebeb::t_c3fadfd94b8f9b 9-12,14,17-22,25-29,38-39
+Android/settings.gradle.kts
+  s_cc7d6cfac4ebeb::t_ac8b7bf21434f4 17-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c98ed0557548b527dd8414873af69817b1a5f0c5",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
