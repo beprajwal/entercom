@@ -56,7 +56,9 @@ Until `Android/` lands, the Android targets work on the spike: `make install-and
 
 ### CI
 
-[`ci.yml`](.github/workflows/ci.yml) runs on every pull request and on `main`. The repo is private, so macOS minutes cost 10x: a first job looks at the changed paths and the rest only run when they have to.
+**CI is manual for now.** GitHub Actions billing on this account blocks every job, so the workflows only run when started by hand (`gh workflow run ci.yml --ref <branch>`), and pushes and PRs create no runs. Check locally instead: `make test` runs the EntercomKit tests, `make ci-apple` runs everything the Apple job does, and `make build-android` runs the Android job. To switch CI back on once billing works, restore the `pull_request` / `push` triggers named at the top of each workflow file.
+
+[`ci.yml`](.github/workflows/ci.yml) is built for every pull request and `main`. The repo is private, so macOS minutes cost 10x: a first job looks at the changed paths and the rest only run when they have to.
 
 | Job | Runner | Runs when | What |
 |---|---|---|---|
@@ -70,16 +72,16 @@ A newer push to the same PR cancels the run in progress. Dependabot opens weekly
 ### Releases
 
 ```bash
-make release VERSION=0.2.0      # checks main is clean, pushed and green, runs the tests, then tags v0.2.0 and pushes the tag
+make release VERSION=0.2.0      # checks main is clean and pushed, runs the tests, then tags v0.2.0 and pushes the tag
 ```
 
-The tag starts [`release.yml`](.github/workflows/release.yml), which builds and attaches to a GitHub Release:
+While CI is manual, start the release on the tag yourself: `gh workflow run release.yml --ref v0.2.0`. (Once the tag trigger is back, pushing the tag starts it.) [`release.yml`](.github/workflows/release.yml) builds and attaches to a GitHub Release:
 
 - **Android:** a release-signed APK, installed with `adb install -r` (no Play Store).
 - **macOS:** `Entercom.app`, ad-hoc signed and zipped. It is not notarized, so Gatekeeper wants right-click → Open (or Privacy & Security → Open Anyway), or `xattr -dr com.apple.quarantine Entercom.app`. Without a signing team it can't use the keychain, so loops can't be saved; use `make install-mac` for that.
 - **iOS:** no IPA (it can't be signed without a paid Apple account). The release notes explain building from source with `make install-ios`.
 
-The marketing version / `versionName` comes from the tag, the build number / `versionCode` from the workflow's run number. The notes carry a changelog of the commits since the last tag, grouped by prefix (`app:`, `core:`, `ble:` …). Run the workflow by hand (Actions → Release → Run workflow) for a dry run that builds everything and publishes nothing.
+The marketing version / `versionName` comes from the tag, the build number / `versionCode` from the workflow's run number. The notes carry a changelog of the commits since the last tag, grouped by prefix (`app:`, `core:`, `ble:` …). Run it on a branch instead of a tag for a dry run that builds everything and publishes nothing.
 
 Android release signing lives outside the repo: the keystore is `~/.entercom-release/entercom-release.jks` and its passwords are in `~/.entercom-release/entercom-release.env` on the maintainer's Mac. CI gets them from the `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets. Gradle reads them from the environment through [`scripts/android/release.init.gradle`](scripts/android/release.init.gradle), so no build file holds them. **Losing the keystore means future APKs can't update installed ones**: members would have to uninstall and reinstall.
 

@@ -35,7 +35,7 @@ if command -v gh >/dev/null; then
   ci="$(gh run list --workflow ci.yml --commit "$sha" --json conclusion,status --jq '.[0] | "\(.status) \(.conclusion)"' 2>/dev/null || true)"
   case "$ci" in
     "completed success") echo "CI passed on ${sha:0:7}" ;;
-    "") echo "warning: no CI run found for ${sha:0:7}" ;;
+    "") echo "note: no CI run for ${sha:0:7} (CI is manual for now; relying on the local tests)" ;;
     *) die "CI on ${sha:0:7} is '$ci'; wait for it or fix it" ;;
   esac
 fi
@@ -53,4 +53,8 @@ fi
 
 git tag -a "$tag" -m "Entercom $version"
 git push origin "$tag"
-echo "Pushed $tag. Watch the release: gh run watch \$(gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+echo "Pushed $tag."
+# The tag trigger is off while Actions billing is blocked (see release.yml);
+# start the release on the tag by hand.
+echo "Start the release:  gh workflow run release.yml --ref $tag"
+echo "Then watch it:      gh run watch \$(gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
