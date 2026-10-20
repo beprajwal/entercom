@@ -1,4 +1,5 @@
 @preconcurrency import AVFoundation
+import EntercomVoice
 import Foundation
 import Observation
 
