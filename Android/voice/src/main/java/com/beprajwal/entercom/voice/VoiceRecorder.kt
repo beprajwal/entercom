@@ -20,6 +20,7 @@ class VoiceRecorder(
     private val onClip:suspend(Long,List<ByteArray>)->Unit,
     private val onState:(TalkState)->Unit={},
     private val canRecord:()->Boolean={true},
+    private val onFeedback:(Earcon)->Unit={},
     ownerDispatcher:CoroutineDispatcher=Dispatchers.Main.immediate,
 ):AutoCloseable {
     private class Token(val epoch:Long,val id:Long,val temporary:Boolean) {
@@ -71,6 +72,8 @@ class VoiceRecorder(
         val mark=requireNotNull(mic.clip)
         setState(TalkState.Recording(token.epoch,mark.start))
         if(active!==token)return
+        onFeedback(Earcon.ListenOpen)
+        if(active!==token)return
         val remaining=(minOf(mic.ring.capFrames,MAX_SAMPLES.toLong())-(mic.ring.written-mark.start)).coerceAtLeast(0)
         val deadline=work.launch(start=CoroutineStart.LAZY) {
             delay(ceil(remaining*1000.0/InputRing.SAMPLE_RATE).toLong())
@@ -104,8 +107,10 @@ class VoiceRecorder(
         val samples=if(token.armed)mic.endClip(endFrame=cutoff) else null
         if(token.temporary)mic.releaseTemporaryCapture()
         if(closed||sequence!=token.id)return
-        if(samples==null||samples.size<MIN_SAMPLES){setState(TalkState.Idle);return}
+        if(samples==null||samples.size<MIN_SAMPLES){setState(TalkState.Idle);if(!closed&&sequence==token.id)onFeedback(Earcon.Error);return}
         setState(TalkState.Encoding(token.epoch))
+        if(closed||sequence!=token.id)return
+        onFeedback(Earcon.Roger)
         if(closed||sequence!=token.id)return
         val task=work.launch(start=CoroutineStart.LAZY) {
             try {
@@ -115,7 +120,10 @@ class VoiceRecorder(
                 check(packets.isNotEmpty()){"NO VOICE PACKETS"}
                 onClip(token.epoch,packets.map{it.copyOf()})
             }catch(_:CancellationException){/* User cancellation and stale loops are not microphone errors. */}
-            catch(error:Exception){if(!closed&&sequence==token.id)mutableError.value=error.message?:"VOICE ENCODE FAILED"}
+            catch(error:Exception){if(!closed&&sequence==token.id){
+                mutableError.value=error.message?:"VOICE ENCODE FAILED"
+                if(!closed&&sequence==token.id)onFeedback(Earcon.Error)
+            }}
             finally{if(!closed&&sequence==token.id){encoding=null;setState(TalkState.Idle)}}
         }
         encoding=task

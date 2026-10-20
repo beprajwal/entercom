@@ -15,10 +15,10 @@ class VoiceRecorderTest {
     private class Rig(val input:FakeStandbyInput,val mic:StandbyMic,val recorder:VoiceRecorder,val codec:Codec,val clips:MutableList<Pair<Long,List<ByteArray>>>) {
         fun close(){recorder.close();mic.close()}
     }
-    private fun TestScope.rig(standby:Boolean=true,capable:Boolean=true,permission:Boolean=true,immediate:Boolean=false,ring:InputRing=InputRing()):Rig {
+    private fun TestScope.rig(standby:Boolean=true,capable:Boolean=true,permission:Boolean=true,immediate:Boolean=false,ring:InputRing=InputRing(),feedback:(Earcon)->Unit={}):Rig {
         val input=FakeStandbyInput();val dispatcher=if(immediate)UnconfinedTestDispatcher(testScheduler) else StandardTestDispatcher(testScheduler)
         val mic=StandbyMic(input,ring,scope=this,ownerDispatcher=dispatcher);val codec=Codec();val clips=mutableListOf<Pair<Long,List<ByteArray>>>()
-        val recorder=VoiceRecorder(this,mic,codec,{VoiceCapability(true,capable,if(capable)null else "VOICE SEND UNSUPPORTED")},{epoch,packets->clips+=epoch to packets},canRecord={permission},ownerDispatcher=dispatcher)
+        val recorder=VoiceRecorder(this,mic,codec,{VoiceCapability(true,capable,if(capable)null else "VOICE SEND UNSUPPORTED")},{epoch,packets->clips+=epoch to packets},canRecord={permission},onFeedback=feedback,ownerDispatcher=dispatcher)
         if(standby){mic.setWanted(true);runCurrent()}
         return Rig(input,mic,recorder,codec,clips)
     }
@@ -132,6 +132,26 @@ class VoiceRecorderTest {
         r.recorder.close();runCurrent();assertTrue(cleaning.isCompleted)
         val waiting=async{r.recorder.awaitClosed()};runCurrent();assertFalse(waiting.isCompleted)
         release.complete(Unit);runCurrent();waiting.await();r.mic.close()
+    }
+
+    @Test fun feedbackOpensOnArmingRogersBeforeEncodingAndErrorsOnlyForDiscardedRelease()=runTest {
+        val cues=mutableListOf<Earcon>();val r=rig(ring=InputRing(preRollSeconds=0.0),feedback=cues::add)
+        val wait=CompletableDeferred<Unit>();r.codec.before={wait.await()}
+        r.recorder.start(1);assertEquals(listOf(Earcon.ListenOpen),cues)
+        r.mic.ring.append(FloatArray(4800));r.recorder.stopAndSend(1)
+        assertEquals(listOf(Earcon.ListenOpen,Earcon.Roger),cues);runCurrent();assertTrue(r.clips.isEmpty())
+        wait.complete(Unit);runCurrent();r.recorder.start(1);r.recorder.cancel()
+        assertEquals(listOf(Earcon.ListenOpen,Earcon.Roger,Earcon.ListenOpen),cues)
+        r.recorder.start(1);r.recorder.stopAndSend(1)
+        assertEquals(listOf(Earcon.ListenOpen,Earcon.Roger,Earcon.ListenOpen,Earcon.ListenOpen,Earcon.Error),cues);r.close()
+    }
+
+    @Test fun encodingFailureGetsOneErrorCueAndCancellationGetsNone()=runTest {
+        val cues=mutableListOf<Earcon>();val r=rig(ring=InputRing(preRollSeconds=0.0),feedback=cues::add)
+        r.codec.fail=true;r.recorder.start(1);r.mic.ring.append(FloatArray(4800));r.recorder.stopAndSend(1);runCurrent()
+        assertEquals(listOf(Earcon.ListenOpen,Earcon.Roger,Earcon.Error),cues)
+        r.recorder.start(1);r.recorder.cancel();runCurrent()
+        assertEquals(1,cues.count{it==Earcon.Error});r.close()
     }
 
 }
