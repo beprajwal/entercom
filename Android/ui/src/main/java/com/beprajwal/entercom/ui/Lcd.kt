@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 
 /** One line on the LCD glass; [urgent] lines are signal orange. */
 @Immutable
-data class LcdLine(val text: String, val urgent: Boolean = false)
+data class LcdLine(val text: String, val urgent: Boolean = false, val spokenText: String? = null)
 
 /** A [width] stroke drawn just inside the bounds (the 3 dp LCD bezel). */
 fun Modifier.insetBorder(color: Color, width: Dp): Modifier = drawWithContent {
@@ -97,6 +97,9 @@ fun LCDReadout(
             for (line in lines) {
                 RadioText(
                     line.text,
+                    modifier = if(line.urgent||line.spokenText!=null)Modifier.semantics {
+                        contentDescription=if(line.urgent)"Urgent, ${line.spokenText?:line.text}" else line.spokenText!!
+                    } else Modifier,
                     style = FieldRadioType.lcd,
                     color = if (line.urgent) c.lcdUrgent else c.lcdText,
                     maxLines = maxLinesEach,
