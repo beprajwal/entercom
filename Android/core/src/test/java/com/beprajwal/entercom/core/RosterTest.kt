@@ -118,6 +118,6 @@ class RosterTest {
     @Test
     fun constantsMatchIos() {
         assertEquals(300.0, Roster.MAX_AGE, 0.0)
-        assertEquals(10.0, Roster.PRESENCE_INTERVAL_SECONDS, 0.0)
+        assertEquals(10_000L, Messenger.PRESENCE_INTERVAL_MS)
     }
 }

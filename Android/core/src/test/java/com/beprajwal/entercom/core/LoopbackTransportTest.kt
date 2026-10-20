@@ -22,14 +22,14 @@ class LoopbackTransportTest {
     @Test
     fun linkUpNamesThePeerNodeWhenGiven() = runTest {
         val (a, b) = LoopbackTransport.pair(NodeId(1u), NodeId(2u))
-        val ea = EventRecorder(backgroundScope, a.events)
-        val eb = EventRecorder(backgroundScope, b.events)
+        val ea = EventRecorder(mesh(), a.events)
+        val eb = EventRecorder(mesh(), b.events)
         a.connect()
         assertTrue(until { peers(ea.events) == listOf(NodeId(2u)) })
         assertTrue(until { peers(eb.events) == listOf(NodeId(1u)) })
 
         val (c, _) = LoopbackTransport.pair()
-        val ec = EventRecorder(backgroundScope, c.events)
+        val ec = EventRecorder(mesh(), c.events)
         c.connect()
         assertTrue(until { peers(ec.events) == listOf(null) })
     }
@@ -37,7 +37,7 @@ class LoopbackTransportTest {
     @Test
     fun linkUpPrecedesFramesAndNothingFollowsLinkDown() = runTest {
         val (a, b) = LoopbackTransport.pair()
-        val eb = EventRecorder(backgroundScope, b.events)
+        val eb = EventRecorder(mesh(), b.events)
         a.connect()
         a.send(byteArrayOf(1), LinkId("loop-b"))
         a.disconnect()
@@ -59,8 +59,8 @@ class LoopbackTransportTest {
     @Test
     fun stopClosesThatEndAndDropsThePeersLink() = runTest {
         val (a, b) = LoopbackTransport.pair()
-        val ea = EventRecorder(backgroundScope, a.events)
-        val eb = EventRecorder(backgroundScope, b.events)
+        val ea = EventRecorder(mesh(), a.events)
+        val eb = EventRecorder(mesh(), b.events)
         a.connect()
         a.stop()
         testScheduler.runCurrent()
@@ -77,7 +77,7 @@ class LoopbackTransportTest {
     @Test
     fun sentFramesAndInjectedFrames() = runTest {
         val (a, b) = LoopbackTransport.pair()
-        val ea = EventRecorder(backgroundScope, a.events)
+        val ea = EventRecorder(mesh(), a.events)
         a.connect()
         a.send(byteArrayOf(7), LinkId("loop-b"))
         a.send(byteArrayOf(8), LinkId("loop-b"))

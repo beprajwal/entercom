@@ -81,11 +81,8 @@ class Roster(val localNode: NodeId) {
         /** Entries silent for longer than this are dropped by [sweep]. */
         const val MAX_AGE = 5.0 * 60
 
-        /** How often a node floods its presence. Moves to `Messenger` in A2. */
-        const val PRESENCE_INTERVAL_SECONDS = 10.0
-
         /** 1.5 × the presence interval: one presence may arrive late before a node counts as less than fresh. */
-        const val FRESH_AGE = 1.5 * PRESENCE_INTERVAL_SECONDS
+        const val FRESH_AGE = 1.5 * Messenger.PRESENCE_INTERVAL_MS / 1000.0
 
         /** Most members kept; beyond this the longest-silent entry is evicted. */
         const val MAX_ENTRIES = 64
