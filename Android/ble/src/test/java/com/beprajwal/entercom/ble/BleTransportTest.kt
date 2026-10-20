@@ -645,11 +645,29 @@ class BleTransportTest {
         val errors = mutableListOf<TransportError>()
         sending(ByteArray(188)) { errors += it }; sending(byteArrayOf(1)) { errors += it }
         radio.take(); transport.stop()
-        assertEquals(listOf("stopScan", "stopAdvertising", "removeService", "disconnect pending", "disconnect A"), radio.take())
+        assertEquals(listOf("stopScan", "stopAdvertising", "removeService", "disconnect pending", "disconnect A", "close"), radio.take())
         assertEquals(listOf(TransportError.STOPPED, TransportError.STOPPED), errors)
         assertTrue(transport.events.isClosedForReceive)
         listener.onChunkWritten("A", 0); transport.start(); sending(byteArrayOf(1)) { errors += it }
         assertEquals(TransportError.STOPPED, errors.last()); assertTrue(radio.take().isEmpty())
+    }
+
+    @Test fun powerCyclesKeepRadioAliveAndFinalStopClosesItOnce() {
+        started()
+        radio.take()
+        repeat(2) {
+            listener.onPowerChanged(false)
+            assertEquals(listOf("stopScan", "stopAdvertising", "removeService"), radio.take())
+            listener.onPowerChanged(true)
+            assertEquals(listOf("publishService", "startScan balanced"), radio.take())
+        }
+        transport.stop()
+        assertEquals(listOf("stopScan", "stopAdvertising", "removeService", "close"), radio.take())
+        assertTrue(executor.delayed.isEmpty())
+        transport.stop()
+        transport.start()
+        listener.onPowerChanged(true)
+        assertTrue(radio.take().isEmpty())
     }
 
     @Test fun oversizedSendIsRejectedBeforeStoppedState() {
@@ -680,6 +698,7 @@ class BleTransportTest {
             worker.join(1000)
         }
         assertTrue(t.events.isClosedForReceive)
+        assertEquals(listOf("stopScan", "stopAdvertising", "removeService", "close"), radio.take())
     }
 
     @Test fun sendOwnsInputAndImmediateCallbacksDoNotReenterPump() {
