@@ -227,6 +227,9 @@ final class AppModel {
     let standby = StandbyMic()
     /// This press is cut from the standby mic, not recorded.
     @ObservationIgnored private var standbyPress = false
+    /// This press began with the app in front (the plate), not from the
+    /// Lock Screen: see `sceneEnteredBackground()`.
+    @ObservationIgnored private var pttFromForeground = false
     let playback: PlaybackQueue
     /// The short UI sounds (Earcons board), muted by the Earcons toggle.
     let earcons = EarconPlayer()
@@ -288,6 +291,13 @@ final class AppModel {
             return true
         }
         output.onIdle = { [weak self] in self?.lockedApply(.playbackIdle) }
+        // The session is back after an interruption: standby can run again.
+        AudioSetup.onActivated = { [weak self] in
+            self?.standby.recover()
+            self?.lockedApply(.mic(self?.lockedMic ?? .off))
+        }
+        // Our own clips and presets are cut out of standby clips.
+        standby.isOwnAudioPlaying = handsFree.isOwnAudioPlaying
         LockedTalkHook.current = self
         watchHandsFreePhase()
     }
@@ -297,10 +307,18 @@ final class AppModel {
     var canTalk: Bool { !peers.isEmpty }
 
     /// Runs once; `.task` can fire again when the window reappears.
+    ///
+    /// The loop (and its radios, with the BLE managers that adopt restored
+    /// state) comes first: a headless relaunch by CoreBluetooth must not
+    /// wait on anything else. The mic permission is asked only in the
+    /// foreground; a background launch reads it without prompting, and the
+    /// next activation asks if it never was.
     func launch() async {
         guard !launched else { return }
         launched = true
-        microphoneDenied = !(await AudioSetup.requestMicrophone())
+        let headless = appIsInBackground
+        if headless { EntercomLog.lifecycle.notice("launch: headless (background)") }
+        microphoneDenied = AudioSetup.microphonePermission == false
         do {
             try AudioSetup.configureSession(mixWithOthers: mixMode)
         } catch {
@@ -309,6 +327,17 @@ final class AppModel {
         sessionReady = true
         syncHandsFree()
         await loadLoop()
+        if !headless { await askMicrophoneIfNeeded() }
+    }
+
+    /// Asks for the mic once, in the foreground, if it never was.
+    func askMicrophoneIfNeeded() async {
+        guard AudioSetup.microphonePermission == nil, !appIsInBackground else {
+            microphoneDenied = AudioSetup.microphonePermission == false
+            return
+        }
+        microphoneDenied = !(await AudioSetup.requestMicrophone())
+        syncStandby()
     }
 
     /// Re-reads permissions the user may have changed in Settings meanwhile.
@@ -441,6 +470,11 @@ final class AppModel {
         refreshPermissions()
         retryUnsavedLibrary()
         reloadSigningKeys()
+        // Launched headless, never asked: ask now that the rider is here.
+        if launched, AudioSetup.microphonePermission == nil { Task { await askMicrophoneIfNeeded() } }
+        // A standby stopped by a call whose `.ended` never came, or a
+        // start that failed: try again now.
+        syncStandby()
     }
 
     /// One engine per loop on air (rebuilt when the loop changes), labels =
@@ -461,9 +495,14 @@ final class AppModel {
 
     /// MIC STANDBY runs while a loop is on air and `standbyMode` holds (not
     /// before launch has set the category, nor with the mic denied).
+    ///
+    /// In the foreground a wanted standby that is stopped (failed start,
+    /// interruption without `.ended`) is retried.
     func syncStandby() {
-        let wanted = sessionReady && loop != nil && standbyMode && !microphoneDenied
-        standby.setWanted(wanted)
+        // Granted, not merely "not denied": an engine start must never be
+        // what prompts for the mic (it can't, from the background).
+        let wanted = sessionReady && loop != nil && standbyMode && AudioSetup.microphonePermission == true
+        standby.setWanted(wanted, retry: appIsActive)
         lockedApply(.mic(lockedMic))
     }
 
@@ -731,12 +770,16 @@ final class AppModel {
         earcons.play(.listenOpen)
         pttBeepAt = earcons.isPlaying ? beepAt : nil
         pttTrim = 0
+        pttFromForeground = appIsActive
         if standby.beginClip() {
             standbyPress = true
             armCap()
             return
         }
         standbyPress = false
+        // The recorder has the input: no standby retry may start a second
+        // engine under it until `pttUp`.
+        standby.pause(.ptt)
         Task {
             await handsFree.pauseForPTT()
             guard press == pttPress, case .recording = ptt else { return }
@@ -749,6 +792,7 @@ final class AppModel {
             } catch {
                 ptt = .idle
                 handsFree.resumeAfterPTT()
+                standby.resume(.ptt)
                 earcons.play(.error)
                 lockedApply(.talkDiscarded)
                 lockedApply(.refused(.micError, at: Date()))
@@ -765,6 +809,16 @@ final class AppModel {
             guard !Task.isCancelled else { return }
             self?.pttUp()
         }
+    }
+
+    /// The scene went to the background. A press from the plate is ended:
+    /// leaving the foreground swallows the touch-up, and nobody holds the
+    /// plate any more. A clip started from the Lock Screen (the app was
+    /// already in the background, standby cutting it) is left alone: it
+    /// ends with its own STOP tap or the 10 s cap.
+    func sceneEnteredBackground() {
+        guard case .recording = ptt, pttFromForeground else { return }
+        pttUp()
     }
 
     func pttUp() {
@@ -786,6 +840,7 @@ final class AppModel {
         }
         pttTrim = 0
         handsFree.resumeAfterPTT()
+        standby.resume(.ptt) // after the recorder stopped
         let seconds = Double(samples.count) / OpusCodec.sampleRate
         // No loop on air (it just ended): stop recording, send nothing.
         guard seconds >= VoiceRecorder.minSeconds, loop != nil else { return lockedApply(.talkDiscarded) }
@@ -807,11 +862,14 @@ final class AppModel {
                 let packets = try await Task.detached { try OpusCodec.encode(samples) }.value
                 let payload = try VoiceClip(packets: packets).encoded()
                 let result = try await messenger.broadcast(.voiceClip, payload: payload)
+                // Transport switched meanwhile: this send's bookkeeping is stale.
+                guard self.messenger === messenger else { return }
                 let label = String(format: "YOU · %.1f S CLIP", seconds)
                 log(label + Self.deliveryNote(result))
                 if result.delivered == 0 { earcons.play(.error) }
                 lockedApply(.clipSent(seconds: seconds, delivered: result.delivered, attempted: result.attempted, at: Date()))
             } catch {
+                guard self.messenger === messenger else { return }
                 log("YOU · CLIP NOT DELIVERED")
                 earcons.play(.error)
                 lockedApply(.clipSent(seconds: seconds, delivered: 0, attempted: 0, at: Date()))
