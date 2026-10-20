@@ -39,10 +39,10 @@ class SettingsController(scope:CoroutineScope,private val store:SettingsStore,pr
     }
     fun setAppearance(value:Appearance)=change{it.copy(appearance=value)}
     fun setEarcons(value:Boolean)=change{it.copy(earcons=value)}
-    fun setMicStandby(value:Boolean)=change{it.copy(micStandby=value)}
+    fun setMicStandby(value:Boolean,afterCommit:((OperatorPreferences)->Unit)?=null)=change(afterCommit=afterCommit){it.copy(micStandby=value)}
     fun setWakeWord(value:Boolean)=change{it.copy(wakeWord=value)}
     fun setEarbudVoice(value:Boolean)=change{it.copy(earbudVoice=value)}
-    private fun change(nameRevision:Long?=null,transform:(OperatorPreferences)->OperatorPreferences){
+    private fun change(nameRevision:Long?=null,afterCommit:((OperatorPreferences)->Unit)?=null,transform:(OperatorPreferences)->OperatorPreferences){
         if(closed)return
         work.launch{commands.withLock {
             if(closed)return@withLock
@@ -59,6 +59,9 @@ class SettingsController(scope:CoroutineScope,private val store:SettingsStore,pr
                 draftName=if(normalize)committed.displayName else mutable.value.draftName,
                 error=if(committed!=before)null else mutable.value.error)
             if(!closed&&isActive&&committed!=before)try{runtime.apply(committed)}
+            catch(cancelled:CancellationException){throw cancelled}
+            catch(error:Exception){if(!closed)mutable.value=mutable.value.copy(error="SETTINGS SAVED · ${error.message?:"COULDN'T APPLY SETTINGS"}")}
+            if(!closed&&isActive)try{afterCommit?.invoke(committed)}
             catch(cancelled:CancellationException){throw cancelled}
             catch(error:Exception){if(!closed)mutable.value=mutable.value.copy(error="SETTINGS SAVED · ${error.message?:"COULDN'T APPLY SETTINGS"}")}
         }}
