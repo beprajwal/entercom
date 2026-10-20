@@ -61,4 +61,18 @@ public enum BLERestoration {
         }
         return plan
     }
+
+    /// How long a connect may stay set up (pending, or connected but
+    /// mid-GATT) before the connection manager cancels it and frees its slot.
+    public static let connectTimeout: TimeInterval = 10
+
+    /// Connects in `started` (when each began) that are older than
+    /// `timeout` at `now`, in a stable order. A restored link stuck in the
+    /// handshake (or a connect the far phone never answers) otherwise holds
+    /// a slot of the cap forever.
+    public static func staleConnects<ID: Hashable & Comparable>(
+        _ started: [ID: TimeInterval], now: TimeInterval, timeout: TimeInterval = connectTimeout
+    ) -> [ID] {
+        started.filter { now - $0.value > timeout }.map(\.key).sorted()
+    }
 }
