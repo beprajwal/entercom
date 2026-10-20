@@ -46,7 +46,7 @@ The realme passed the three core device tests. Its Opus run passed five of six p
 
 From the repository root, use `make install-android ADB_CONNECT=<ip>:<port>` for the app. The helper builds and selects the APK only inside `Android/app`; it cannot accidentally install the component catalog. Select the catalog explicitly with `ANDROID_MODULE=catalog ANDROID_APP_ID=com.beprajwal.entercom.catalog`.
 
-The A3 debug join takes a full `entercom://join/…` URL. On Apple, open the loop's INVITE · SHOW CODE screen: its QR contains that URL, while COPY copies only the short pairing code. Use a QR reader to open/copy the full URL; Android's in-app QR and short-code join arrive in A4.
+The A3 debug join takes a full `entercom://join/…` URL. In the updated Mac/iPhone app, open the loop's INVITE · SHOW CODE screen and press COPY: it now copies the full URL. The QR contains the same URL and the grouped short code remains displayed. Older Apple builds copy only the short code, so update the app or read the QR. Android's in-app QR and short-code join arrive in A4.
 
 Capture the app's channels with:
 
