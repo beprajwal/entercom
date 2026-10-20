@@ -194,6 +194,9 @@ final class AppModel {
     @ObservationIgnored var controlState: ControlState?
     @ObservationIgnored var controlPressed: ControlState.Pressed?
     @ObservationIgnored let controlStore = ControlStateStore()
+    /// When a launch began in the background (a lock-screen intent or BLE
+    /// restoration): a key sent soon after waits briefly for a first link.
+    @ObservationIgnored var headlessLaunchAt: Date?
     /// The BLE radio of `transport` (BLE or AUTO), for `rescan()`.
     private(set) var bleRadio: BLETransport?
     private(set) var messenger: Messenger?
@@ -327,7 +330,10 @@ final class AppModel {
         guard !launched else { return }
         launched = true
         let headless = appIsInBackground
-        if headless { EntercomLog.lifecycle.notice("launch: headless (background)") }
+        if headless {
+            EntercomLog.lifecycle.notice("launch: headless (background)")
+            headlessLaunchAt = Date()
+        }
         microphoneDenied = AudioSetup.microphonePermission == false
         do {
             try AudioSetup.configureSession(mixWithOthers: mixMode)

@@ -46,19 +46,22 @@ struct TalkControlProvider: ControlValueProvider {
 /// C-2: one of the loop's keys (the urgent one unless the rider picks
 /// another): `exclamationmark.triangle` for an urgent key, `text.bubble`
 /// otherwise; its label; the loop's name, `SENT ✓1/3` briefly, NO LOOP.
+/// The key is sent by label: if it was edited away, the loop's urgent key
+/// stands in and the value says `REGROUP GONE`.
 @available(iOS 18, *)
 struct PresetControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         AppIntentControlConfiguration(kind: LockedControls.keyKind, provider: PresetControlProvider()) { value in
-            ControlWidgetButton(action: SendKeyIntent(keyIndex: value.index ?? 0)) {
+            ControlWidgetButton(action: SendKeyIntent(label: value.configured ?? "", fallback: true, activityKey: "")) {
                 Label {
-                    Text(value.label)
-                    Text(value.value)
+                    Text(value.display.label)
+                    Text(value.display.value)
                 } icon: {
-                    Image(systemName: value.urgent ? "exclamationmark.triangle" : "text.bubble")
+                    Image(systemName: value.display.urgent ? "exclamationmark.triangle" : "text.bubble")
                 }
             } actionLabel: { _ in
-                Label(value.label, systemImage: value.urgent ? "exclamationmark.triangle.fill" : "text.bubble.fill")
+                Label(value.display.label,
+                      systemImage: value.display.urgent ? "exclamationmark.triangle.fill" : "text.bubble.fill")
             }
             .tint(LockedPalette.orange)
         }
@@ -69,29 +72,24 @@ struct PresetControl: ControlWidget {
 
 @available(iOS 18, *)
 struct PresetControlValue: Sendable {
-    /// The key's index in the loop's six; nil with no loop.
-    var index: Int?
-    var label: String
-    var urgent: Bool
-    var value: String
+    /// The configured key's label; nil: the urgent key (unconfigured).
+    var configured: String?
+    var display: PresetDisplay
 }
 
 @available(iOS 18, *)
 struct PresetControlProvider: AppIntentControlValueProvider {
     /// C-3's gallery preview: HAZARD, SUNDAY RIDE.
     func previewValue(configuration: PresetControlConfiguration) -> PresetControlValue {
-        PresetControlValue(index: configuration.key?.id, label: configuration.key?.label ?? "HAZARD",
-                           urgent: configuration.key?.urgent ?? true, value: "SUNDAY RIDE")
+        let ref = configuration.key?.ref
+        return PresetControlValue(configured: ref?.label, display: PresetDisplay(
+            label: ref?.label ?? "HAZARD", urgent: ref?.urgent ?? true, value: "SUNDAY RIDE", pressed: false, sends: nil
+        ))
     }
 
     func currentValue(configuration: PresetControlConfiguration) async throws -> PresetControlValue {
-        let state = ControlStateStore().load()
-        guard let key = state.key(at: configuration.key?.id) else {
-            // NO LOOP: the configured key's label if we know it.
-            return PresetControlValue(index: configuration.key?.id, label: configuration.key?.label ?? "KEY",
-                                      urgent: configuration.key?.urgent ?? true, value: ControlState.noLoopValue)
-        }
-        let shown = state.keyValue(index: key.index, now: Date())
-        return PresetControlValue(index: key.index, label: key.label, urgent: key.urgent, value: shown.text)
+        let ref = configuration.key?.ref
+        return PresetControlValue(configured: ref?.label,
+                                  display: ControlStateStore().load().presetDisplay(ref, now: Date()))
     }
 }
