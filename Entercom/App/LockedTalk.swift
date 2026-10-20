@@ -46,8 +46,23 @@ enum LockedTalkHook {
 extension AppModel: LockedTalk {
     var onAirInfo: OnAirInfo? {
         guard let loop else { return nil }
-        return OnAirInfo(loopId: loop.loopId.hex, loopName: loop.name,
+        return OnAirInfo(activityKey: lockedActivityKey(for: loop), loopName: loop.name,
                          template: String(describing: loop.config.template.id).uppercased())
+    }
+
+    /// The activity key for `loop`: random, made once per loop on air, so
+    /// the loop ID never leaves the app in the activity's data.
+    func lockedActivityKey(for loop: Loop) -> String {
+        if let stored = Settings.lockedActivity, stored.loopHex == loop.loopId.hex { return stored.key }
+        let key = UUID().uuidString
+        Settings.lockedActivity = (key, loop.loopId.hex)
+        return key
+    }
+
+    /// The saved loop a running activity's key stands for (relaunch adoption).
+    func loopId(forActivityKey key: String) -> LoopID? {
+        guard let stored = Settings.lockedActivity, stored.key == key else { return nil }
+        return library.saved.first { $0.loop.loopId.hex == stored.loopHex }?.loop.loopId
     }
 
     var lockedContent: OnAirContent { locked.content }
@@ -118,6 +133,9 @@ extension AppModel: LockedTalk {
     /// A loop went on air (or was rebuilt for a new radio): a fresh card.
     func startLockedState(for loop: Loop) {
         locked = LockedTalkState()
+        // One key per loop, kept across relaunches (adoption); a new one
+        // when another loop goes on air.
+        _ = lockedActivityKey(for: loop)
         lockedApply(.onAir(radio: transportKind.label, keys: lockedKeys, at: Date()))
         lockedApply(.mic(lockedMic))
         lockedLink()

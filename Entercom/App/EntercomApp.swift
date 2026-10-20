@@ -76,10 +76,13 @@ struct RootView: View {
                 // The user may have just granted Bluetooth in Settings; a
                 // failed save is retried; the phone is unlocked now.
                 model.sceneBecameActive()
-            } else {
-                // Leaving the foreground can swallow the touch-up; don't
-                // keep recording with nobody holding the plate.
-                model.pttUp()
+            } else if phase == .background {
+                // Leaving the foreground can swallow the plate's touch-up:
+                // a press begun in the foreground ends here. A clip begun
+                // from the Lock Screen keeps running to its own STOP or
+                // the 10 s cap. `.inactive` (Control Center, a banner)
+                // ends nothing: the press may continue, the cap bounds it.
+                model.sceneEnteredBackground()
             }
             // Background: MPC sleeps, traffic on BLE (M4 locked spec §6).
             model.scenePhaseChanged(to: phase)
