@@ -1,22 +1,28 @@
 import Foundation
+import os
 
 // What a lock-screen tap does (M4 locked spec §4.1): the card's buttons and
 // the Controls run App Intents in the app's process; each intent's
 // `perform()` hops to the main actor and calls the router, which finds the
 // app through `LockedTalkActions`. The intents themselves are thin (they
 // live in the app and the widget extension, which both need the types);
-// the routing is here so tests can drive it with a fake.
+// the decisions are here so tests can drive them with a fake.
 
 /// What a TALK tap or a key did.
 public enum LockedTalkOutcome: Equatable, Sendable {
     case talking
     case sending
     case sent
-    /// Asked for the state it is already in (a toggle set to its value).
+    /// Asked for the state it is already in (a stale STOP after the cap, a
+    /// second TALK), a STOP right after the start, or a repeated key.
     case unchanged
     /// The mic can't start from here (standby off, locked): LA-9.
     case needsUnlock
+    /// The mic should have started but didn't (the plate's recorder failed).
+    case micUnavailable
     case noLoop
+    /// The tap came from a card for another loop (or an earlier activity).
+    case wrongLoop
     /// The loop couldn't be read yet (keychain still locked after a reboot).
     case loopNotReady
     case noRiders
@@ -38,9 +44,13 @@ public protocol LockedTalkActions: AnyObject {
     /// Finishes a launch the intent caused (a background launch has no
     /// scene to start it) and waits until the loop store has been read.
     func prepareForIntent() async -> LockedReadiness
-    /// A clip is being cut.
-    var isTalking: Bool { get }
-    /// TALK: idle → start a clip; talking → stop and send it.
+    /// The loop on air's card key (`OnAirInfo.activityKey`); nil: no loop.
+    var activityKey: String? { get }
+    /// The loop's six keys, in order.
+    var loopKeys: [LockedKey] { get }
+    /// Since when a clip is being cut; nil: not talking.
+    var talkSince: Date? { get }
+    /// Starts a clip when idle, stops and sends it when talking.
     func tapTalk() -> LockedTalkOutcome
     /// A preset key by its index in the loop's six; returns once the
     /// broadcast is done, so the process stays up for the BLE send.
@@ -56,30 +66,55 @@ public protocol LockedTalkActions: AnyObject {
 public enum LockedIntentRouter {
     /// Set by the app at launch.
     public static weak var actions: (any LockedTalkActions)?
+    /// The clock (tests set it).
+    public static var now: () -> Date = { Date() }
+    /// A STOP this soon after the start is a double tap, not a stop.
+    public static let stopGrace: TimeInterval = 0.3
+    /// The same key again this soon is a repeat tap.
+    public static let keyDebounce: TimeInterval = 0.5
 
-    /// The card's TALK / STOP.
-    public static func talk() async -> LockedTalkOutcome {
-        switch await ready() {
-        case .refused(let outcome): outcome
-        case .ready(let app): app.tapTalk()
+    private static let logger = Logger(subsystem: "com.beprajwal.entercom", category: "locked")
+    private static var lastKeyAt: [String: Date] = [:]
+
+    /// TALK (`on`) / STOP (`!on`) from the card, and the TALK control.
+    /// Never a blind toggle: a STOP that arrives after the cap already sent
+    /// the clip, or a second TALK, is `.unchanged`.
+    /// - Parameter activityKey: the card's key; nil from a control.
+    public static func setTalking(_ on: Bool, activityKey: String? = nil) async -> LockedTalkOutcome {
+        switch await ready(activityKey: activityKey) {
+        case .refused(let outcome):
+            return outcome
+        case .ready(let app):
+            let talking = app.talkSince != nil
+            guard talking != on else { return .unchanged }
+            if !on, let since = app.talkSince, now().timeIntervalSince(since) < stopGrace { return .unchanged }
+            return app.tapTalk()
         }
     }
 
-    /// The TALK control: `on` is the value the toggle asks for.
-    public static func setTalking(_ on: Bool) async -> LockedTalkOutcome {
-        switch await ready() {
-        case .refused(let outcome): outcome
-        case .ready(let app): app.isTalking == on ? .unchanged : app.tapTalk()
+    /// A key from the card (by its label: a key edit or another loop never
+    /// sends a different key) or the SEND A KEY control (which may fall
+    /// back to the loop's urgent key when its key is gone).
+    public static func sendKey(label: String?, fallback: Bool, activityKey: String? = nil) async -> LockedTalkOutcome {
+        switch await ready(activityKey: activityKey) {
+        case .refused(let outcome):
+            return outcome
+        case .ready(let app):
+            let key: LockedKey
+            switch LockedKeyChoice.resolve(label: label, in: app.loopKeys, fallback: fallback) {
+            case .none: return .noSuchKey
+            case .exact(let exact): key = exact
+            case .fellBack(_, let urgent): key = urgent
+            }
+            let at = now()
+            if let last = lastKeyAt[key.label], at.timeIntervalSince(last) < keyDebounce { return .unchanged }
+            lastKeyAt[key.label] = at
+            return await app.sendKey(key.index)
         }
     }
 
-    /// A key on the card or the PRESET control.
-    public static func sendKey(_ index: Int) async -> LockedTalkOutcome {
-        switch await ready() {
-        case .refused(let outcome): outcome
-        case .ready(let app): await app.sendKey(index)
-        }
-    }
+    /// Forgets the debounce (tests).
+    public static func resetForTesting() { lastKeyAt = [:] }
 
     // MARK: -
 
@@ -88,10 +123,19 @@ public enum LockedIntentRouter {
         case refused(LockedTalkOutcome)
     }
 
-    private static func ready() async -> Gate {
-        guard let app = actions else { return .refused(.noLoop) }
+    private static func ready(activityKey: String?) async -> Gate {
+        guard let app = actions else {
+            // A control's intent ran outside the app's process, or before
+            // the app registered: nothing can be sent from here.
+            logger.error("locked intent: no app to act (actions not set in this process)")
+            return .refused(.noLoop)
+        }
         switch await app.prepareForIntent() {
         case .ready:
+            if let activityKey, !activityKey.isEmpty, activityKey != app.activityKey {
+                logger.notice("locked intent: from another loop's card, refused")
+                return .refused(.wrongLoop)
+            }
             app.lockedIntentWillAct()
             return .ready(app)
         case .noLoop:

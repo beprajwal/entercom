@@ -130,12 +130,16 @@ public enum LockedCardText {
         content.endedBy == nil ? "YOU LEFT \(loopName)" : "\(loopName) HAS ENDED"
     }
 
-    /// LA-11's LCD line: `ENDED BY DAWA · 14:02` / `YOU LEFT · 14:02`;
-    /// the island adds `· KEY DELETED` / `· LOOP SAVED`.
+    /// Where a loop you left went (copy awaiting the user's confirmation:
+    /// change it here only).
+    public static let leftNote = "IN PAST LOOPS"
+
+    /// LA-11's LCD line: `ENDED BY DAWA · 14:02` (the island adds
+    /// `· KEY DELETED`) / `YOU LEFT · 14:02 · IN PAST LOOPS` (both).
     public static func endedLine(_ content: OnAirContent, island: Bool = false) -> String {
         let at = content.endedAt.map { " · " + stamp($0) } ?? ""
         if let by = content.endedBy { return "ENDED BY \(by)" + at + (island ? " · KEY DELETED" : "") }
-        return "YOU LEFT" + at + (island ? " · LOOP SAVED" : "")
+        return "YOU LEFT" + at + " · " + leftNote
     }
 
     public static let cardClears = "CARD CLEARS IN 10 MIN"

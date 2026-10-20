@@ -6,14 +6,25 @@ import Testing
 /// state, card renewal, update coalescing, alerts and the card's words.
 @MainActor
 @Suite(.serialized) struct LockedIntentRouterTests {
+    static let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
     /// Records what the router asked of the app.
     final class FakeApp: LockedTalkActions {
         var readiness: LockedReadiness = .ready
-        var isTalking = false
-        var keys = ["STOPPING", "HAZARD"]
+        var activityKey: String? = "CARD-A"
+        var loopKeys = [
+            LockedKey(index: 0, label: "STOPPING", urgent: false),
+            LockedKey(index: 1, label: "HAZARD", urgent: true),
+            LockedKey(index: 2, label: "REGROUP", urgent: false),
+        ]
+        var talkSince: Date?
         var calls: [String] = []
         var canTalk = true
         var micLive = true
+        /// The test's clock (the router reads it too).
+        var time = LockedIntentRouterTests.t0
+
+        func advance(_ seconds: TimeInterval) { time = time.addingTimeInterval(seconds) }
 
         func prepareForIntent() async -> LockedReadiness {
             calls.append("prepare")
@@ -22,19 +33,18 @@ import Testing
 
         func tapTalk() -> LockedTalkOutcome {
             calls.append("tap")
-            if isTalking {
-                isTalking = false
+            if talkSince != nil {
+                talkSince = nil
                 return .sending
             }
             guard canTalk else { return .noRiders }
             guard micLive else { return .needsUnlock }
-            isTalking = true
+            talkSince = time
             return .talking
         }
 
         func sendKey(_ index: Int) async -> LockedTalkOutcome {
             calls.append("key \(index)")
-            guard keys.indices.contains(index) else { return .noSuchKey }
             return canTalk ? .sent : .noRiders
         }
 
@@ -42,55 +52,127 @@ import Testing
         func noteLoopNotReady() { calls.append("notReady") }
     }
 
+    /// Runs `body` with a fake app whose clock the router reads.
     func withApp(_ body: (FakeApp) async -> Void) async {
         let app = FakeApp()
         LockedIntentRouter.actions = app
+        LockedIntentRouter.now = { app.time }
+        LockedIntentRouter.resetForTesting()
         await body(app)
         LockedIntentRouter.actions = nil
+        LockedIntentRouter.now = { Date() }
+        LockedIntentRouter.resetForTesting()
     }
 
-    @Test func talkTogglesThroughTheApp() async {
+    @Test func talkStartsAndStopStops() async {
         await withApp { app in
-            #expect(await LockedIntentRouter.talk() == .talking)
-            #expect(await LockedIntentRouter.talk() == .sending)
-            #expect(app.calls == ["prepare", "rearm", "tap", "prepare", "rearm", "tap"])
+            #expect(await LockedIntentRouter.setTalking(true, activityKey: "CARD-A") == .talking)
+            app.advance(2)
+            #expect(await LockedIntentRouter.setTalking(false, activityKey: "CARD-A") == .sending)
+            #expect(app.calls.filter { $0 == "tap" }.count == 2)
         }
     }
 
-    @Test func theToggleOnlyActsWhenTheValueChanges() async {
+    @Test func aStaleStopAfterTheCapStartsNothing() async {
         await withApp { app in
-            #expect(await LockedIntentRouter.setTalking(false) == .unchanged)
             #expect(await LockedIntentRouter.setTalking(true) == .talking)
+            // The cap sent the clip; the card's STOP arrives late.
+            app.talkSince = nil
+            app.advance(11)
+            #expect(await LockedIntentRouter.setTalking(false) == .unchanged)
+            #expect(app.talkSince == nil)
+            #expect(app.calls.filter { $0 == "tap" }.count == 1)
+        }
+    }
+
+    @Test func aDoubleTalkSendsNothing() async {
+        await withApp { app in
+            #expect(await LockedIntentRouter.setTalking(true) == .talking)
+            app.advance(0.1)
             #expect(await LockedIntentRouter.setTalking(true) == .unchanged)
+            #expect(app.talkSince != nil)
+        }
+    }
+
+    @Test func aStopWithinThreeHundredMillisecondsIsIgnored() async {
+        await withApp { app in
+            #expect(await LockedIntentRouter.setTalking(true) == .talking)
+            app.advance(0.2)
+            #expect(await LockedIntentRouter.setTalking(false) == .unchanged)
+            #expect(app.talkSince != nil)
+            app.advance(0.2)
             #expect(await LockedIntentRouter.setTalking(false) == .sending)
-            #expect(app.calls.filter { $0 == "tap" }.count == 2)
         }
     }
 
     @Test func talkWithTheMicDownNeedsAnUnlock() async {
         await withApp { app in
             app.micLive = false
-            #expect(await LockedIntentRouter.talk() == .needsUnlock)
-            #expect(!app.isTalking)
+            #expect(await LockedIntentRouter.setTalking(true) == .needsUnlock)
+            #expect(app.talkSince == nil)
         }
     }
 
-    @Test func keysMapByIndexAndRefuseUnknownOnes() async {
+    @Test func anotherCardsTapIsRefused() async {
         await withApp { app in
-            #expect(await LockedIntentRouter.sendKey(1) == .sent)
-            #expect(await LockedIntentRouter.sendKey(7) == .noSuchKey)
+            #expect(await LockedIntentRouter.setTalking(true, activityKey: "CARD-OLD") == .wrongLoop)
+            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: false, activityKey: "CARD-OLD") == .wrongLoop)
+            #expect(!app.calls.contains("tap") && !app.calls.contains { $0.hasPrefix("key") })
+            // A control passes no key.
+            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: true) == .sent)
+        }
+    }
+
+    @Test func keysAreSentByLabelNotIndex() async {
+        await withApp { app in
+            #expect(await LockedIntentRouter.sendKey(label: "REGROUP", fallback: false) == .sent)
+            #expect(app.calls.last == "key 2")
+            // The keys were edited: REGROUP moved to index 0.
+            app.loopKeys = [LockedKey(index: 0, label: "REGROUP", urgent: false),
+                            LockedKey(index: 1, label: "HAZARD", urgent: true)]
+            LockedIntentRouter.resetForTesting()
+            #expect(await LockedIntentRouter.sendKey(label: "REGROUP", fallback: false) == .sent)
+            #expect(app.calls.last == "key 0")
+        }
+    }
+
+    @Test func aGoneKeyOnTheCardIsRefusedOnTheControlFallsBack() async {
+        await withApp { app in
+            #expect(await LockedIntentRouter.sendKey(label: "PUNCTURE", fallback: false) == .noSuchKey)
+            #expect(!app.calls.contains { $0.hasPrefix("key") })
+            #expect(await LockedIntentRouter.sendKey(label: "PUNCTURE", fallback: true) == .sent)
+            #expect(app.calls.last == "key 1") // the urgent key
+            LockedIntentRouter.resetForTesting()
+            #expect(await LockedIntentRouter.sendKey(label: nil, fallback: true) == .sent)
+            #expect(app.calls.last == "key 1") // unconfigured: the urgent key
+        }
+    }
+
+    @Test func aRepeatedKeyIsDebounced() async {
+        await withApp { app in
+            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: false) == .sent)
+            app.advance(0.2)
+            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: false) == .unchanged)
+            // Another key isn't held up.
+            #expect(await LockedIntentRouter.sendKey(label: "STOPPING", fallback: false) == .sent)
+            app.advance(0.4)
+            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: false) == .sent)
+            #expect(app.calls.filter { $0 == "key 1" }.count == 2)
+        }
+    }
+
+    @Test func noRidersComesBackFromTheApp() async {
+        await withApp { app in
             app.canTalk = false
-            #expect(await LockedIntentRouter.sendKey(0) == .noRiders)
-            #expect(app.calls.contains("key 1") && app.calls.contains("key 7"))
+            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: false) == .noRiders)
         }
     }
 
     @Test func everythingRefusesWithNoLoop() async {
         await withApp { app in
             app.readiness = .noLoop
-            #expect(await LockedIntentRouter.talk() == .noLoop)
             #expect(await LockedIntentRouter.setTalking(true) == .noLoop)
-            #expect(await LockedIntentRouter.sendKey(0) == .noLoop)
+            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: true) == .noLoop)
             #expect(!app.calls.contains("tap") && !app.calls.contains("rearm"))
         }
     }
@@ -98,14 +180,14 @@ import Testing
     @Test func anUnreadableLoopIsReportedOnce() async {
         await withApp { app in
             app.readiness = .notReady
-            #expect(await LockedIntentRouter.sendKey(0) == .loopNotReady)
+            #expect(await LockedIntentRouter.sendKey(label: "HAZARD", fallback: false) == .loopNotReady)
             #expect(app.calls == ["prepare", "notReady"])
         }
     }
 
     @Test func noAppMeansNoLoop() async {
         LockedIntentRouter.actions = nil
-        #expect(await LockedIntentRouter.talk() == .noLoop)
+        #expect(await LockedIntentRouter.setTalking(true) == .noLoop)
     }
 }
 
@@ -133,25 +215,49 @@ import Testing
         #expect(ControlState(loopName: "SUNDAY RIDE").talkValue == "SUNDAY RIDE")
     }
 
-    @Test func thePresetControlDefaultsToTheUrgentKey() {
+    @Test func thePresetControlResolvesByLabel() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
         let state = ControlState(loopName: "SUNDAY RIDE", keys: Self.keys)
-        #expect(state.key(at: nil)?.label == "HAZARD")
-        #expect(state.key(at: 2)?.label == "REGROUP")
-        // A configured index the loop doesn't have: the default.
-        #expect(state.key(at: 9)?.label == "HAZARD")
+        // Unconfigured: the urgent key, as designed.
+        var d = state.presetDisplay(nil, now: now)
+        #expect(d.label == "HAZARD" && d.value == "SUNDAY RIDE" && d.sends?.index == 1)
+        d = state.presetDisplay(PresetKeyRef(label: "REGROUP", urgent: false), now: now)
+        #expect(d.label == "REGROUP" && d.sends?.index == 2 && !d.urgent)
+        // Its key was edited away: the urgent key stands in, and says so.
+        d = state.presetDisplay(PresetKeyRef(label: "PUNCTURE", urgent: false), now: now)
+        #expect(d.label == "HAZARD" && d.value == "PUNCTURE GONE" && d.sends?.index == 1)
+        // No loop: nothing to send.
+        d = ControlState.noLoop.presetDisplay(PresetKeyRef(label: "REGROUP", urgent: false), now: now)
+        #expect(d.label == "REGROUP" && d.value == "NO LOOP" && d.sends == nil)
         let calm = Self.keys.map { LockedKey(index: $0.index, label: $0.label, urgent: false) }
         #expect(ControlState.defaultKey(calm)?.label == "STOPPING")
-        #expect(ControlState.noLoop.key(at: nil) == nil)
     }
 
     @Test func aPressedKeyShowsItsResultBriefly() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         var state = ControlState(loopName: "SUNDAY RIDE", keys: Self.keys)
         state.pressed = .init(index: 2, value: "SENT ✓1/3", until: now.addingTimeInterval(ControlState.pressedFor))
-        #expect(state.keyValue(index: 2, now: now) == ("SENT ✓1/3", true))
-        #expect(state.keyValue(index: 1, now: now) == ("SUNDAY RIDE", false))
-        #expect(state.keyValue(index: 2, now: now.addingTimeInterval(4)) == ("SUNDAY RIDE", false))
-        #expect(ControlState.noLoop.keyValue(index: 0, now: now) == ("NO LOOP", false))
+        let regroup = PresetKeyRef(label: "REGROUP", urgent: false)
+        #expect(state.presetDisplay(regroup, now: now).value == "SENT ✓1/3")
+        #expect(state.presetDisplay(regroup, now: now).pressed)
+        #expect(state.presetDisplay(nil, now: now).value == "SUNDAY RIDE")
+        #expect(state.presetDisplay(regroup, now: now.addingTimeInterval(4)).value == "SUNDAY RIDE")
+    }
+
+    @Test func keyChoices() {
+        #expect(LockedKeyChoice.resolve(label: "REGROUP", in: Self.keys, fallback: false) == .exact(Self.keys[2]))
+        #expect(LockedKeyChoice.resolve(label: "GONE", in: Self.keys, fallback: false) == .none)
+        #expect(LockedKeyChoice.resolve(label: "GONE", in: Self.keys, fallback: true) == .fellBack(from: "GONE", to: Self.keys[1]))
+        #expect(LockedKeyChoice.resolve(label: "", in: Self.keys, fallback: false) == .exact(Self.keys[1]))
+        #expect(LockedKeyChoice.resolve(label: "GONE", in: [], fallback: true) == .none)
+    }
+
+    @Test func keyRefsKeepLabelAndUrgencyInTheirID() {
+        let ref = PresetKeyRef(label: "HAZARD · 2", urgent: true)
+        #expect(ref.id == "U:HAZARD · 2")
+        #expect(PresetKeyRef(id: ref.id) == ref)
+        #expect(PresetKeyRef(id: "N:OK") == PresetKeyRef(label: "OK", urgent: false))
+        #expect(PresetKeyRef(id: "3") == nil && PresetKeyRef(id: "X:OK") == nil && PresetKeyRef(id: "U:") == nil)
     }
 
     @Test func sentValuesFromTheCardLine() {
@@ -264,13 +370,66 @@ import Testing
         #expect(LockedCardText.endedLine(s.content, island: true) == "ENDED BY DAWA · \(at) · KEY DELETED")
         left.apply(.ended(by: nil, at: Self.t0))
         #expect(LockedCardText.endedTitle(loopName: "SUNDAY RIDE", content: left.content) == "YOU LEFT SUNDAY RIDE")
-        #expect(LockedCardText.endedLine(left.content) == "YOU LEFT · \(at)")
-        #expect(LockedCardText.endedLine(left.content, island: true) == "YOU LEFT · \(at) · LOOP SAVED")
+        #expect(LockedCardText.endedLine(left.content) == "YOU LEFT · \(at) · IN PAST LOOPS")
+        #expect(LockedCardText.endedLine(left.content, island: true) == "YOU LEFT · \(at) · IN PAST LOOPS")
     }
 
     @Test func islandShortWords() {
         #expect(LockedCardText.islandCallSign("MARA") == "MARA")
         #expect(LockedCardText.islandCallSign("PRAJWAL") == "RX")
         #expect(LockedCardText.islandUrgentKey("HAZARD") == "HAZ")
+    }
+}
+
+@MainActor
+@Suite struct CoalescingFeedTests {
+    /// A feed on a clock the test moves; its sleeps only yield.
+    @MainActor
+    final class Rig {
+        var now = Date(timeIntervalSince1970: 1_800_000_000)
+        var delivered: [String] = []
+        lazy var feed = CoalescingFeed<String>(now: { [unowned self] in self.now }, sleep: { _ in await Task.yield() }) {
+            [unowned self] in self.delivered.append($0)
+        }
+
+        func settle() async { for _ in 0..<20 { await Task.yield() } }
+    }
+
+    @Test func aBurstBecomesOneDeliveryOfTheLatest() async {
+        let rig = Rig()
+        rig.feed.submit("A")
+        rig.feed.submit("B")
+        rig.feed.submit("C")
+        #expect(rig.delivered == ["A"] && rig.feed.isPending)
+        await rig.settle()
+        #expect(rig.delivered == ["A", "C"] && !rig.feed.isPending)
+    }
+
+    @Test func aResetNeverLeavesTheNextLoopStuck() async {
+        let rig = Rig()
+        rig.feed.submit("old 1")
+        rig.feed.submit("old 2") // pending
+        rig.feed.reset() // a new loop goes on air
+        #expect(!rig.feed.isPending)
+        rig.feed.submit("new 1")
+        rig.feed.submit("new 2")
+        await rig.settle()
+        // The old pending value never shows; the new loop's updates flow.
+        #expect(rig.delivered == ["old 1", "new 1", "new 2"])
+        rig.now = rig.now.addingTimeInterval(1)
+        rig.feed.submit("new 3")
+        #expect(rig.delivered.last == "new 3")
+    }
+
+    @Test func anImmediateSendDropsAnOlderPendingOneCleanly() async {
+        let rig = Rig()
+        rig.feed.submit("A")
+        rig.feed.submit("B") // pending
+        rig.now = rig.now.addingTimeInterval(1)
+        rig.feed.submit("C") // interval passed: sent now
+        rig.feed.submit("D") // pending again
+        await rig.settle()
+        #expect(rig.delivered == ["A", "C", "D"])
+        #expect(!rig.feed.isPending)
     }
 }
