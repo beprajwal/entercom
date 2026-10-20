@@ -28,8 +28,8 @@ fun JoinLoopScreen(input: String, phase: JoinPhase, cameraEnabled: Boolean, onIn
             PlateButton("JOIN",onConfirm,Modifier.testTag("join-confirm"),variant=PlateVariant.Primary)
             PlateButton("CANCEL",onCancel,Modifier.testTag("join-cancel"))
         }) {
-            LCDReadout(phase.preview.confirmPrompt)
-            SectionLabel("KEYS FOR THIS LOOP")
+            LCDReadout(listOf(LcdLine(phase.preview.confirmPrompt)),maxLinesEach=Int.MAX_VALUE)
+            RadioText("KEYS FOR THIS LOOP",Modifier.fillMaxWidth(),style=FieldRadioType.section,color=FieldRadio.colors.ink,minScale=0.6f)
             KeyPreviewGrid(phase.preview.keyLabels.map {KeyLabel(it,it==phase.preview.urgentLabel)}, Modifier.semantics {contentDescription="Urgent key: ${phase.preview.urgentLabel}"})
         }
         return
