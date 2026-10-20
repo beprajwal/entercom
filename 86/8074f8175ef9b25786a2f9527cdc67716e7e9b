@@ -1,0 +1,27 @@
+Android/app/src/main/java/com/beprajwal/entercom/CallSignStore.kt
+  s_71473cd8bef31b::t_2db6eef5e07c7e 1-43
+Android/app/src/main/java/com/beprajwal/entercom/Strings.kt
+  s_71473cd8bef31b::t_6f036506aac6a0 1-65
+Android/app/src/test/java/com/beprajwal/entercom/settings/CallSignTest.kt
+  s_71473cd8bef31b::t_1ec9c816bc3b04 1-91
+Android/app/src/test/java/com/beprajwal/entercom/settings/CopyParityTest.kt
+  s_71473cd8bef31b::t_7b3d27423bd7e8 1-102
+Android/app/src/test/resources/copy-parity.json
+  s_71473cd8bef31b::t_f7cb4f34bba168 1-352
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "868074f8175ef9b25786a2f9527cdc67716e7e9b",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
