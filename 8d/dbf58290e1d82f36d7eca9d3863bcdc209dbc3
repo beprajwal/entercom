@@ -1,0 +1,81 @@
+Android/app/build.gradle.kts
+  s_71473cd8bef31b::t_e6887e0fabc876 64-65
+Android/app/src/androidTest/java/com/beprajwal/entercom/notification/BackgroundSurfaceDeviceTest.kt
+  s_71473cd8bef31b::t_fafa1f5dfd8365 1-31
+Android/app/src/androidTest/java/com/beprajwal/entercom/notification/NotificationRenderDeviceTest.kt
+  s_71473cd8bef31b::t_bf8003bc67cc56 1-43
+Android/app/src/main/AndroidManifest.xml
+  s_71473cd8bef31b::t_61157bddb45988 8-9,23-25,57-68
+Android/app/src/main/java/com/beprajwal/entercom/notification/NotificationActions.kt
+  s_71473cd8bef31b::t_f77b7cf6e1703e 1-56
+Android/app/src/main/java/com/beprajwal/entercom/notification/NotificationModel.kt
+  s_71473cd8bef31b::t_a73e95dafec711 1-57
+Android/app/src/main/java/com/beprajwal/entercom/notification/NotificationPublisher.kt
+  s_71473cd8bef31b::t_7ba167723b7b40 1-42
+Android/app/src/main/java/com/beprajwal/entercom/notification/OnAirNotification.kt
+  s_71473cd8bef31b::t_9cf23bc7501b68 1-108
+Android/app/src/main/java/com/beprajwal/entercom/tiles/AddTalkTile.kt
+  s_71473cd8bef31b::t_b3bd768d27ac6b 1-46
+Android/app/src/main/java/com/beprajwal/entercom/tiles/TalkTileService.kt
+  s_71473cd8bef31b::t_74a6f589fe827f 1-82
+Android/app/src/main/java/com/beprajwal/entercom/tiles/TileModel.kt
+  s_71473cd8bef31b::t_00a1c58f8728ae 1-40
+Android/app/src/main/java/com/beprajwal/entercom/tiles/UrgentTileService.kt
+  s_71473cd8bef31b::t_235534a1ff4086 1-2
+Android/app/src/main/res/drawable/ic_talk_tile.xml
+  s_71473cd8bef31b::t_46db339502ccbf 1-3
+Android/app/src/main/res/drawable/ic_urgent_tile.xml
+  s_71473cd8bef31b::t_c3ea56bfdacfcf 1-3
+Android/app/src/main/res/drawable/notification_lcd.xml
+  s_71473cd8bef31b::t_d16c878f82089e 1-4
+Android/app/src/main/res/drawable/notification_plate.xml
+  s_71473cd8bef31b::t_7751d1d7c30af6 1-3
+Android/app/src/main/res/layout/on_air_notification_big.xml
+  s_71473cd8bef31b::t_a6ced97ba475a6 1-16
+Android/app/src/main/res/layout/on_air_notification_small.xml
+  s_71473cd8bef31b::t_5aab9d83b9509e 1-9
+Android/app/src/main/res/values-night/notification_colors.xml
+  s_71473cd8bef31b::t_3abcdc5ab54aea 1-10
+Android/app/src/main/res/values/notification_colors.xml
+  s_71473cd8bef31b::t_b9f2a85e1ce69e 1-10
+Android/app/src/main/res/values/notification_strings.xml
+  s_71473cd8bef31b::t_f3aa7f2e41ebd5 1-3
+Android/app/src/main/res/values/tile_strings.xml
+  s_71473cd8bef31b::t_7b7add4deca08a 1-4
+Android/app/src/test/java/com/beprajwal/entercom/notification/CompactFontFitTest.kt
+  s_71473cd8bef31b::t_8031991ed90da0 1-15
+Android/app/src/test/java/com/beprajwal/entercom/notification/NotificationActionsTest.kt
+  s_71473cd8bef31b::t_b51940d1036090 1-41
+Android/app/src/test/java/com/beprajwal/entercom/notification/NotificationModelTest.kt
+  s_71473cd8bef31b::t_a72f9cd256a37d 1-68
+Android/app/src/test/java/com/beprajwal/entercom/notification/NotificationPublisherTest.kt
+  s_71473cd8bef31b::t_4a8ac0166211dc 1-32
+Android/app/src/test/java/com/beprajwal/entercom/notification/OnAirNotificationTest.kt
+  s_71473cd8bef31b::t_cb3283c64dd066 1-125
+Android/app/src/test/java/com/beprajwal/entercom/tiles/AddTalkTileTest.kt
+  s_71473cd8bef31b::t_f9f8c358046a77 1-44
+Android/app/src/test/java/com/beprajwal/entercom/tiles/TalkTileServiceTest.kt
+  s_71473cd8bef31b::t_6cfb2230392b0e 1-45
+Android/app/src/test/java/com/beprajwal/entercom/tiles/TileLifecycleShadow.kt
+  s_71473cd8bef31b::t_c185e800ce5ab8 1-13
+Android/app/src/test/java/com/beprajwal/entercom/tiles/TileModelTest.kt
+  s_71473cd8bef31b::t_fa9b446ad2f9ce 1-50
+Android/app/src/test/java/com/beprajwal/entercom/tiles/UrgentTileServiceTest.kt
+  s_71473cd8bef31b::t_c9bbc63392427d 1-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8ddbf58290e1d82f36d7eca9d3863bcdc209dbc3",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
