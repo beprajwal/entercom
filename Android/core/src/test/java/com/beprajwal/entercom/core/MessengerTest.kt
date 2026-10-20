@@ -1,0 +1,459 @@
+package com.beprajwal.entercom.core
+
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MessengerTest {
+    class Rig(
+        val loopA: LoopbackTransport,
+        val loopB: LoopbackTransport,
+        val a: Messenger,
+        val b: Messenger,
+        val eventsA: EventRecorder<MessengerEvent>,
+        val eventsB: EventRecorder<MessengerEvent>,
+    )
+
+    companion object {
+        val caps = LinkCapabilities(maxFrameBytes = 1 shl 20, approxKbps = 1_000, reliable = true)
+        val l2 = LinkId("L2")
+        val l3 = LinkId("L3")
+        val l4 = LinkId("L4")
+
+        /** Two messengers back to back over loopback, presence timer on, as Swift's `rig()`. */
+        fun TestScope.rig(): Rig {
+            val (loopA, loopB) = LoopbackTransport.pair()
+            val clock = ManualClock()
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val a = Messenger(
+                NodeId(1u), "Alice", loopA, monotonicSeconds = { clock.now }, wallClockMillis = { clock.wallMillis },
+                linkUpPresenceDelay = 20, dispatcher = dispatcher,
+            )
+            val b = Messenger(
+                NodeId(2u), "Bob", loopB, monotonicSeconds = { clock.now }, wallClockMillis = { clock.wallMillis },
+                linkUpPresenceDelay = 20, dispatcher = dispatcher,
+            )
+            val rig = Rig(loopA, loopB, a, b, EventRecorder(backgroundScope, a.events), EventRecorder(backgroundScope, b.events))
+            backgroundScope.launch { a.run() }
+            backgroundScope.launch { b.run() }
+            return rig
+        }
+
+        fun named(name: String, node: ULong): (List<MessengerEvent>) -> Boolean = { events ->
+            events.any { e -> e is MessengerEvent.PeersChanged && e.peers.any { it.name == name && it.nodeId == NodeId(node) } }
+        }
+
+        class Scripted(val t: ScriptedTransport, val m: Messenger, val rec: EventRecorder<MessengerEvent>, val clock: ManualClock)
+
+        fun TestScope.scripted(
+            relayDelay: Long = 0,
+            linkUpPresenceDelay: Long = 20,
+            presenceInterval: Long = Messenger.PRESENCE_INTERVAL_MS,
+            runsPresenceTimer: Boolean = false,
+            clock: ManualClock = ManualClock(),
+        ): Scripted {
+            val t = ScriptedTransport()
+            val m = Messenger(
+                NodeId(1u), "Alice", t, monotonicSeconds = { clock.now }, wallClockMillis = { clock.wallMillis },
+                relayDelay = { relayDelay }, presenceInterval = presenceInterval,
+                linkUpPresenceDelay = linkUpPresenceDelay, runsPresenceTimer = runsPresenceTimer,
+                dispatcher = StandardTestDispatcher(testScheduler),
+            )
+            val rec = EventRecorder(backgroundScope, m.events)
+            backgroundScope.launch { m.run() }
+            return Scripted(t, m, rec, clock)
+        }
+
+        fun frame(type: MessageType = MessageType.PRESET, msgId: ULong, sender: ULong, ttl: UByte = 8u): ByteArray {
+            val payload = when (type) {
+                MessageType.HELLO, MessageType.PRESENCE -> Hello.payload("N$sender")
+                else -> Presets.left.payload
+            }
+            return Envelope(
+                type = type, ttl = ttl, msgId = msgId, senderId = NodeId(sender),
+                timestampMillis = wallNowMillis().toULong(), payload = payload,
+            ).encoded()
+        }
+
+        /** Raises [links] and waits until the messenger lists them all. */
+        suspend fun TestScope.up(links: List<LinkId>, t: ScriptedTransport, m: Messenger): Boolean {
+            for (link in links) t.emit(TransportEvent.LinkUp(LinkInfo(link, caps)))
+            return until { m.currentPeers().map { it.link }.containsAll(links) }
+        }
+
+        fun presence(sender: ULong, msgId: ULong, neighbours: List<ULong>, timestampMillis: Long? = null): ByteArray =
+            Envelope(
+                type = MessageType.PRESENCE, ttl = 8u, msgId = msgId, senderId = NodeId(sender),
+                timestampMillis = (timestampMillis ?: wallNowMillis()).toULong(),
+                payload = Presence.payload("N$sender", neighbours.map { NodeId(it) }),
+            ).encoded()
+
+        /** Us (node 1) with links L2, L3, L4 to nodes 2, 3, 4, all named by the radio. */
+        suspend fun TestScope.coverageRig(clock: ManualClock = ManualClock()): Scripted {
+            val s = scripted(clock = clock)
+            for (n in 2..4) s.t.emit(TransportEvent.LinkUp(LinkInfo(LinkId("L$n"), caps, NodeId(n.toULong()))))
+            until { s.m.currentPeers().size == 3 }
+            idle(s.m) { s.t.emittedFrames }
+            return s
+        }
+
+        suspend fun hops(node: ULong, m: Messenger): Int? = m.currentRoster().firstOrNull { it.nodeId == NodeId(node) }?.hops
+
+        /** A frame of a type this build doesn't know (from a newer build). */
+        fun unknownFrame(type: UByte = 9u, msgId: ULong, sender: ULong, ttl: UByte = 8u, timestampMillis: Long = 1234): ByteArray =
+            RawEnvelope(type, ttl, 0u, msgId, NodeId(sender), timestampMillis.toULong(), byteArrayOf(0xCA.toByte(), 0xFE.toByte())).encoded()
+    }
+
+    @Test
+    fun helloExchangeNamesBothPeers() = runTest {
+        val r = rig()
+        r.loopA.connect()
+        assertTrue(until { named("Bob", 2u)(r.eventsA.events) })
+        assertTrue(until { named("Alice", 1u)(r.eventsB.events) })
+    }
+
+    @Test
+    fun broadcastReachesPeerWithSenderInfo() = runTest {
+        val r = rig()
+        r.loopA.connect()
+        until { named("Bob", 2u)(r.eventsA.events) }
+
+        val result = r.a.broadcast(MessageType.PRESET, Presets.hazard.payload)
+        assertTrue(result.attempted == 1 && result.delivered == 1)
+
+        assertTrue(until { received(r.eventsB.events).isNotEmpty() })
+        val event = r.eventsB.events.filterIsInstance<MessengerEvent.Received>().last()
+        assertEquals(MessageType.PRESET, event.envelope.type)
+        assertEquals(Presets.hazard, TextPreset.decode(event.envelope.payload))
+        assertEquals(NodeId(1u), event.envelope.senderId)
+        assertEquals(result.msgId, event.envelope.msgId)
+        assertEquals("Alice", event.from.name)
+    }
+
+    @Test
+    fun duplicateFrameIsDeliveredOnce() = runTest {
+        val r = rig()
+        r.loopA.connect()
+        until { named("Alice", 1u)(r.eventsB.events) }
+
+        val frame = Envelope(
+            type = MessageType.PRESET, msgId = 99u, senderId = NodeId(1u),
+            timestampMillis = wallNowMillis().toULong(), payload = Presets.left.payload,
+        ).encoded()
+        r.loopB.inject(frame)
+        r.loopB.inject(frame)
+
+        assertTrue(until { received(r.eventsB.events).size == 1 })
+        assertTrue(quiet(r.b) { r.loopA.sentFrames.size + 2 })
+        assertEquals(1, received(r.eventsB.events).size)
+    }
+
+    @Test
+    fun garbageAndOwnEchoesAreDropped() = runTest {
+        val r = rig()
+        r.loopA.connect()
+        until { named("Alice", 1u)(r.eventsB.events) }
+
+        r.loopB.inject(byteArrayOf(0xDE.toByte(), 0xAD.toByte()))
+        val echo = Envelope(
+            type = MessageType.PRESET, msgId = 5u, senderId = NodeId(2u),
+            timestampMillis = wallNowMillis().toULong(), payload = Presets.left.payload,
+        ).encoded()
+        r.loopB.inject(echo)
+
+        assertTrue(quiet(r.b) { r.loopA.sentFrames.size + 2 })
+        assertEquals(1, r.b.droppedFrames)
+        assertTrue(received(r.eventsB.events).isEmpty())
+    }
+
+    @Test
+    fun linkDownEmptiesPeersAndBroadcastFindsNoTargets() = runTest {
+        val r = rig()
+        r.loopA.connect()
+        until { named("Bob", 2u)(r.eventsA.events) }
+
+        r.loopA.disconnect()
+        assertTrue(until { (r.eventsA.events.lastOrNull() as? MessengerEvent.PeersChanged)?.peers?.isEmpty() == true })
+        val result = r.a.broadcast(MessageType.PRESET, Presets.stopping.payload)
+        assertTrue(result.attempted == 0 && result.delivered == 0)
+    }
+
+    @Test
+    fun stoppingTransportFinishesMessengerEvents() = runTest {
+        val (loopA, _) = LoopbackTransport.pair()
+        val a = Messenger(NodeId(1u), "Alice", loopA, dispatcher = StandardTestDispatcher(testScheduler))
+        val runner = backgroundScope.launch { a.run() }
+        loopA.stop()
+        runner.join() // returns only once the transport channel closed
+        assertNull(a.events.receiveCatching().getOrNull())
+        assertTrue(a.events.isClosedForReceive)
+    }
+
+    // Scripted-transport tests
+
+    @Test
+    fun dedupAcrossLinks() = runTest {
+        val s = scripted()
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        s.t.emit(TransportEvent.LinkUp(LinkInfo(l1, caps)))
+        s.t.emit(TransportEvent.LinkUp(LinkInfo(l2, caps)))
+        val frame = Envelope(
+            type = MessageType.PRESET, msgId = 42u, senderId = NodeId(9u),
+            timestampMillis = wallNowMillis().toULong(), payload = Presets.left.payload,
+        ).encoded()
+        s.t.emit(TransportEvent.Frame(l1, frame))
+        s.t.emit(TransportEvent.Frame(l2, frame))
+
+        assertTrue(until { received(s.rec.events).size == 1 })
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        assertEquals(1, received(s.rec.events).size)
+    }
+
+    @Test
+    fun failedSendReportsNotDelivered() = runTest {
+        val s = scripted()
+        val l1 = LinkId("L1")
+        s.t.emit(TransportEvent.LinkUp(LinkInfo(l1, caps)))
+        assertTrue(until(2000) { s.m.currentPeers().any { it.link == l1 } })
+        s.t.failSends = true
+        val result = s.m.broadcast(MessageType.PRESET, Presets.hazard.payload)
+        assertTrue(result.attempted == 1 && result.delivered == 0)
+    }
+
+    @Test
+    fun frameOnUnknownLinkIsIgnoredWithoutPoisoningDedup() = runTest {
+        val s = scripted()
+        val l9 = LinkId("L9")
+        val frame = Envelope(
+            type = MessageType.PRESET, msgId = 77u, senderId = NodeId(9u),
+            timestampMillis = wallNowMillis().toULong(), payload = Presets.left.payload,
+        ).encoded()
+        s.t.emit(TransportEvent.Frame(l9, frame))
+        s.t.emit(TransportEvent.LinkUp(LinkInfo(l9, caps)))
+        s.t.emit(TransportEvent.Frame(l9, frame))
+
+        assertTrue(until { received(s.rec.events).size == 1 })
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        val events = s.rec.events
+        assertEquals(1, received(events).size)
+        assertEquals(0, s.m.droppedFrames)
+        // The delivered copy is the post-linkUp one: the early frame was ignored, not delivered.
+        val linkUpIndex = events.indexOfFirst { e -> e is MessengerEvent.PeersChanged && e.peers.any { it.link == l9 } }
+        val receivedIndex = events.indexOfFirst { it is MessengerEvent.Received }
+        assertTrue(linkUpIndex >= 0 && receivedIndex >= 0 && linkUpIndex < receivedIndex)
+    }
+
+    // Link identity
+
+    @Test
+    fun linkPeerNamesTheNodeBeforeHello() = runTest {
+        val s = scripted()
+        val l1 = LinkId("L1")
+        s.t.emit(TransportEvent.LinkUp(LinkInfo(l1, caps, NodeId(9u))))
+        assertTrue(until { s.m.currentPeers().firstOrNull { it.link == l1 }?.nodeId == NodeId(9u) })
+        assertNull(s.m.currentPeers().first().name) // the name still comes from hello
+    }
+
+    @Test
+    fun helloNamesButDoesNotOverrideTheLinkPeer() = runTest {
+        val s = scripted()
+        val l1 = LinkId("L1")
+        s.t.emit(TransportEvent.LinkUp(LinkInfo(l1, caps, NodeId(9u))))
+        s.t.emit(TransportEvent.Frame(l1, frame(MessageType.HELLO, msgId = 1u, sender = 8u, ttl = 1u)))
+        assertTrue(until { s.m.currentPeers().firstOrNull()?.name == "N8" })
+        assertEquals(NodeId(9u), s.m.currentPeers().first().nodeId)
+    }
+
+    // Relay rules
+
+    @Test
+    fun relayNeverGoesBackToTheOriginator() = runTest {
+        val s = scripted()
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        val l3 = LinkId("L3")
+        assertTrue(up(listOf(l1, l2, l3), s.t, s.m))
+        // L1's peer is node 9 itself...
+        s.t.emit(TransportEvent.Frame(l1, frame(MessageType.HELLO, msgId = 1u, sender = 9u, ttl = 1u)))
+        assertTrue(until { s.m.currentPeers().firstOrNull { it.link == l1 }?.nodeId == NodeId(9u) })
+        // ...so node 9's message relayed to us over L2 must not go back to it.
+        s.t.emit(TransportEvent.Frame(l2, frame(msgId = 500u, sender = 9u, ttl = 7u)))
+
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        assertEquals(listOf(l3), s.t.sent(500u))
+    }
+
+    @Test
+    fun relaySkipsEveryLinkACopyArrivedOn() = runTest {
+        val s = scripted(relayDelay = 150)
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        val l3 = LinkId("L3")
+        assertTrue(up(listOf(l1, l2, l3), s.t, s.m))
+        val frame = frame(msgId = 501u, sender = 9u)
+        s.t.emit(TransportEvent.Frame(l1, frame))
+        s.t.emit(TransportEvent.Frame(l2, frame)) // a duplicate during the relay wait: L2 already has it
+
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        assertEquals(listOf(l3), s.t.sent(501u))
+    }
+
+    @Test
+    fun manyDuplicatesStillRelayToTheRemainingLink() = runTest {
+        val s = scripted(relayDelay = 150)
+        val links = (1..4).map { LinkId("L$it") }
+        assertTrue(up(links, s.t, s.m))
+        val frame = frame(msgId = 502u, sender = 9u)
+        s.t.emit(TransportEvent.Frame(links[0], frame))
+        s.t.emit(TransportEvent.Frame(links[1], frame))
+        s.t.emit(TransportEvent.Frame(links[2], frame)) // second duplicate: no cancellation, only more links served
+
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        assertEquals(listOf(links[3]), s.t.sent(502u)) // L4 is only reachable through us
+        assertEquals(1, received(s.rec.events).size) // still delivered locally once
+    }
+
+    @Test
+    fun oneDuplicateDoesNotCancelTheRelay() = runTest {
+        val s = scripted(relayDelay = 150)
+        val links = (1..4).map { LinkId("L$it") }
+        assertTrue(up(links, s.t, s.m))
+        val frame = frame(msgId = 503u, sender = 9u)
+        s.t.emit(TransportEvent.Frame(links[0], frame))
+        s.t.emit(TransportEvent.Frame(links[1], frame))
+
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        assertEquals(listOf(links[2], links[3]), s.t.sent(503u).sortedBy { it.raw })
+    }
+
+    @Test
+    fun ttlAboveDefaultIsCapped() = runTest {
+        val s = scripted()
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        assertTrue(up(listOf(l1, l2), s.t, s.m))
+        s.t.emit(TransportEvent.Frame(l1, frame(msgId = 504u, sender = 9u, ttl = 200u)))
+        s.t.emit(TransportEvent.Frame(l1, frame(msgId = 505u, sender = 9u, ttl = 9u)))
+
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        val relayed = s.t.sent.filter { it.first == l2 }.mapNotNull { runCatching { Envelope.decode(it.second) }.getOrNull() }
+            .filter { it.type == MessageType.PRESET }
+        assertEquals(listOf(504uL, 505uL), relayed.map { it.msgId }.sorted())
+        assertTrue(relayed.all { it.ttl.toInt() == Messenger.DEFAULT_TTL.toInt() - 1 })
+    }
+
+    @Test
+    fun linkDroppedDuringRelayWaitIsSkipped() = runTest {
+        val s = scripted(relayDelay = 150)
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        val l3 = LinkId("L3")
+        assertTrue(up(listOf(l1, l2, l3), s.t, s.m))
+        s.t.emit(TransportEvent.Frame(l1, frame(msgId = 506u, sender = 9u)))
+        s.t.emit(TransportEvent.LinkDown(l2))
+
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        assertEquals(listOf(l3), s.t.sent(506u))
+        assertEquals(0, s.m.droppedFrames)
+    }
+
+    @Test
+    fun broadcastSendsToAllLinksConcurrently() = runTest {
+        val s = scripted()
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        assertTrue(up(listOf(l1, l2), s.t, s.m))
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        s.t.hold(l1) // a link stuck in backpressure must not stall the others
+        val sending = async { s.m.broadcast(MessageType.PRESET, Presets.left.payload) }
+
+        assertTrue(until { s.t.sent.any { it.first == l2 && typeOf(it.second) == MessageType.PRESET } })
+        s.t.release(l1)
+        val result = sending.await()
+        assertTrue(result.attempted == 2 && result.delivered == 2)
+    }
+
+    @Test
+    fun relaySendsToAllLinksConcurrently() = runTest {
+        val s = scripted()
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        val l3 = LinkId("L3")
+        assertTrue(up(listOf(l1, l2, l3), s.t, s.m))
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        s.t.hold(l1)
+        s.t.emit(TransportEvent.Frame(l3, frame(msgId = 507u, sender = 9u)))
+
+        assertTrue(until { s.t.sent(507u) == listOf(l2) })
+        s.t.release(l1)
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        assertEquals(setOf(l1, l2), s.t.sent(507u).toSet())
+    }
+
+    // Hops and unknown types
+
+    @Test
+    fun directPeerIsOneHopWhateverTheRelayedTTL() = runTest {
+        val s = scripted()
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        assertTrue(up(listOf(l1, l2), s.t, s.m))
+        s.t.emit(TransportEvent.Frame(l1, frame(MessageType.HELLO, msgId = 1u, sender = 9u, ttl = 1u)))
+        assertTrue(until { s.m.currentPeers().firstOrNull { it.link == l1 }?.nodeId == NodeId(9u) })
+        // Node 9's message reaching us the long way round (4 hops).
+        s.t.emit(TransportEvent.Frame(l2, frame(msgId = 600u, sender = 9u, ttl = 5u)))
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        assertEquals(1, hops(9u, s.m))
+    }
+
+    @Test
+    fun duplicateOverAShorterPathLowersHops() = runTest {
+        val s = scripted(relayDelay = 100)
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        assertTrue(up(listOf(l1, l2), s.t, s.m))
+        s.t.emit(TransportEvent.Frame(l1, frame(msgId = 601u, sender = 7u, ttl = 5u))) // 4 hops, first
+        s.t.emit(TransportEvent.Frame(l2, frame(msgId = 601u, sender = 7u, ttl = 7u))) // 2 hops, duplicate
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        assertEquals(2, hops(7u, s.m))
+    }
+
+    @Test
+    fun unknownTypesAreRelayedButNotDelivered() = runTest {
+        val s = scripted()
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        assertTrue(up(listOf(l1, l2), s.t, s.m))
+        val stamp = wallNowMillis()
+        val frame = unknownFrame(msgId = 700u, sender = 9u, ttl = 6u, timestampMillis = stamp)
+        s.t.emit(TransportEvent.Frame(l1, frame))
+        s.t.emit(TransportEvent.Frame(l1, frame)) // duplicate: deduplicated like any message
+
+        assertTrue(idle(s.m) { s.t.emittedFrames })
+        val relayed = s.t.sent.filter { msgIdOf(it.second) == 700uL }
+        assertEquals(listOf(l2), relayed.map { it.first })
+        val raw = Envelope.decodeHeader(relayed.first().second)
+        assertEquals(9, raw.rawType.toInt())
+        assertEquals(5, raw.ttl.toInt())
+        assertEquals(NodeId(9u), raw.senderId)
+        assertEquals(stamp.toULong(), raw.timestampMillis)
+        assertArrayEquals(byteArrayOf(0xCA.toByte(), 0xFE.toByte()), raw.payload)
+
+        assertTrue(received(s.rec.events).isEmpty())
+        assertEquals(0, s.m.droppedFrames)
+        // Heard is heard: the sender shows in the roster (nameless until its presence).
+        val entry = s.m.currentRoster().firstOrNull { it.nodeId == NodeId(9u) }
+        assertNotNull(entry)
+        assertNull(entry!!.name)
+        assertEquals(3, entry.hops)
+    }
+}
