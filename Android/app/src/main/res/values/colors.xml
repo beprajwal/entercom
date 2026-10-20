@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="surface_dark">#FF39422F</color>
+    <color name="launch_surface">#E6DFC8</color>
+    <color name="launcher_ground">#39422F</color>
 </resources>

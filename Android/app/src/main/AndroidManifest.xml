@@ -24,10 +24,11 @@
         android:name=".App"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Entercom">
+        android:theme="@style/Theme.Entercom.Launch">
         <!-- The approved A3 phone layout is portrait; responsive layouts come later. -->
         <activity
             android:name=".MainActivity"

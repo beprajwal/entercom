@@ -31,7 +31,7 @@ fun NoLoopScreen(callSign: String, load: LoopLoad, savedCount: Int, hasPast: Boo
         if(load != LoopLoad.Loading) LinkButton("SETTINGS", onSettings, Modifier.fillMaxWidth().heightIn(min=64.dp).testTag("no-loop-settings"))
     }) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Image(painterResource(R.drawable.ic_launcher), contentDescription=null, modifier=Modifier.size(88.dp))
+            Image(painterResource(R.drawable.ic_entercom_mark), contentDescription=null, modifier=Modifier.size(88.dp))
             RadioText("ENTERCOM", style=FieldRadioType.operator(28,true,6f), color=FieldRadio.colors.ink)
             when(load) {
                 LoopLoad.Ready -> LCDReadout("NO LOOP ON AIR", "CALL SIGN · ${Text.uppercased(callSign)}",

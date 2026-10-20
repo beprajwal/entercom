@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Exact approved docs/brand mark geometry; no baked mask or opaque foreground ground. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="100" android:viewportHeight="100">
+<path android:fillColor="#FFFFFF" android:pathData="M12,80 L80,12 L88,20 L20,88 Z"/>
+<path android:fillColor="#FFFFFF" android:pathData="M10,70 L26,70 L30,74 L30,90 L14,90 L10,86 Z"/>
+<path android:fillColor="#FFFFFF" android:pathData="M70,10 L86,10 L90,14 L90,30 L74,30 L70,26 Z"/>
+<path android:fillColor="#FFFFFF" android:pathData="M39,39 L57,39 L61,43 L61,61 L43,61 L39,57 Z"/>
+<path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeAlpha="1" android:strokeLineJoin="miter" android:pathData="M45.8,31.6 L33,33 L31.6,45.8"/>
+<path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeAlpha="1" android:strokeLineJoin="miter" android:pathData="M68.4,54.2 L67,67 L54.2,68.4"/>
+<path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeAlpha="0.55" android:strokeLineJoin="miter" android:pathData="M44.4,21.2 L24,24 L21.2,44.4"/>
+<path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeAlpha="0.55" android:strokeLineJoin="miter" android:pathData="M78.8,55.6 L76,76 L55.6,78.8"/>
+</vector>
