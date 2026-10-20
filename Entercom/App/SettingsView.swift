@@ -33,7 +33,7 @@ struct SettingsView: View {
         ScreenScaffold {
             ScreenHeader(
                 title: "SETTINGS", back: leave,
-                backLabel: model.settingsOrigin == .talk && model.loop != nil ? "RIDE" : "BACK"
+                backLabel: model.settingsOrigin == .talk && model.loop != nil ? "TALK" : "BACK"
             )
         } content: {
             SectionLabel("CALL SIGN")

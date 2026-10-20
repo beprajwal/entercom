@@ -743,7 +743,7 @@ final class AppModel {
     private static func callSign(for sender: NodeID, relayedBy from: Peer, roster: [RosterEntry]) -> String {
         let name = roster.first { $0.nodeId == sender }?.name
             ?? (from.nodeId == sender ? from.name : nil)
-        return (name ?? "RIDER").uppercased()
+        return (name ?? CallSign.generated(for: sender)).uppercased()
     }
 
     /// JOINED waits for a name: a relayed clip can put a rider in the roster
@@ -780,7 +780,7 @@ final class AppModel {
             pendingJoins.removeValue(forKey: id)?.cancel()
             let name = lastNames.removeValue(forKey: id) ?? entry.name
             if announced.remove(id) != nil {
-                log("\((name ?? "RIDER").uppercased()) LOST")
+                log("\((name ?? CallSign.generated(for: id)).uppercased()) LOST")
                 if loop != nil { earcons.play(.riderLost) }
             }
         }
@@ -797,8 +797,9 @@ final class AppModel {
         pendingJoins[id] = nil
         guard roster.contains(where: { $0.nodeId == id }), !announced.contains(id) else { return }
         announced.insert(id)
-        log("\((lastNames[id] ?? "RIDER").uppercased()) JOINED")
-        noteVisitJoin(id, name: lastNames[id] ?? "RIDER")
+        let name = lastNames[id] ?? CallSign.generated(for: id)
+        log("\(name.uppercased()) JOINED")
+        noteVisitJoin(id, name: name)
         if loop != nil { earcons.play(.riderJoin) }
     }
 
