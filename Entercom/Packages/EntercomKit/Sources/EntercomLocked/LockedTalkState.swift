@@ -9,16 +9,18 @@ import Foundation
 /// static attributes). Keys are *not* here: a key edit mid-ride must reach
 /// the card, and static attributes can't change.
 public struct OnAirInfo: Codable, Hashable, Sendable {
-    /// The loop ID in hex: adopting a running activity after a relaunch
-    /// matches on it.
-    public var loopId: String
+    /// A random key the app made for this activity and maps back to its
+    /// loop (adopting a running activity after a relaunch matches on it).
+    /// Never the loop ID: the activity's data leaves the app's sandbox
+    /// (system UI, the widget extension).
+    public var activityKey: String
     /// Shown on the Lock Screen (user decision: not redacted while locked).
     public var loopName: String
     /// Template name (RIDE, TREK, HOME …).
     public var template: String
 
-    public init(loopId: String, loopName: String, template: String) {
-        self.loopId = loopId
+    public init(activityKey: String, loopName: String, template: String) {
+        self.activityKey = activityKey
         self.loopName = loopName
         self.template = template
     }
