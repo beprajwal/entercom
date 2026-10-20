@@ -123,4 +123,13 @@ class PttPlateTest {
         assertEquals("On air, 1 second left", PttSpeech.onAir(1.9f))
         assertEquals("On air, 0 seconds left", PttSpeech.onAir(-1f))
     }
+    @Test fun explicitCancelNeverUsesSendReleaseOnPointerCancellationOrDisposal() {
+        rule.setContent{FieldRadioTheme{if(shown)PttPlate(PttState.Idle(),{events+="down"},{events+="send"},onCancel={events+="cancel"})}}
+        plate().performTouchInput{down(center);cancel()}
+        assertEquals(listOf("down","cancel"),events)
+        plate().performSemanticsAction(SemanticsActions.OnClick)
+        shown=false;rule.waitForIdle()
+        assertEquals(listOf("down","cancel","down","cancel"),events)
+    }
+
 }
