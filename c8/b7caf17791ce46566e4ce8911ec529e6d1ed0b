@@ -1,0 +1,55 @@
+Entercom/Shared/LockedIntents.swift
+  s_cc7d6cfac4ebeb::t_67974b707f0919 1-145
+Entercom/Widgets/LockedPalette.swift
+  s_cc7d6cfac4ebeb::t_c6304a6850ab49 1-119
+Entercom/Widgets/OnAirLiveActivity.swift
+  s_cc7d6cfac4ebeb::t_edcbbccbdfc173 1-506
+  s_cc7d6cfac4ebeb::t_fc1a3f1d6dea89 507-526
+Entercom/Shared/EntercomGlyphs.swift
+  s_cc7d6cfac4ebeb::t_4a48e572e7ae3f 4-21,29-33,36-37,48-63,66,84-123,126
+  s_cc7d6cfac4ebeb::t_a1912314c4eb26 1-3,22-28,34-35,38-47,64-65,67-83,124-125,127-129
+Entercom/App/LockedCard.swift
+  s_cc7d6cfac4ebeb::t_28deb38192ad67 1-311
+  s_cc7d6cfac4ebeb::t_f3d0711aaa89e4 312-341
+Entercom/Widgets/EntercomWidgets.swift
+  s_cc7d6cfac4ebeb::t_983de19343eb93 1-15
+Entercom/Widgets/LockedControlWidgets.swift
+  s_cc7d6cfac4ebeb::t_ee4829674deb66 1-97
+Entercom/App/LockedTalk.swift
+  s_cc7d6cfac4ebeb::t_ad8ed7bd27d0be 8-11,13-15,20,38,41-63,66,73,78,82,86,89,92,94-109,114,119-123,126,136-142,147-148,157-161,164-169,174-206
+  s_cc7d6cfac4ebeb::t_f5811a5b6a5e9b 207-210
+Entercom/App/AppModel.swift
+  s_cc7d6cfac4ebeb::t_769c636005fae1 94,96,98-99,191-196,310-311,340-341,432,440-442,445,450,494-495,925-928,931-934,938-939,942
+Entercom/App/BackgroundPolicy.swift
+  s_cc7d6cfac4ebeb::t_b924d661e6bd09 36-39,42,51-57
+Entercom/App/EntercomApp.swift
+  s_cc7d6cfac4ebeb::t_d6f7e83d8ea4e6 9
+Entercom/Config/Entercom-iOS.entitlements
+  s_cc7d6cfac4ebeb::t_6b5d5d42dcc18d 1-10
+Entercom/Config/EntercomWidgets.entitlements
+  s_cc7d6cfac4ebeb::t_93ad2e4f9aa96d 1-10
+Entercom/Config/Info-Widgets.plist
+  s_cc7d6cfac4ebeb::t_9c57aaf2676433 1-35
+Entercom/Config/Info-iOS.plist
+  s_cc7d6cfac4ebeb::t_9f61ad0e84c08e 40-41
+Entercom/Entercom.xcodeproj/project.pbxproj
+  s_cc7d6cfac4ebeb::t_e07e31f1fbb593 12-14,17,20,22,27,43,47,50,55-57,60,62,70-72,83,89-90,97-120,122-123,127,135-136,138,140,145,158,162-169,206-207,230,236,250-260,266,283-291,321-340,348,353,382-385,411,430-441,452,459-472,481,484-485,510,513-514,533-540,542-564,676,694-716,721,798-806,864-867
+Entercom/project.yml
+  s_cc7d6cfac4ebeb::t_5a768ff3dc063e 20-22,28-29,44-49,69-102,106,108,114-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c8b7caf17791ce46566e4ce8911ec529e6d1ed0b",
+  "prompts": {},
+  "sessions": {
+    "s_cc7d6cfac4ebeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56abade1-a013-4565-8c1e-772d911912c0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prajwal Raj Basnet <44965674+Prajwalrajbasnet@users.noreply.github.com>"
+    }
+  }
+}
