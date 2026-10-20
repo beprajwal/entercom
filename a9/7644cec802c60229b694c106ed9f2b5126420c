@@ -1,0 +1,21 @@
+Android/listen/src/main/java/com/beprajwal/entercom/listen/HandsFreeEngine.kt
+  s_71473cd8bef31b::t_bef7a02e6e3211 85,88-95
+Android/listen/src/test/java/com/beprajwal/entercom/listen/HandsFreeEngineTest.kt
+  s_71473cd8bef31b::t_ef55270109fa7a 11-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a97644cec802c60229b694c106ed9f2b5126420c",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
