@@ -1,7 +1,8 @@
+@testable import EntercomListen
+import EntercomVoice
 import Foundation
 import Observation
 import Testing
-@testable import EntercomListen
 
 /// Stands in for `HandsFreeEngine`. Mirrors its awkward bit: `stop()` while
 /// a wake start is in flight doesn't stop that start — it still ends with

@@ -163,7 +163,7 @@ final class FakeHolds {
         guard case .failed = mic.state else { Issue.record("expected failed"); return }
         #expect(holds.holds == 0)
         input.refuse = false
-        mic.setWanted(true) // retried while failed
+        mic.setWanted(true, retry: true) // retried while failed (foreground)
         #expect(mic.state == .running)
         #expect(holds.holds == 1)
     }
@@ -191,5 +191,100 @@ final class FakeHolds {
         mic.resume(.commandWindow)
         #expect(mic.state == .off) // not wanted: resume starts nothing
         #expect(input.starts == 1)
+    }
+
+    // MARK: Review fixes
+
+    /// iOS doesn't always send `.ended`: the next foreground sync recovers.
+    @Test func aMissedInterruptionEndDoesNotStick() {
+        mic.setWanted(true)
+        mic.interruptionBegan()
+        #expect(mic.state == .interrupted)
+        mic.setWanted(true) // background sync: no retry
+        #expect(mic.state == .interrupted)
+        mic.setWanted(true, retry: true) // foreground
+        #expect(mic.state == .running)
+        #expect(holds.reactivations == 1)
+        #expect(holds.holds == 1)
+        // A late `.ended` is a no-op now.
+        mic.interruptionEnded()
+        #expect(input.starts == 2)
+    }
+
+    /// An interruption while not wanted isn't latched: standby starts later.
+    @Test func anInterruptionWhileOffIsNotLatched() {
+        mic.interruptionBegan()
+        mic.setWanted(true)
+        #expect(mic.state == .running)
+        // Nor one that began while wanted and outlived it.
+        mic.interruptionBegan()
+        mic.setWanted(false)
+        mic.setWanted(true)
+        #expect(mic.state == .running)
+    }
+
+    @Test func aFailedStartRecoversOnForeground() {
+        input.refuse = true
+        mic.setWanted(true)
+        guard case .failed = mic.state else { Issue.record("expected failed"); return }
+        input.refuse = false
+        mic.setWanted(true) // background: stays failed
+        guard case .failed = mic.state else { Issue.record("expected failed"); return }
+        mic.setWanted(true, retry: true)
+        #expect(mic.state == .running)
+        // `recover()` (the session was re-activated) is a no-op when running.
+        mic.recover()
+        #expect(input.starts == 1)
+    }
+
+    /// PTT on the recorder path: nothing may start a second engine.
+    @Test func aPTTPauseBlocksEveryRestart() {
+        input.refuse = true
+        mic.setWanted(true)
+        input.refuse = false
+        mic.pause(.ptt)
+        mic.setWanted(true, retry: true)
+        mic.recover()
+        mic.pause(.commandWindow)
+        mic.resume(.commandWindow) // a window closing during the press
+        mic.interruptionBegan()
+        mic.interruptionEnded()
+        #expect(input.starts == 0)
+        #expect(!input.running)
+        mic.resume(.ptt)
+        #expect(mic.state == .running)
+        #expect(input.starts == 1)
+    }
+
+    /// A pre-roll never reaches into audio from before the engine started again.
+    @Test func thePreRollStopsAtTheCurrentRun() throws {
+        mic.setWanted(true)
+        mic.ring.append([Float](repeating: 9, count: 8_000)) // run 1
+        mic.pause(.commandWindow)
+        mic.resume(.commandWindow) // run 2 starts at frame 8 000
+        mic.ring.append([Float](repeating: 1, count: 400))
+        #expect(mic.beginClip())
+        #expect(mic.clip == .init(start: 8_000, tappedAt: 8_400))
+        mic.ring.append([Float](repeating: 2, count: 8_000))
+        let clip = try #require(mic.endClip())
+        #expect(!clip.contains(9))
+    }
+
+    /// Our own speaker during a clip is cut out (with the timeline's slack).
+    @Test func ownAudioIsCutFromTheClip() throws {
+        let mic = StandbyMic(input: input, ring: InputRing(seconds: 6, preRollSeconds: 0.1, capSeconds: 10),
+                             holds: holds.standby, observesInterruptions: false)
+        mic.setWanted(true)
+        mic.ring.append([Float](repeating: 0, count: 16_000)) // 1 s
+        #expect(mic.beginClip()) // start at 0.9 s
+        mic.ring.append([Float](repeating: 1, count: 16_000)) // to 2 s
+        mic.noteOwnAudio(playing: true)
+        mic.ring.append([Float](repeating: 5, count: 8_000)) // to 2.5 s: a preset read out
+        mic.noteOwnAudio(playing: false)
+        mic.ring.append([Float](repeating: 1, count: 24_000)) // to 4 s
+        let clip = try #require(mic.endClip())
+        #expect(!clip.contains(5))
+        // Cut [2 - 0.25, 2.5 + 0.5) = 1.25 s of the 3.1 s clip.
+        #expect(clip.count == 49_600 - 20_000)
     }
 }
