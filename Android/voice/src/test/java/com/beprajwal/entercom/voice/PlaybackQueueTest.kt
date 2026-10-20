@@ -69,7 +69,7 @@ class PlaybackQueueTest {
         assertEquals(listOf("say:Hazard"),out.log)
     }
     @Test fun immediateSynchronousCompletionsDrainWithoutRecursionOrDuplicateIdle() {
-        val out=FakeAudioOutput(synchronous=true);val queue=PlaybackQueue(out)
+        val out=FakeAudioOutput(synchronous=true);val queue=PlaybackQueue(out,maxPending=2000)
         queue.suspendForFocus();repeat(2000) {queue.enqueueClip(FloatArray(1))}
         assertTrue(out.log.isEmpty());queue.resumeAfterFocus()
         assertTrue(queue.isIdle);assertEquals(2000,out.retiredRuns);assertEquals(1,out.log.count {it=="idle"})
@@ -163,4 +163,18 @@ class PlaybackQueueTest {
         out.reached=100;queue.enqueueSpeech("last",true);out.finishCurrent()
         assertEquals(listOf("clip10@10","idle"),out.log.takeLast(2))
     }
+    @Test fun pendingOverflowDropsOldestNormalWithoutStoppingCurrentClip() {
+        val out=FakeAudioOutput();val errors=mutableListOf<PlaybackOutcome>();val queue=PlaybackQueue(out,errors::add)
+        queue.enqueueClip(FloatArray(1));repeat(45){queue.enqueueClip(FloatArray(it+2))}
+        assertEquals(listOf("clip1@0"),out.log);out.finishCurrent()
+        assertEquals("clip7@0",out.log.last());assertEquals(5,errors.size)
+    }
+    @Test fun urgentOverflowPreservesPausedClipAndReportsWhenNoNormalItemCanDrop() {
+        val out=FakeAudioOutput();val errors=mutableListOf<PlaybackOutcome>();val queue=PlaybackQueue(out,errors::add)
+        queue.enqueueClip(FloatArray(1));queue.enqueueSpeech("first",true)
+        repeat(45){queue.enqueueSpeech("hazard$it",true)}
+        repeat(40){out.finishCurrent()}
+        assertEquals("clip1@0",out.log.last());assertTrue(errors.isNotEmpty())
+    }
+
 }
