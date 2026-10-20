@@ -11,12 +11,11 @@ import com.beprajwal.entercom.core.Transport
 import com.beprajwal.entercom.core.TransportError
 import com.beprajwal.entercom.core.TransportEvent
 import com.beprajwal.entercom.core.TransportException
-import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.channels.Channel
-import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
 
 /** BLE policy and framing, confined to [executor]; the radio owns platform calls only. */
 class BleTransport(
@@ -48,12 +47,15 @@ class BleTransport(
     private val centrals = mutableSetOf<String>()
     private var isSolePath: ((NodeId) -> Boolean)? = null
     private var isVerified: ((NodeId) -> Boolean)? = null
-    private class Outgoing(val chunks: List<ByteArray>, val done: Continuation<Unit>, var next: Int = 0)
+    private class Outgoing(val chunks: List<ByteArray>, val done: CancellableContinuation<Unit>, var next: Int = 0)
     private class Link(val id: LinkId, val address: String, val central: Boolean, val peer: NodeId, val maxChunk: Int) {
         val reassembler = Reassembler()
         val outbox = ArrayDeque<Outgoing>()
         var nextFrameKey: UShort = 0u
         var writing = false
+        var waitingForCallback = false
+        var pumping = false
+        var inlineCompletion: Int? = null
     }
     private val links = mutableMapOf<LinkId, Link>()
 
@@ -106,26 +108,23 @@ class BleTransport(
                 events.close()
             }
         }
-        if (executor.isCurrentThread) stop() else {
-            val done = CountDownLatch(1)
-            executor.execute { try { stop() } finally { done.countDown() } }
-            done.await()
-        }
+        if (executor.isCurrentThread) stop() else executor.execute { stop() }
     }
 
-    override suspend fun send(frame: ByteArray, to: LinkId): Unit = suspendCoroutine { done ->
+    override suspend fun send(frame: ByteArray, to: LinkId): Unit = suspendCancellableCoroutine { done ->
         val owned = frame.copyOf()
         post {
-            val link = links[to]
             val error = when {
                 stopped -> TransportError.STOPPED
                 owned.size > CAPABILITIES.maxFrameBytes -> TransportError.FRAME_TOO_LARGE
-                link == null -> TransportError.NO_SUCH_LINK
+                !links.containsKey(to) -> TransportError.NO_SUCH_LINK
                 else -> null
             }
-            if (error != null) done.resumeWithException(TransportException(error)) else if (link != null) {
+            if (error != null) done.resumeWithException(TransportException(error)) else {
+                val link = links.getValue(to)
                 val chunks = Chunker.split(owned, link.nextFrameKey, link.maxChunk)
                 link.nextFrameKey = (link.nextFrameKey + 1u).toUShort()
+                // Cancellation releases the caller immediately, but never tears an accepted peer frame.
                 link.outbox.addLast(Outgoing(chunks, done))
                 pump(link)
             }
@@ -133,29 +132,52 @@ class BleTransport(
     }
 
     private fun pump(link: Link) {
-        if (link.writing || links[link.id] !== link) return
-        val out = link.outbox.firstOrNull() ?: return
-        link.writing = true
-        val status = if (link.central) radio.writeChunk(link.address, out.chunks[out.next])
-            else radio.notifyChunk(link.address, out.chunks[out.next])
-        when (status) {
-            BleRadio.STATUS_OK -> Unit
-            BleRadio.STATUS_BUSY -> link.writing = false
-            else -> retire(link)
+        if (link.pumping || link.writing || link.waitingForCallback || links[link.id] !== link) return
+        link.pumping = true
+        try {
+            while (links[link.id] === link) {
+                val out = link.outbox.firstOrNull() ?: return
+                // Mark before calling the radio: it may invoke completion synchronously.
+                link.writing = true
+                val status = if (link.central) radio.writeChunk(link.address, out.chunks[out.next])
+                    else radio.notifyChunk(link.address, out.chunks[out.next])
+                if (links[link.id] !== link) return
+                when (status) {
+                    BleRadio.STATUS_OK -> {
+                        out.next++
+                        if (out.next == out.chunks.size) {
+                            link.outbox.removeFirst()
+                            out.done.resume(Unit)
+                        }
+                    }
+                    BleRadio.STATUS_BUSY -> {
+                        link.writing = false
+                        link.waitingForCallback = true
+                    }
+                    else -> { retire(link); return }
+                }
+                val completion = link.inlineCompletion ?: return
+                link.inlineCompletion = null
+                link.writing = false
+                link.waitingForCallback = false
+                if (completion != BleRadio.STATUS_OK) { retire(link); return }
+            }
+        } finally {
+            link.pumping = false
         }
     }
 
     private fun written(id: LinkId, status: Int) {
         val link = links[id] ?: return
-        if (!link.writing) { pump(link); return }
-        link.writing = false
-        if (status != 0) { retire(link); return }
-        val out = link.outbox.firstOrNull() ?: return
-        out.next++
-        if (out.next == out.chunks.size) {
-            link.outbox.removeFirst()
-            out.done.resume(Unit)
+        if (!link.writing && !link.waitingForCallback) return
+        if (link.pumping) {
+            // One completion belongs to this radio invocation; defer it until acceptance is known.
+            if (link.inlineCompletion == null) link.inlineCompletion = status
+            return
         }
+        link.writing = false
+        link.waitingForCallback = false
+        if (status != BleRadio.STATUS_OK) { retire(link); return }
         pump(link)
     }
 
@@ -354,7 +376,12 @@ class BleTransport(
     override fun onCccdWrite(address: String, requestId: Int, enabled: Boolean, responseNeeded: Boolean) = peripheralCallback {
         if (responseNeeded) radio.respond(address, requestId, 0, null)
         val peer = centralNodes[address]
-        if (enabled && peer != null) linkUp(Link(peripheralLinkId(address), address, false, peer, minOf((centralMtus[address] ?: 23) - 3, 512)))
+        if (enabled && peer != null) {
+            val existing = links[peripheralLinkId(address)]
+            if (existing?.peer != peer) {
+                linkUp(Link(peripheralLinkId(address), address, false, peer, minOf((centralMtus[address] ?: 23) - 3, 512)))
+            }
+        }
         else if (!enabled) {
             centralNodes.remove(address)
             centralMtus.remove(address)

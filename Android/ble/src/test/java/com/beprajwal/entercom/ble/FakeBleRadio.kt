@@ -20,6 +20,8 @@ class FakeBleRadio : BleRadio {
     /** Called inside `startScan`, to play a platform that calls back synchronously. */
     var onStartScan: (() -> Unit)? = null
 
+    var onChunk: ((String) -> Unit)? = null
+
     override var isPoweredOn = true
 
     /** The recorded calls since the last [take], then forgets them. */
@@ -102,6 +104,7 @@ class FakeBleRadio : BleRadio {
         val status = results.removeFirstOrNull() ?: BleRadio.STATUS_OK
         calls += "$name $address ${chunkLabel(chunk)} $status"
         if (status == BleRadio.STATUS_OK) chunks.getOrPut(address) { mutableListOf() } += chunk
+        if (status == BleRadio.STATUS_OK) onChunk?.invoke(address)
         return status
     }
 
