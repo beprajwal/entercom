@@ -6,16 +6,27 @@ plugins {
 }
 
 // `core` and `loop` are pure JVM code (android spec §2): no `android.*`
-// imports, so the host-JVM unit tests exercise exactly what ships.
-// `./gradlew check` fails if one creeps in.
+// imports, so the host-JVM unit tests exercise exactly what ships. `ble` and
+// `voice` keep their rules pure the same way and confine the platform glue
+// to packages named `android` (`…/ble/android/AndroidBleRadio.kt`), which
+// the guard skips. `./gradlew check` fails if an import creeps in elsewhere.
 val pureModules = setOf("core", "loop")
+val platformModules = setOf("ble", "voice")
 
 subprojects {
-    if (name in pureModules) {
-        val sources = fileTree("src/main") { include("**/*.kt", "**/*.java") }
+    if (name in pureModules || name in platformModules) {
+        val platform = name in platformModules
+        val sources = fileTree("src/main") {
+            include("**/*.kt", "**/*.java")
+            if (platform) exclude("**/android/**")
+        }
         val guard = tasks.register("checkNoAndroidImports") {
             group = "verification"
-            description = "Fails if a pure module imports android.*"
+            description = if (platform) {
+                "Fails if code outside this module's android/ packages imports android.*"
+            } else {
+                "Fails if a pure module imports android.*"
+            }
             inputs.files(sources)
             doLast {
                 val offenders = sources.files.flatMap { file ->
@@ -24,7 +35,8 @@ subprojects {
                         .map { (i, line) -> "${file.relativeTo(rootDir)}:${i + 1}: ${line.trim()}" }
                 }
                 if (offenders.isNotEmpty()) {
-                    throw GradleException("android.* imports in a pure module:\n" + offenders.joinToString("\n"))
+                    val where = if (platform) "outside an android/ package" else "in a pure module"
+                    throw GradleException("android.* imports $where:\n" + offenders.joinToString("\n"))
                 }
             }
         }
