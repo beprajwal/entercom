@@ -1,0 +1,21 @@
+Android/README.md
+  s_71473cd8bef31b::t_245b8d3b880207 49
+docs/superpowers/plans/2026-10-20-android-a3.md
+  s_71473cd8bef31b::t_938d79871eab48 274-277,285-290,296-298,318,367,375,377-379
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9f4241e60296abfc88ce7605caabf4037deff8c5",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
