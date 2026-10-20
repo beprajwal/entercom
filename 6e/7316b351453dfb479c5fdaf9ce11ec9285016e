@@ -1,0 +1,29 @@
+Android/app/src/main/java/com/beprajwal/entercom/OnAirService.kt
+  s_71473cd8bef31b::t_e77b7e8b803427 54,109,172,194,200
+Android/app/src/main/java/com/beprajwal/entercom/app/loop/LoopCoordinator.kt
+  s_71473cd8bef31b::t_7351f3bc5c9c68 14-15,26-29,57,68-74,132,135,146,166,172-175,196-199,222-321,355,365-368,374-386,396,403,405-406
+Android/app/src/main/java/com/beprajwal/entercom/app/loop/LoopState.kt
+  s_71473cd8bef31b::t_b189241b7b805c 26-37
+Android/app/src/test/java/com/beprajwal/entercom/OnAirServiceTest.kt
+  s_71473cd8bef31b::t_36854239899c5d 341-369
+Android/app/src/test/java/com/beprajwal/entercom/app/loop/LoopEndCoordinatorTest.kt
+  s_71473cd8bef31b::t_72e9e04f6bb2a7 1-196
+docs/superpowers/plans/2026-10-20-android-a4.md
+  s_71473cd8bef31b::t_e56d064acfbc62 185-189,195-200,345-347
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6e7316b351453dfb479c5fdaf9ce11ec9285016e",
+  "prompts": {},
+  "sessions": {
+    "s_71473cd8bef31b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1596b-8212-7ab0-97e7-d40c545fdfc8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "beprajwal <git@bprajwal.dev>"
+    }
+  }
+}
