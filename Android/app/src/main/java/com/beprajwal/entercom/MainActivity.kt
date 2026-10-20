@@ -37,19 +37,21 @@ class MainActivity : ComponentActivity() {
     private var bound = false
     private var sessionJob: Job? = null
     private var talkJob: Job? = null
-    private var pendingLoop: Loop? = null
+    private data class PendingJoin(val invite: String, val callSign: String)
+    private var pendingJoin: PendingJoin? = null
 
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        val loop = pendingLoop
-        pendingLoop = null
-        if (Permissions.missing(this).isNotEmpty()) error = "PERMISSION DENIED"
-        else if (loop != null) join(loop)
+        if (Permissions.missing(this).isNotEmpty()) {
+            pendingJoin = null
+            error = "PERMISSION DENIED"
+        } else resumePendingJoin()
     }
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             val connected = (binder as OnAirService.LocalBinder).service
             service = connected
+            resumePendingJoin()
             sessionJob?.cancel()
             talkJob?.cancel()
             sessionJob = lifecycleScope.launch { connected.session.collect { session = it } }
@@ -65,6 +67,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         callSign = getSharedPreferences("entercom", Context.MODE_PRIVATE).getString("call-sign", "REALME") ?: "REALME"
         invite = savedInstanceState?.getString("invite") ?: ""
+        savedInstanceState?.getString("pending-join-invite")?.let { capturedInvite ->
+            savedInstanceState.getString("pending-join-call-sign")?.let { capturedCallSign ->
+                pendingJoin = PendingJoin(capturedInvite, capturedCallSign)
+            }
+        }
         nodeId = NodeIdStore(this).load().toString()
         // A saved instance already contains the user's edits to a cold-start VIEW invite.
         if (savedInstanceState == null) acceptIntent(intent)
@@ -110,6 +117,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("invite", invite)
+        pendingJoin?.let {
+            outState.putString("pending-join-invite", it.invite)
+            outState.putString("pending-join-call-sign", it.callSign)
+        }
         super.onSaveInstanceState(outState)
     }
 
@@ -133,22 +144,36 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestJoin() {
-        val loop = try {
+        try {
             LoopInvite.decodeText(invite)
         } catch (_: LoopDecodeException) {
             error = "NOT AN INVITE"
             return
         }
         error = null
-        if (Permissions.missing(this).isEmpty()) join(loop)
-        else {
-            pendingLoop = loop
-            permissionRequest.launch(Permissions.required.toTypedArray())
+        pendingJoin = PendingJoin(invite, callSign)
+        if (Permissions.missing(this).isEmpty()) resumePendingJoin()
+        else permissionRequest.launch(Permissions.required.toTypedArray())
+    }
+
+    /** Only an explicit JOIN creates a request. Grants and binding may arrive in either order. */
+    private fun resumePendingJoin() {
+        val request = pendingJoin ?: return
+        val connected = service ?: return
+        if (Permissions.missing(this).isNotEmpty()) return
+        // Consume before starting the session so reconnects cannot replay a completed JOIN.
+        pendingJoin = null
+        val loop = try {
+            LoopInvite.decodeText(request.invite)
+        } catch (_: LoopDecodeException) {
+            error = "NOT AN INVITE"
+            return
         }
+        join(connected, loop, request.callSign)
     }
 
     @SuppressLint("MissingPermission") // join is reached only after all required runtime grants.
-    private fun join(loop: Loop) {
+    private fun join(connected: OnAirService, loop: Loop, capturedCallSign: String) {
         if (Permissions.missing(this).isNotEmpty()) {
             error = "PERMISSION DENIED"
             return
@@ -158,7 +183,7 @@ class MainActivity : ComponentActivity() {
                 error = "BLUETOOTH OFF"
                 return
             }
-            service?.goOnAir(loop, callSign)
+            connected.goOnAir(loop, capturedCallSign)
         } catch (_: SecurityException) {
             error = "PERMISSION DENIED"
         } catch (_: IllegalStateException) {
