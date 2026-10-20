@@ -27,7 +27,7 @@ struct LoopDetailView: View {
                         .buttonStyle(PlateButtonStyle())
                 }
 
-                SectionLabel("RIDERS · \(model.roster.count)")
+                SectionLabel("MEMBERS · \(model.roster.count)")
                 riders
 
                 if let error = model.loopError {
@@ -72,7 +72,7 @@ struct LoopDetailView: View {
 
     @ViewBuilder private var riders: some View {
         if model.roster.isEmpty {
-            Text("NO RIDERS HEARD YET")
+            Text("NO MEMBERS HEARD YET")
                 .font(Theme.operatorFont(15))
                 .tracking(3)
                 .foregroundStyle(Theme.inkMuted)

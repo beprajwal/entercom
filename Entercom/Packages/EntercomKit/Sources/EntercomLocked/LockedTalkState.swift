@@ -331,7 +331,7 @@ public struct LockedTalkState: Hashable, Sendable {
         case .refused(let refusal, let at):
             linePreset = nil
             let text = switch refusal {
-            case .noRiders: "NO RIDERS"
+            case .noRiders: "NO MEMBERS"
             case .micError: "MIC ERROR"
             case .loopNotReady: "LOOP NOT READY · OPEN ENTERCOM"
             }
@@ -396,7 +396,7 @@ public struct LockedTalkState: Hashable, Sendable {
     }
 
     private static func deliveryLine(_ sent: SentPreset, acked: Int, expected: Int) -> LockedLine {
-        let tail = expected == 0 ? "NO RIDERS" : "✓\(acked)/\(expected)"
+        let tail = expected == 0 ? "NO MEMBERS" : "✓\(acked)/\(expected)"
         return LockedLine("YOU · \(sent.label) · \(tail)", tone: sent.urgent ? .urgent : .normal, at: sent.at)
     }
 

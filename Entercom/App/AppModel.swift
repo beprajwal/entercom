@@ -227,7 +227,7 @@ final class AppModel {
     private var lastNames: [NodeID: String] = [:]
     /// Unnamed newcomers waiting for a name before their JOINED line.
     private var pendingJoins: [NodeID: Task<Void, Never>] = [:]
-    /// How long an unnamed newcomer waits for its name before "RIDER JOINED".
+    /// How long an unnamed newcomer waits for its name before "<CALL SIGN> JOINED".
     private static let unnamedJoinDelay: Duration = .seconds(5)
     private let recorder = VoiceRecorder()
     /// MIC STANDBY's input (M4 locked): runs while a loop is on air with the
@@ -301,7 +301,7 @@ final class AppModel {
             guard let self else { return false }
             guard self.canTalk else {
                 self.earcons.play(.error)
-                self.log("NO RIDERS")
+                self.log("NO MEMBERS")
                 return false
             }
             // One input engine: the window's, not standby's, while it is open.
@@ -747,7 +747,7 @@ final class AppModel {
     }
 
     /// JOINED waits for a name: a relayed clip can put a rider in the roster
-    /// before its presence names it, and an early "RIDER JOINED" would never
+    /// before its presence names it, and an early "<CALL SIGN> JOINED" would never
     /// be corrected. A rider still unnamed 5 s after appearing is announced
     /// as RIDER. LOST uses the last name known; a rider that leaves before
     /// its JOINED line is dropped silently.
@@ -967,7 +967,7 @@ final class AppModel {
         case .clip(let samples):
             guard loop != nil, canTalk else {
                 earcons.play(.error)
-                return log("NO RIDERS")
+                return log("NO MEMBERS")
             }
             guard Double(samples.count) / OpusCodec.sampleRate >= VoiceRecorder.minSeconds else {
                 return earcons.play(.error)
@@ -995,7 +995,7 @@ final class AppModel {
         guard canTalk, let messenger else {
             earcons.play(.error)
             lockedApply(.refused(.noRiders, at: Date()))
-            log("NO RIDERS")
+            log("NO MEMBERS")
             return nil
         }
         let work = BackgroundWork("send preset")
@@ -1050,7 +1050,7 @@ final class AppModel {
     /// Rewrites a sent preset's line in place; a no-op once it has scrolled off.
     private func update(_ sent: SentPreset, acked: Int, expected: Int) {
         guard let i = traffic.firstIndex(where: { $0.id == sent.lineId }) else { return }
-        let tail = expected == 0 ? "NO RIDERS" : "✓\(acked)/\(expected)"
+        let tail = expected == 0 ? "NO MEMBERS" : "✓\(acked)/\(expected)"
         traffic[i].text = "\(sent.stamp) YOU · \(sent.label) · \(tail)"
     }
 

@@ -361,8 +361,8 @@ struct SoundCreditsView: View {
         (.sent, "SENT", "A preset left this phone"),
         (.roger, "ROGER", "Your clip went out; after each clip played"),
         (.error, "ERROR", "No match, nothing heard, no riders"),
-        (.riderJoin, "RIDER JOIN", "A rider joined"),
-        (.riderLost, "RIDER LOST", "A rider was lost"),
+        (.riderJoin, "MEMBER JOIN", "A member joined"),
+        (.riderLost, "MEMBER LOST", "A member was lost"),
     ]
 
     var body: some View {

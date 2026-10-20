@@ -77,7 +77,7 @@ extension AppModel: LockedTalkActions {
         guard canTalk else {
             earcons.play(.error)
             lockedApply(.refused(.noRiders, at: Date()))
-            log("NO RIDERS")
+            log("NO MEMBERS")
             return .noRiders
         }
         // iOS won't start a recording from the background: only a mic that

@@ -315,7 +315,7 @@ import Testing
         #expect(ControlState.sentValue(line: LockedLine("YOU · HAZARD", at: at), label: "HAZARD") == "SENT")
         #expect(ControlState.sentValue(line: LockedLine("YOU · HAZARD · NOT DELIVERED", at: at), label: "HAZARD")
             == "NOT DELIVERED")
-        #expect(ControlState.sentValue(line: LockedLine("YOU · OK · NO RIDERS", at: at), label: "OK") == "NO RIDERS")
+        #expect(ControlState.sentValue(line: LockedLine("YOU · OK · NO MEMBERS", at: at), label: "OK") == "NO MEMBERS")
         // Another key's line, or none.
         #expect(ControlState.sentValue(line: LockedLine("MARA · HAZARD", at: at), label: "HAZARD") == "SENT")
         #expect(ControlState.sentValue(line: nil, label: "HAZARD") == "SENT")
@@ -381,7 +381,7 @@ import Testing
     @Test func cardWords() {
         var s = Self.onAir()
         var c = s.content
-        #expect(LockedCardText.riders(3) == "3 RIDERS" && LockedCardText.riders(1) == "1 RIDER")
+        #expect(LockedCardText.riders(3) == "3 MEMBERS" && LockedCardText.riders(1) == "1 MEMBER")
         #expect(LockedCardText.subline(template: "RIDE", content: c) == "RIDE · BLE")
         #expect(LockedCardText.lcd(c) == "ON AIR")
         #expect(LockedCardText.micTag(c) == nil)

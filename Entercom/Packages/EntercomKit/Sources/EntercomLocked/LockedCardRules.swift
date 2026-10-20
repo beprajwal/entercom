@@ -71,8 +71,8 @@ public enum LockedAlert: Equatable, Sendable {
 
 /// The card's and the island's words, from the content (LK1–LK3).
 public enum LockedCardText {
-    /// `3 RIDERS`, `1 RIDER`.
-    public static func riders(_ n: Int) -> String { n == 1 ? "1 RIDER" : "\(n) RIDERS" }
+    /// `3 MEMBERS`, `1 MEMBER`.
+    public static func riders(_ n: Int) -> String { n == 1 ? "1 MEMBER" : "\(n) MEMBERS" }
 
     /// The line under the loop name: `RIDE · BLE`, LA-7 `RADIO BLE`,
     /// LA-2 `TAP TO STOP · SENDS AT 10 S`. The mic tag is drawn after it.

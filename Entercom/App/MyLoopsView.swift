@@ -92,7 +92,7 @@ struct OnAirCard: View {
                     .tracking(3)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                Text("\(saved.loop.template.id.displayName) · \(riders) \(riders == 1 ? "RIDER" : "RIDERS") HEARD")
+                Text("\(saved.loop.template.id.displayName) · \(riders) \(riders == 1 ? "MEMBER" : "MEMBERS") HEARD")
                     .font(Theme.machineFont(12))
             }
             .foregroundStyle(Theme.primaryInk)
