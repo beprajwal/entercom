@@ -3,7 +3,7 @@ package com.beprajwal.entercom.loop
 import com.beprajwal.entercom.core.LinkId
 import com.beprajwal.entercom.core.PairingRadio
 import com.beprajwal.entercom.core.PairingRadioEvent
-import com.beprajwal.entercom.core.TransportException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -72,7 +72,9 @@ class PairingHost(
         }
         try {
             radio.send(reply.encoded, link)
-        } catch (_: TransportException) {
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
             // Disclosure already happened; a lost radio cannot undo the attempt.
         }
     }
