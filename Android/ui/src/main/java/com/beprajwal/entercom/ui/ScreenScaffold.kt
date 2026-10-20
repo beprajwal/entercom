@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Bars and cutout along the sides: content never sits under a landscape notch. */
@@ -83,30 +83,13 @@ fun ScreenScaffold(
                     .then(if (actions == null) Modifier.windowInsetsPadding(bottom) else Modifier),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                if (scrolls) {
+                if (scrolls && centered) {
+                    // Centring needs the viewport height: only then measure it.
                     BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val viewport = maxHeight
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState()),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Column(
-                                Modifier
-                                    .widthIn(max = Spacing.maxContentWidth)
-                                    .fillMaxWidth()
-                                    .then(if (centered) Modifier.heightIn(min = viewport) else Modifier)
-                                    .padding(Spacing.gutter),
-                                verticalArrangement = if (centered) {
-                                    Arrangement.spacedBy(Spacing.stack, Alignment.CenterVertically)
-                                } else {
-                                    Arrangement.spacedBy(Spacing.stack)
-                                },
-                                content = content,
-                            )
-                        }
+                        ScrollingContent(minHeight = maxHeight, content = content)
                     }
+                } else if (scrolls) {
+                    ScrollingContent(minHeight = null, content = content)
                 } else {
                     Column(
                         Modifier
@@ -124,7 +107,6 @@ fun ScreenScaffold(
                         .fillMaxWidth()
                         .background(c.surface)
                         .windowInsetsPadding(bottom)
-                        .consumeWindowInsets(bottom)
                         .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
@@ -136,5 +118,30 @@ fun ScreenScaffold(
                 }
             }
         }
+    }
+}
+
+/** The scrolling column; [minHeight] (the viewport) centres short content. */
+@Composable
+private fun ScrollingContent(minHeight: Dp?, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = Spacing.maxContentWidth)
+                .fillMaxWidth()
+                .then(if (minHeight != null) Modifier.heightIn(min = minHeight) else Modifier)
+                .padding(Spacing.gutter),
+            verticalArrangement = if (minHeight != null) {
+                Arrangement.spacedBy(Spacing.stack, Alignment.CenterVertically)
+            } else {
+                Arrangement.spacedBy(Spacing.stack)
+            },
+            content = content,
+        )
     }
 }

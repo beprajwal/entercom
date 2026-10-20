@@ -38,7 +38,7 @@ Without `ENTERCOM_WRITE_FIXTURES` the same Swift tests fail on any drift, so a c
 
 ## UI kit screenshots
 
-`./gradlew :ui:check` compares every component sheet against the goldens in `ui/src/test/screenshots` (Robolectric + Roborazzi, light and dark). After an intended visual change, rewrite them and review the diff:
+`./gradlew :ui:check` compares every component sheet against the goldens in `ui/src/test/screenshots` (Robolectric + Roborazzi, light and dark, plus a font-scale 2.0 sheet on a 360 dp phone). The goldens are recorded on macOS and Robolectric's text rasterisation differs per host OS, so the comparison only runs on macOS; elsewhere (Linux CI) the screenshot tests render without verifying. After an intended visual change, rewrite them and review the diff:
 
 ```bash
 ./gradlew :ui:testDebugUnitTest -Proborazzi.record=true

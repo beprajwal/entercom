@@ -1,9 +1,9 @@
 package com.beprajwal.entercom.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -42,18 +43,23 @@ fun CornerBrackets(
     stroke: Dp = 6.dp,
     armFraction: Float = 0.18f,
 ) {
-    Canvas(modifier.clearAndSetSemantics { }) {
-        val w = size.width
-        val h = size.height
-        val arm = minOf(w, h) * armFraction
-        val path = Path().apply {
-            moveTo(0f, arm); lineTo(0f, 0f); lineTo(arm, 0f)
-            moveTo(w - arm, 0f); lineTo(w, 0f); lineTo(w, arm)
-            moveTo(w, h - arm); lineTo(w, h); lineTo(w - arm, h)
-            moveTo(arm, h); lineTo(0f, h); lineTo(0f, h - arm)
-        }
-        drawPath(path, color, style = Stroke(stroke.toPx(), cap = StrokeCap.Butt, join = StrokeJoin.Miter))
-    }
+    Spacer(
+        modifier
+            .clearAndSetSemantics { }
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val arm = minOf(w, h) * armFraction
+                val path = Path().apply {
+                    moveTo(0f, arm); lineTo(0f, 0f); lineTo(arm, 0f)
+                    moveTo(w - arm, 0f); lineTo(w, 0f); lineTo(w, arm)
+                    moveTo(w, h - arm); lineTo(w, h); lineTo(w - arm, h)
+                    moveTo(arm, h); lineTo(0f, h); lineTo(0f, h - arm)
+                }
+                val style = Stroke(stroke.toPx(), cap = StrokeCap.Butt, join = StrokeJoin.Miter)
+                onDrawBehind { drawPath(path, color, style = style) }
+            },
+    )
 }
 
 /** The 250 dp scan target: [CornerBrackets] and the orange 3 dp scan line across the middle. */

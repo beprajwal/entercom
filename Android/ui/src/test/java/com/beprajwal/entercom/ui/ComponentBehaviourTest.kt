@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -132,8 +135,47 @@ class ComponentBehaviourTest {
         assertEquals(Appearance.Dark, picked)
     }
 
+    @Test fun iconPlateHasItsDescription() {
+        var taps = 0
+        rule.setContent { FieldRadioTheme { PlateButton(onClick = { taps++ }, contentDescription = "Settings") { GearGlyph() } } }
+        rule.onNodeWithContentDescription("Settings").assert(hasRole(Role.Button)).performClick()
+        assertEquals(1, taps)
+    }
+
+    @Test fun optionPlatesAreRadioButtonsInAGroup() {
+        rule.setContent { FieldRadioTheme { OptionRow(Appearance.entries, Appearance.Light, {}, label = { it.label }) } }
+        rule.onNodeWithText("LIGHT").assert(hasRole(Role.RadioButton))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        rule.onNodeWithText("DARK").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).assertExists()
+    }
+
+    @Test fun lcdFieldIsNamedByItsLabel() {
+        rule.setContent { FieldRadioTheme { LCDField("", {}, placeholder = "SUNDAY RIDE", label = "Loop name", isError = true) } }
+        rule.onNodeWithContentDescription("Loop name")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Loop name is not valid"))
+    }
+
+    @Test fun plateShowsFocus() {
+        val focus = androidx.compose.ui.focus.FocusRequester()
+        lateinit var input: androidx.compose.ui.input.InputModeManager
+        rule.setContent {
+            input = androidx.compose.ui.platform.LocalInputModeManager.current
+            FieldRadioTheme {
+                PlateButton("SEND", onClick = {}, modifier = Modifier.focusRequester(focus))
+            }
+        }
+        // Plates take focus from a keyboard or switch, not from touch.
+        rule.runOnIdle {
+            input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
+            focus.requestFocus()
+        }
+        rule.onNode(hasRole(Role.Button)).assertIsFocused()
+    }
+
     @Test fun qrCanvasIsLabelled() {
-        rule.setContent { FieldRadioTheme { QRCanvas(QRModules(21) { x, y -> (x + y) % 2 == 0 }) } }
-        rule.onNodeWithContentDescription("Loop invite QR code").assertIsDisplayed()
+        rule.setContent { FieldRadioTheme { QRCanvas(QRModules(21) { x, y -> (x + y) % 2 == 0 }, description = "Invite for SUNDAY RIDE") } }
+        rule.onNodeWithContentDescription("Invite for SUNDAY RIDE").assertIsDisplayed()
     }
 }
