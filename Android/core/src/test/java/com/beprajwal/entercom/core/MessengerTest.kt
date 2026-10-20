@@ -458,6 +458,25 @@ class MessengerTest {
         assertEquals(3, entry.hops)
     }
 
+    @Test
+    fun linkPeerRoutesTheAckDirectlyWithoutHello() = runMeshTest {
+        val (t, m) = scripted().let { it.t to it.m }
+        val l1 = LinkId("L1")
+        val l2 = LinkId("L2")
+        t.emit(TransportEvent.LinkUp(LinkInfo(l1, caps, NodeId(9u))))
+        t.emit(TransportEvent.LinkUp(LinkInfo(l2, caps, NodeId(5u))))
+        assertTrue(until { m.currentPeers().size == 2 })
+        // Node 9's own preset, on its own link, before any hello from it.
+        t.emit(TransportEvent.Frame(l1, frame(msgId = 700u, sender = 9u, ttl = 8u)))
+
+        assertTrue(idle(m) { t.emittedFrames })
+        val acks = t.sent.filter { typeOf(it.second) == MessageType.ACK }
+        assertEquals(listOf(l1), acks.map { it.first })
+        assertEquals(listOf(1), acks.map { Envelope.decode(it.second).ttl.toInt() })
+        // And the relay doesn't go back to the originator either.
+        assertEquals(listOf(l2), t.sent(700u))
+    }
+
     // Neighbour coverage
 
     @Test
