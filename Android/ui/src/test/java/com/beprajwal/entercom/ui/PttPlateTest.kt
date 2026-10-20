@@ -115,7 +115,7 @@ class PttPlateTest {
     @Test fun disabledHasNoActions() {
         state = PttState.Disabled()
         setUp()
-        rule.onNodeWithText("NO PEERS").assertExists()
+        rule.onNodeWithText("NO MEMBERS").assertExists()
         assertEquals(null, plate().fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions))
     }
 

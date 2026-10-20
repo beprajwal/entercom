@@ -91,7 +91,7 @@ fun MemberPlate(member: MemberSignal, modifier: Modifier = Modifier) {
  * muted [emptyText] plate when nobody is in range.
  */
 @Composable
-fun MemberStrip(members: List<MemberSignal>, modifier: Modifier = Modifier, emptyText: String = "NO PEERS") {
+fun MemberStrip(members: List<MemberSignal>, modifier: Modifier = Modifier, emptyText: String = "NO MEMBERS") {
     val c = FieldRadio.colors
     if (members.isEmpty()) {
         Box(

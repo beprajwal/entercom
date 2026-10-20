@@ -117,7 +117,7 @@ struct RosterStrip: View {
     var body: some View {
         HStack(spacing: 8) {
             if roster.isEmpty {
-                Text("NO PEERS")
+                Text("NO MEMBERS")
                     .font(Theme.operatorFont(15))
                     .tracking(3)
                     .foregroundStyle(Theme.inkMuted)
@@ -298,7 +298,7 @@ struct PTTPlate: View {
     private var title: String {
         if onAir { return "ON AIR" }
         if listening != nil { return "LISTENING" }
-        return enabled ? "HOLD TO TALK" : "NO PEERS"
+        return enabled ? "HOLD TO TALK" : "NO MEMBERS"
     }
 
     private var onAir: Bool {

@@ -363,7 +363,7 @@ fun TalkPage(state: String) {
         "empty" -> Triple(
             listOf(
                 LcdLine("12:00 ON AIR · SUNDAY RIDE"), LcdLine("12:20 DAWA LOST"), LcdLine("12:21 MARA LOST · JO LOST"),
-                LcdLine("12:22 YOU · STOPPING · NO PEERS"), LcdLine("12:23 YOU · 3.0 S CLIP · NOT DELIVERED", urgent = true),
+                LcdLine("12:22 YOU · STOPPING · NO MEMBERS"), LcdLine("12:23 YOU · 3.0 S CLIP · NOT DELIVERED", urgent = true),
             ),
             emptyList(), PttState.Disabled(),
         )

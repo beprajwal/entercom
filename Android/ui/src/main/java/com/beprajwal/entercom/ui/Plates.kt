@@ -276,7 +276,7 @@ sealed interface PttState {
     /** HOLD TO TALK (or [label]) on the PTT plate. */
     data class Idle(val label: String = "HOLD TO TALK") : PttState
     /** Nobody to talk to: [label] at 45 %. */
-    data class Disabled(val label: String = "NO PEERS") : PttState
+    data class Disabled(val label: String = "NO MEMBERS") : PttState
     /** Recording: orange, seconds left on the [cap] and a shrinking bar. */
     data class OnAir(val remaining: Float, val cap: Float = 10f) : PttState
 }

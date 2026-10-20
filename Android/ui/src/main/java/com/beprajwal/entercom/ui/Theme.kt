@@ -27,7 +27,7 @@ data class FieldRadioColors(
     val key: Color,
     /** Text on surface, panels and keys. */
     val ink: Color,
-    /** Secondary text on panels ("NO PEERS"); 4.5:1 on `panel`. */
+    /** Secondary text on panels ("NO MEMBERS"); 4.5:1 on `panel`. */
     val inkMuted: Color,
     /** Primary action / selected option plate (tan) and its ink. */
     val primary: Color,
