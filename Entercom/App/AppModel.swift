@@ -293,8 +293,12 @@ final class AppModel {
         output.onIdle = { [weak self] in self?.lockedApply(.playbackIdle) }
         // The session is back after an interruption: standby can run again.
         AudioSetup.onActivated = { [weak self] in
-            self?.standby.recover()
-            self?.lockedApply(.mic(self?.lockedMic ?? .off))
+            guard let self else { return }
+            // An interruption is over, or the rider is here: retry. Not a
+            // failed background start on every earcon or clip.
+            guard self.appIsActive || self.standby.state == .interrupted else { return }
+            self.standby.recover()
+            self.lockedApply(.mic(self.lockedMic))
         }
         // Our own clips and presets are cut out of standby clips.
         standby.isOwnAudioPlaying = handsFree.isOwnAudioPlaying
@@ -337,7 +341,7 @@ final class AppModel {
             return
         }
         microphoneDenied = !(await AudioSetup.requestMicrophone())
-        syncStandby()
+        syncHandsFree() // wake and standby, now that the mic may be granted
     }
 
     /// Re-reads permissions the user may have changed in Settings meanwhile.
@@ -489,7 +493,10 @@ final class AppModel {
         } else {
             handsFree.setLabels(labels)
         }
-        handsFree.configure(active: id != nil, earbud: earbudVoice, wake: wakeWord)
+        // Wake listening only with the mic granted: starting it must never
+        // be what prompts (the foreground prompt comes first).
+        handsFree.configure(active: id != nil, earbud: earbudVoice,
+                            wake: wakeWord && AudioSetup.microphonePermission == true)
         syncStandby()
     }
 

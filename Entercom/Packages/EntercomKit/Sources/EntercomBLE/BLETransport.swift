@@ -96,6 +96,8 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
     private var connecting: [UUID: CBPeripheral] = [:]
     /// When each entry of `connecting` began (`now()`), for `BLERestoration.staleConnects`.
     private var connectStarted: [UUID: TimeInterval] = [:]
+    /// Entries of `connecting` adopted from state restoration.
+    private var restoredConnects: Set<UUID> = []
     private var ignored: Set<UUID> = []
     /// Peripherals of another loop (CTRL tag mismatch): not connected again,
     /// not even as a lonely fallback, for 10 min or until our tag changes.
@@ -379,12 +381,21 @@ public final class BLETransport: NSObject, Transport, @unchecked Sendable {
         let now = Self.now()
         // A new UTC day (new tags): yesterday's strangers get another look.
         foreign.note(tag: loopTags?.advertised())
-        // Connects stuck for over 10 s — pending, or a restored connection
-        // whose handshake stalled mid-GATT — give their slot back.
+        // Connections stuck mid-GATT (or restored) for over 10 s give their
+        // slot back; plain pending connects stay armed (they reconnect us
+        // while suspended).
         connectStarted = connectStarted.filter { connecting[$0.key] != nil }
-        for id in BLERestoration.staleConnects(connectStarted, now: now) {
+        restoredConnects = restoredConnects.filter { connecting[$0] != nil }
+        let pending = connectStarted.reduce(into: [UUID: BLERestoration.PendingConnect]()) { out, entry in
+            out[entry.key] = BLERestoration.PendingConnect(
+                started: entry.value, connected: connecting[entry.key]?.state == .connected,
+                restored: restoredConnects.contains(entry.key)
+            )
+        }
+        for id in BLERestoration.staleConnects(pending, now: now) {
             guard let p = connecting.removeValue(forKey: id) else { continue }
             connectStarted[id] = nil
+            restoredConnects.remove(id)
             EntercomLog.ble.notice("connect timed out \(id.uuidString, privacy: .public)")
             selector.linkDown(id)
             central.cancelPeripheralConnection(p)
@@ -482,6 +493,7 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
             EntercomLog.lifecycle.notice("ble restore: handshake again \(p.identifier.uuidString, privacy: .public)")
             connecting[p.identifier] = p
             connectStarted[p.identifier] = Self.now()
+            restoredConnects.insert(p.identifier)
             p.discoverServices([EntercomGATT.service])
         }
     }
@@ -508,6 +520,7 @@ extension BLETransport: CBCentralManagerDelegate, CBPeripheralDelegate {
         for id in plan.awaitConnect {
             connecting[id] = byId[id]
             connectStarted[id] = now
+            restoredConnects.insert(id)
         }
         restoredForHandshake = plan.rehandshake.compactMap { byId[$0] }
         for id in plan.forget { if let p = byId[id] { central.cancelPeripheralConnection(p) } }
