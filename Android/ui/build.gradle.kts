@@ -57,7 +57,7 @@ kotlin {
 }
 
 dependencies {
-    val compose = platform("androidx.compose:compose-bom:2025.06.01")
+    val compose = platform("androidx.compose:compose-bom:2026.09.00")
     api(compose)
     api("androidx.compose.foundation:foundation")
     api("androidx.compose.ui:ui")
