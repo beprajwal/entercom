@@ -28,7 +28,7 @@ cd "$main"
 git fetch -q --prune origin
 
 today="$(date +%Y-%m-%d)"
-prs="$(gh pr list --state all --limit 500 --json number,title,state,headRefName,author,updatedAt,mergeable,isDraft)"
+prs="$(gh pr list --state all --limit 500 --json number,title,state,headRefName,author,updatedAt,mergeable,isDraft,isCrossRepository)"
 queue="$("$here/queue.sh" --json)"
 
 attention=()
@@ -38,7 +38,7 @@ build_report() {
   echo "## Open pull requests"
   echo
   open="$(jq -r '[.[] | select(.state == "OPEN")] | sort_by(.updatedAt)[] |
-    "- #\(.number) \(.title) — `\(.headRefName)`, \(.author.login), updated \(.updatedAt[:10]), \(.mergeable | ascii_downcase)\(if .isDraft then ", draft" else "" end)"' <<<"$prs")"
+    "- #\(.number) \(.title) — `\(.headRefName)`, \(.author.login), updated \(.updatedAt[:10]), \(.mergeable | ascii_downcase)\(if .isDraft then ", draft" else "" end)\(if .isCrossRepository then " — FROM A FORK: review on GitHub, never check out or build locally" else "" end)"' <<<"$prs")"
   echo "${open:-None.}"
   echo
   echo "## Issue queue"
