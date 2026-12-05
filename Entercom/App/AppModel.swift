@@ -281,6 +281,11 @@ final class AppModel {
         earcons.isEnabled = earconsOn
         handsFree.onWindowOpened = { [weak self] in self?.earcons.play(.listenOpen) }
         handsFree.onResult = { [weak self] in self?.handleVoice($0) }
+        // An earbud press during a ducked run: restore the session now (the
+        // clip resumes unducked); `resumeMics()` then lets the press open its window.
+        handsFree.onPressWhileSuspended = { [weak self] in
+            Task { await self?.duck.yieldMic() }
+        }
         // Echo: a clip or preset playing, or a beep — but not our own
         // listen-open cue, which is no word and sounds right as a window
         // opens ("entercom hazard" in one breath must still match).
@@ -1104,9 +1109,9 @@ extension AppModel: DuckEngines {
 
     func pauseMics() async {
         standby.pause(.duck)
-        // Also disarms the earbud trigger until `resumeMics()` re-arms it:
-        // a press in between does nothing (known flicker, issue #60).
-        await handsFree.stopAll()
+        // The earbud trigger stays armed: a press meanwhile ends the run early
+        // (`onPressWhileSuspended`) and opens its window after the restore.
+        await handsFree.stopAll(keepingTrigger: true)
     }
 
     func resumeMics() {

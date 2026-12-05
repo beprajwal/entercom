@@ -104,7 +104,8 @@ final class FakeBackend: HandsFreeBackend {
 final class FakeTrigger: PressTrigger {
     private var onPress: (() -> Void)?
     var isArmed: Bool { onPress != nil }
-    func start(onPress: @escaping () -> Void) { self.onPress = onPress }
+    private(set) var startCount = 0
+    func start(onPress: @escaping () -> Void) { startCount += 1; self.onPress = onPress }
     func stop() { onPress = nil }
     func press() { onPress?() }
 }
@@ -337,6 +338,154 @@ func eventually(_ condition: () -> Bool) async -> Bool {
         b.gateStart = false
         rig.handsFree.resume()
         #expect(await eventually { b.phase == .wake })
+    }
+
+    // MARK: Kept-trigger suspension (a ducked run in mix mode, issue #60)
+
+    private func armedEarbudRig(wake: Bool = true) async -> Rig {
+        let rig = Rig()
+        rig.configure = { $0.granted = true }
+        rig.handsFree.rebuild(labels: Self.keys)
+        rig.handsFree.configure(active: true, earbud: true, wake: wake, standby: !wake)
+        _ = await eventually { rig.trigger.isArmed && (!wake || rig.current.phase == .wake) }
+        return rig
+    }
+
+    @Test func aKeptTriggerSuspensionStopsTheMicButKeepsTheEarbudArmed() async {
+        let rig = await armedEarbudRig()
+        await rig.handsFree.stopAll(keepingTrigger: true)
+        #expect(rig.trigger.isArmed)
+        #expect(rig.current.phase == .idle)
+        #expect(!rig.current.isWakeListeningEnabled)
+    }
+
+    @Test func aPlainStopAllStillDisarmsTheEarbud() async {
+        let rig = await armedEarbudRig()
+        await rig.handsFree.stopAll()
+        #expect(!rig.trigger.isArmed)
+        #expect(rig.current.phase == .idle)
+    }
+
+    @Test func aPlainStopAllDuringAKeptSuspensionDisarmsIt() async {
+        let rig = await armedEarbudRig()
+        await rig.handsFree.stopAll(keepingTrigger: true)
+        await rig.handsFree.stopAll()
+        #expect(!rig.trigger.isArmed)
+        // And a kept one afterwards does not bring it back.
+        await rig.handsFree.stopAll(keepingTrigger: true)
+        rig.handsFree.configure(active: true, earbud: true, wake: true)
+        await settle()
+        #expect(!rig.trigger.isArmed)
+    }
+
+    @Test func theTriggerIsNotRestartedAcrossAKeptSuspendResumeCycle() async {
+        let rig = await armedEarbudRig()
+        #expect(rig.trigger.startCount == 1)
+        for _ in 0..<3 {
+            await rig.handsFree.stopAll(keepingTrigger: true)
+            rig.handsFree.resume()
+            #expect(await eventually { rig.current.phase == .wake })
+        }
+        #expect(rig.trigger.startCount == 1)
+        #expect(rig.trigger.isArmed)
+    }
+
+    @Test func aReconcileDuringAKeptSuspensionDoesNotDisarmTheEarbud() async {
+        let rig = await armedEarbudRig()
+        await rig.handsFree.stopAll(keepingTrigger: true)
+        rig.handsFree.configure(active: true, earbud: true, wake: true)
+        await settle()
+        #expect(rig.trigger.isArmed)
+        #expect(rig.current.phase == .idle) // the mic stays off
+    }
+
+    @Test func aPressDuringAKeptSuspensionWaitsForTheResumeAndOpensOneWindow() async {
+        let rig = await armedEarbudRig()
+        var hooks = 0
+        rig.handsFree.onPressWhileSuspended = { hooks += 1 }
+        await rig.handsFree.stopAll(keepingTrigger: true)
+        rig.current.log.removeAll()
+        rig.trigger.press()
+        rig.trigger.press()
+        await settle()
+        #expect(hooks == 1)
+        #expect(rig.opens == 0)
+        #expect(!rig.current.log.contains("toggle"))
+        #expect(rig.current.phase == .idle)
+        rig.handsFree.resume()
+        #expect(await eventually { rig.handsFree.isListening })
+        #expect(rig.opens == 1)
+        #expect(rig.current.log.filter { $0 == "toggle" }.count == 1)
+        await settle()
+        #expect(rig.opens == 1)
+    }
+
+    @Test func aPendingPressIsDroppedWhenTheWindowIsRefusedAtResume() async {
+        let rig = await armedEarbudRig()
+        rig.handsFree.shouldOpenWindow = { false }
+        await rig.handsFree.stopAll(keepingTrigger: true)
+        rig.trigger.press()
+        rig.handsFree.resume()
+        await settle()
+        #expect(rig.opens == 0)
+        #expect(!rig.current.log.contains("toggle"))
+        // It is not replayed by a later resume either.
+        rig.handsFree.shouldOpenWindow = { true }
+        await rig.handsFree.stopAll(keepingTrigger: true)
+        rig.handsFree.resume()
+        await settle()
+        #expect(rig.opens == 0)
+    }
+
+    @Test func aPendingPressIsDroppedWhenAPlainStopAllIntervenes() async {
+        let rig = await armedEarbudRig()
+        await rig.handsFree.stopAll(keepingTrigger: true)
+        rig.trigger.press()
+        await rig.handsFree.stopAll()
+        rig.handsFree.resume()
+        #expect(await eventually { rig.current.phase == .wake })
+        await settle()
+        #expect(rig.opens == 0)
+        #expect(!rig.current.log.contains("toggle"))
+    }
+
+    @Test func aPendingPressIsDroppedWhenTheLoopGoesInactiveOrTheEarbudOff() async {
+        for (active, earbud) in [(false, true), (true, false)] {
+            let rig = await armedEarbudRig()
+            await rig.handsFree.stopAll(keepingTrigger: true)
+            rig.trigger.press()
+            rig.handsFree.configure(active: active, earbud: earbud, wake: true)
+            await settle()
+            rig.handsFree.configure(active: true, earbud: true, wake: true)
+            rig.handsFree.resume()
+            await settle()
+            #expect(rig.opens == 0, "active \(active) earbud \(earbud)")
+            #expect(!rig.current.log.contains("toggle"))
+        }
+    }
+
+    @Test func aPendingPressIsDroppedByARebuild() async {
+        let rig = await armedEarbudRig()
+        await rig.handsFree.stopAll(keepingTrigger: true)
+        rig.trigger.press()
+        rig.handsFree.rebuild(labels: Self.keys)
+        rig.handsFree.resume()
+        await settle()
+        #expect(rig.opens == 0)
+        #expect(rig.backends.allSatisfy { !$0.log.contains("toggle") })
+    }
+
+    @Test func aPressDuringPTTWhileKeptIsStillIgnored() async {
+        let rig = await armedEarbudRig()
+        var hooks = 0
+        rig.handsFree.onPressWhileSuspended = { hooks += 1 }
+        await rig.handsFree.pauseForPTT()
+        await rig.handsFree.stopAll(keepingTrigger: true)
+        rig.trigger.press()
+        rig.handsFree.resume()
+        await settle()
+        #expect(hooks == 0)
+        #expect(rig.opens == 0)
     }
 
     @Test func pttWaitsForAWakeStartInFlightAndTheMicStaysOff() async {
