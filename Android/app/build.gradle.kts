@@ -34,7 +34,8 @@ android {
     }
 
     lint {
-        disable += setOf("GradleDependency", "NewerVersionAvailable", "OldTargetApi")
+        // Version freshness is Dependabot's job; lint must not go red by date (AndroidGradlePluginVersion).
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
         warningsAsErrors = true
     }
 }

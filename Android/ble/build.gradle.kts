@@ -21,7 +21,8 @@ android {
 
     lint {
         // Versions are pinned by the spec (SDK 35, the fixture toolchain), not by "newest".
-        disable += setOf("GradleDependency", "NewerVersionAvailable")
+        // Version freshness is Dependabot's job; lint must not go red by date (AndroidGradlePluginVersion).
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
         warningsAsErrors = true
     }
 
