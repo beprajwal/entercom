@@ -65,10 +65,10 @@ For each open Dependabot pull request:
 
 ```
 git worktree add .claude/worktrees/pr-<n> origin/<its branch> --detach
-FACTORY_REPO=.claude/worktrees/pr-<n> scripts/factory/gate.sh --all
+FACTORY_REPO=.claude/worktrees/pr-<n> scripts/factory/gate.sh
 ```
 
-`--all`, because a build-tool bump can break anything. Read the release notes in the pull request body for breaking changes in what the project uses. Then comment on the pull request with the gate summary and a one-line verdict: safe to merge, or what broke. Screenshot goldens that move with a Compose bump are a finding, not something to re-record. Remove the `pr-<n>` worktree afterwards (the factory made it).
+The gate can only parse a workflow file, so for an actions bump also check that each pinned SHA is the tag in its comment: `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`. Read the release notes in the pull request body for breaking changes in what the project uses. Then comment on the pull request with the gate summary and a one-line verdict: safe to merge, or what broke. Screenshot goldens that move with a Compose bump are a finding, not something to re-record. Remove the `pr-<n>` worktree afterwards (the factory made it).
 
 ## 4 · Maintain
 
