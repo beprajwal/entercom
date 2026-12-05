@@ -5,7 +5,8 @@ android {
     defaultConfig { minSdk = 33; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     sourceSets { named("androidTest") { assets.directories.add(rootProject.file("../fixtures").path) } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    lint { disable += setOf("GradleDependency", "NewerVersionAvailable"); warningsAsErrors = true }
+    // Version freshness is Dependabot's job; a lint result must not depend on the date.
+    lint { disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion"); warningsAsErrors = true }
     testOptions { unitTests.all {
         val fixtures = rootProject.file("../fixtures")
         it.systemProperty("entercom.fixtures", fixtures.absolutePath)
