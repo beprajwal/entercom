@@ -194,8 +194,11 @@ final class FakeRogerEarcons: RogerEarcons {
 
     private func clip(_ n: Int) -> [Float] { [Float](repeating: 0, count: n) }
 
-    /// Lets queued tasks and timers run until `condition` holds.
-    private func until(_ condition: () -> Bool, timeout: Duration = .seconds(2)) async {
+    /// Lets queued tasks and timers run until `condition` holds. The timeout
+    /// only bounds a genuine hang: a loaded CI runner can starve the whole
+    /// process for seconds, and a deadline that passes during the stall
+    /// would end the wait before the queued work gets to run.
+    private func until(_ condition: () -> Bool, timeout: Duration = .seconds(30)) async {
         let clock = ContinuousClock()
         let deadline = clock.now + timeout
         while !condition(), clock.now < deadline {
@@ -392,14 +395,20 @@ final class FakeRogerEarcons: RogerEarcons {
     }
 
     @Test func cyclesSerializeOnTheSessionChain() async {
-        // A session re-apply already on the chain runs before the duck.
+        // A session re-apply already on the chain runs before the duck: the
+        // duck cannot start while the re-apply is still held open.
+        let gate = Gate()
         var reapplied = false
         chain.enqueue {
-            try? await Task.sleep(for: .milliseconds(30))
+            await gate.wait()
             reapplied = true
             log.events.append("reapply")
         }
         queue.enqueueClip(clip(10))
+        try? await Task.sleep(for: .milliseconds(60))
+        #expect(cycle.phase == .ducking)
+        #expect(log.events.isEmpty)
+        gate.open = true
         await until { cycle.phase == .ducked }
         #expect(reapplied)
         #expect(log.events.first == "reapply")

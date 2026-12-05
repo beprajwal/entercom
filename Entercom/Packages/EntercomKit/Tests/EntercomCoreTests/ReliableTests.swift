@@ -142,14 +142,15 @@ import Testing
     /// Node 1 ("Alice") on a scripted transport with a manual clock, zero
     /// relay delay and zero replay pacing.
     static func scripted(
-        clock: ManualClock = ManualClock(), ackWindow: Duration = .zero, replayPacing: Duration = .zero
+        clock: ManualClock = ManualClock(), ackWindow: Duration = .zero, replayPacing: Duration = .zero,
+        sleep: (@Sendable (Duration) async -> Void)? = nil
     ) -> (ScriptedTransport, Messenger, EventRecorder<MessengerEvent>) {
         let t = ScriptedTransport()
         let m = Messenger(
             nodeId: NodeID(1), displayName: "Alice", transport: t,
             monotonicSeconds: { clock.now }, wallClockMillis: { clock.wallMillis }, relayDelay: { .zero },
             linkUpPresenceDelay: .milliseconds(20), runsPresenceTimer: false, replayPacing: replayPacing,
-            ackWindow: ackWindow, ackJitter: { .zero }
+            ackWindow: ackWindow, ackJitter: { .zero }, sleep: sleep
         )
         let rec = EventRecorder(m.events)
         Task { await m.run() }
@@ -723,13 +724,20 @@ import Testing
     }
 
     @Test func acksWithinTheWindowShareEnvelopesOfAtMost32() async throws {
-        let (t, m, rec) = Self.scripted(ackWindow: .milliseconds(300))
+        // The window is held shut until every frame is in, so the split does
+        // not depend on how fast the machine receives 40 frames.
+        let window = Duration.milliseconds(300)
+        let gate = SleepGate(holding: window)
+        let (t, m, rec) = Self.scripted(ackWindow: window, sleep: { await gate.sleep($0) })
         let l1 = LinkID("L1"), l2 = LinkID("L2")
         #expect(await Self.up([l1, l2], on: t, m))
         let ids = (2000 as UInt64)..<2040
         // Two hops and eight: the batch floods at the larger ttl.
         for id in ids { t.emit(.frame(l1, try Self.frame(msgId: id, sender: 9, ttl: id == 2000 ? 1 : 7))) }
         #expect(await rec.wait { MessengerTests.received($0).count == ids.count })
+        #expect(Self.sent(t, on: l2, type: .ack).isEmpty)
+        #expect(await eventually { gate.parked == 1 })
+        gate.open()
         #expect(await idle(m) { t.emittedFrames })
         let acks = Self.sent(t, on: l2, type: .ack)
         #expect(acks.count == 2)
