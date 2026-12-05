@@ -736,6 +736,7 @@ import Testing
         for id in ids { t.emit(.frame(l1, try Self.frame(msgId: id, sender: 9, ttl: id == 2000 ? 1 : 7))) }
         #expect(await rec.wait { MessengerTests.received($0).count == ids.count })
         #expect(Self.sent(t, on: l2, type: .ack).isEmpty)
+        #expect(await eventually { gate.parked == 1 })
         gate.open()
         #expect(await idle(m) { t.emittedFrames })
         let acks = Self.sent(t, on: l2, type: .ack)

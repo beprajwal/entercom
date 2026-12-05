@@ -119,7 +119,8 @@ final class SleepGate: @unchecked Sendable {
 
     func sleep(_ requested: Duration) async {
         guard requested == duration else {
-            try? await Task.sleep(for: requested)
+            // Not Task.sleep(for:) here: through a stored closure it crashes this toolchain.
+            await Messenger.realSleep(requested)
             return
         }
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
