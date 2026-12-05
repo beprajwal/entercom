@@ -38,6 +38,7 @@ App (SwiftUI, iOS + macOS)        Ride screen: roster, traffic LCD, presets, PTT
 | `DESIGN.md` | Transport landscape and why BLE is the backbone |
 | `SPIKE-0*.md`, `spikes/` | Feasibility spikes and their probe apps |
 | `Android/` | The Android port (Gradle, Kotlin): pure rules in `core` and `loop`, BLE transport in `ble`, voice capture/playback and Opus in `voice`, the `ui` kit and `catalog`, and the service-owned loop/Talk app |
+| `scripts/factory/`, `.claude/skills/factory/` | The software factory: issue queue by lane, the local gate that stands in for CI, the upkeep report, and the `/factory` skill that takes issues to reviewed pull requests |
 | `fixtures/` | Golden vectors (JSON) written by the Swift tests and checked by both the Swift and the Kotlin suites, so both platforms pin the same wire bytes |
 | `scripts/check-fixtures.sh` | Regenerates `fixtures/` from Swift, fails on drift, then runs the Kotlin suites |
 
