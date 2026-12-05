@@ -94,6 +94,45 @@ final class ScriptedTransport: Transport, @unchecked Sendable {
     }
 }
 
+/// Parks every sleep of exactly `duration` until `open()`, and lets any other
+/// sleep run in real time: a window a test needs to hold shut regardless of
+/// how slow the machine is, instead of one it hopes will outlast the work.
+final class SleepGate: @unchecked Sendable {
+    private let duration: Duration
+    private let lock = NSLock()
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    init(holding duration: Duration) { self.duration = duration }
+
+    /// How many sleeps are parked right now.
+    var parked: Int { lock.withLock { waiters.count } }
+
+    func open() {
+        let resumed = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            isOpen = true
+            defer { waiters = [] }
+            return waiters
+        }
+        for waiter in resumed { waiter.resume() }
+    }
+
+    func sleep(_ requested: Duration) async {
+        guard requested == duration else {
+            try? await Task.sleep(for: requested)
+            return
+        }
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            let passes = lock.withLock { () -> Bool in
+                if isOpen { return true }
+                waiters.append(c)
+                return false
+            }
+            if passes { c.resume() }
+        }
+    }
+}
+
 /// Waits until `messenger` has handled every frame its transport delivered
 /// (`delivered()`) and has no relay, hello or presence pending, stable over
 /// two polls in a row — instead of sleeping a fixed time before a negative
@@ -245,7 +284,8 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
         linkUpPresenceDelay: Duration = .milliseconds(20),
         presenceInterval: Duration = Messenger.presenceInterval,
         runsPresenceTimer: Bool = false,
-        clock: ManualClock? = nil
+        clock: ManualClock? = nil,
+        sleep: (@Sendable (Duration) async -> Void)? = nil
     ) -> (ScriptedTransport, Messenger, EventRecorder<MessengerEvent>) {
         let t = ScriptedTransport()
         let seconds: @Sendable () -> TimeInterval = if let clock { { clock.now } } else { { ProcessInfo.processInfo.systemUptime } }
@@ -253,7 +293,8 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
             nodeId: NodeID(1), displayName: "Alice", transport: t,
             monotonicSeconds: seconds,
             relayDelay: { relayDelay }, presenceInterval: presenceInterval,
-            linkUpPresenceDelay: linkUpPresenceDelay, runsPresenceTimer: runsPresenceTimer
+            linkUpPresenceDelay: linkUpPresenceDelay, runsPresenceTimer: runsPresenceTimer,
+            sleep: sleep
         )
         let rec = EventRecorder(m.events)
         Task { await m.run() }
@@ -705,14 +746,20 @@ func idle(_ messenger: Messenger, delivered: () -> Int) async -> Bool {
     }
 
     @Test func linkUpsShareOneDelayedPresence() async throws {
-        let (t, m, _) = Self.scripted(linkUpPresenceDelay: .milliseconds(300))
+        // The delay is held shut by the test, not by the clock: however slow
+        // the machine, presence cannot go out before the hellos are checked.
+        let delay = Duration.milliseconds(777)
+        let gate = SleepGate(holding: delay)
+        let (t, m, _) = Self.scripted(linkUpPresenceDelay: delay, sleep: { await gate.sleep($0) })
         let links = (1...3).map { LinkID("L\($0)") }
         #expect(await Self.up(links, on: t, m))
 
         // Hello is immediate, one per link...
         #expect(await eventually { t.sent.filter { Self.type(of: $0.frame) == .hello }.count == 3 })
+        #expect(await eventually { gate.parked == 1 })
         #expect(!t.sent.contains { Self.type(of: $0.frame) == .presence })
         // ...presence comes once, later, for all three link-ups.
+        gate.open()
         #expect(await idle(m) { t.emittedFrames })
         let presence = t.sent.filter { Self.type(of: $0.frame) == .presence }
         #expect(presence.count == 3)
