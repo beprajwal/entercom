@@ -60,9 +60,9 @@ The default Android target installs `Android/app`. For the catalog use `make ins
 
 ### CI
 
-**CI is manual for now.** GitHub Actions billing on this account blocks every job, so the workflows only run when started by hand (`gh workflow run ci.yml --ref <branch>`), and pushes and PRs create no runs. Check locally instead: `make test` runs the EntercomKit tests, `make ci-apple` runs everything the Apple job does, and `make build-android` runs the Android job. To switch CI back on once billing works, restore the `pull_request` / `push` triggers named at the top of each workflow file.
+[`ci.yml`](.github/workflows/ci.yml) runs on every pull request and on `main`. A first job looks at the changed paths and the rest only run when they have to. Run the same checks before pushing: `make test` runs the EntercomKit tests, `make ci-apple` runs everything the Apple job does, `make build-android` runs the Android job, and `scripts/factory/gate.sh` picks whichever of them the change needs.
 
-[`ci.yml`](.github/workflows/ci.yml) is built for every pull request and `main`. The repo is private, so macOS minutes cost 10x: a first job looks at the changed paths and the rest only run when they have to.
+The repository is public, so the workflow is written for pull requests from anyone: it triggers on `pull_request` (a fork's run gets a read-only token and no secrets), has read-only permissions, and pins every action to a commit SHA. The release workflow is still started by hand (see its header).
 
 | Job | Runner | Runs when | What |
 |---|---|---|---|
