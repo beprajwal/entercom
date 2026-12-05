@@ -1,23 +1,23 @@
 # CI for pull requests and main.
 #
-# MANUAL ONLY FOR NOW: Actions billing on this account blocks every job, so
-# the push / pull_request triggers are switched off to avoid failing runs.
-# Run it with `gh workflow run ci.yml --ref <branch>` (or locally:
-# `make ci-apple`, `make test`). To re-enable once Actions billing works,
-# restore these triggers above workflow_dispatch:
+# The repository is public, so standard runners are free and anyone can open
+# a pull request. What keeps that safe: the trigger is `pull_request` (never
+# `pull_request_target`), so a fork's run gets a read-only token and no
+# secrets; permissions are read-only; every action is pinned to a commit SHA;
+# checkouts do not keep credentials. Do not add secrets or write permissions
+# to this workflow.
 #
-#   pull_request:
-#   push:
-#     branches: [main]
-#
-# The repo is private, so macOS minutes count 10x against the free quota.
 # The one macOS job (apple) runs only when Apple sources change, does all its
 # work in a single runner (package tests, then the iOS and Mac app builds),
 # and cancels when a newer commit lands on the same PR. Everything else runs
 # on Linux. Docs-only changes run nothing but the change check and the status.
+# `scripts/factory/gate.sh` runs the same checks on a Mac before a push.
 name: CI
 
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch: # runs every job, whatever changed
 
 permissions:
@@ -203,8 +203,12 @@ jobs:
       # Caches the Gradle home (wrapper, dependencies, build cache); writes
       # from main only, PRs read. Also validates the wrapper jar's checksum.
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
-      - name: Build + unit tests
-        run: ./gradlew assembleDebug testDebugUnitTest --stacktrace
+      # The app runs `check`: unit tests plus lint (warnings are errors) and
+      # the android.* import guard. The spike keeps the plain build + tests.
+      - name: Build + checks
+        env:
+          TASKS: ${{ matrix.project == 'Android' && 'check assembleDebug' || 'assembleDebug testDebugUnitTest' }}
+        run: ./gradlew $TASKS --stacktrace
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

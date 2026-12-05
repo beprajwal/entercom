@@ -32,6 +32,8 @@ ANDROID_DIR     ?= Android
 ANDROID_MODULE  ?= app
 ANDROID_APP_ID  ?= com.beprajwal.entercom
 ANDROID_VARIANT ?= debug
+# The app runs `check` (unit tests, lint, the android.* import guard); the spike has no such gate.
+ANDROID_TASKS   ?= $(if $(filter Android,$(ANDROID_DIR)),check assembleDebug,assembleDebug testDebugUnitTest)
 JAVA_HOME       ?= /opt/homebrew/opt/openjdk@17
 ANDROID_HOME    ?= /opt/homebrew/share/android-commandlinetools
 export JAVA_HOME ANDROID_HOME
@@ -85,9 +87,9 @@ install-mac: generate ## Build with the team, copy to /Applications and open
 	ditto "$(DERIVED)/Build/Products/$(CONFIG)/Entercom.app" "$(MAC_INSTALL_DIR)/Entercom.app"
 	open "$(MAC_INSTALL_DIR)/Entercom.app"
 
-build-android: ## Gradle build + unit tests (ANDROID_DIR, as CI)
+build-android: ## Gradle build + checks (ANDROID_DIR, as CI)
 	@[[ -x "$(ANDROID_DIR)/gradlew" ]] || { echo "no Gradle project at $(ANDROID_DIR) (set ANDROID_DIR=spikes/BLEProbeAndroid for the spike)"; exit 2; }
-	cd $(ANDROID_DIR) && ./gradlew assembleDebug testDebugUnitTest
+	cd $(ANDROID_DIR) && ./gradlew $(ANDROID_TASKS)
 
 install-android: ## adb install + launch (ANDROID_MODULE=app, ANDROID_VARIANT=debug|release, ADB_CONNECT=ip:port)
 	@[[ -x "$(ANDROID_DIR)/gradlew" ]] || { echo "no Gradle project at $(ANDROID_DIR) (set ANDROID_DIR=spikes/BLEProbeAndroid ANDROID_MODULE=app ANDROID_APP_ID=com.beprajwal.bleprobe)"; exit 2; }

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Factory gate: the local stand-in for CI (.github/workflows/ci.yml is manual
-# only while Actions billing is off). Picks the checks from the changed paths
-# the same way the CI `changes` job does, runs them, and writes one log per
-# step plus a Markdown summary that goes into the PR body.
+# Factory gate: CI's checks (.github/workflows/ci.yml) on this Mac, before a
+# push. Picks the checks from the changed paths the same way the CI `changes`
+# job does, runs them, and writes one log per step plus a Markdown summary
+# that goes into the PR body. CI on the pull request is still the check that
+# counts; this finds the failure first, and covers what Linux cannot (the
+# screenshot goldens compare only on macOS).
 #
 #   scripts/factory/gate.sh                 # checks for what differs from origin/main
 #   scripts/factory/gate.sh --base main     # another base
@@ -34,7 +36,7 @@ while [[ $# -gt 0 ]]; do
     --all) all=true; shift ;;
     --list) list=true; shift ;;
     --only) only="$only ${2:?--only needs a step name}"; shift 2 ;;
-    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
