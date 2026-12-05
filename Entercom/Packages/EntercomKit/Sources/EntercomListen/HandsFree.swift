@@ -34,6 +34,12 @@ import Observation
 /// everything and keeps it stopped until `resume()`. After every start the
 /// coordinator re-checks those and stops the engine again if one happened
 /// meanwhile, so a start in flight can't leave the mic on behind them.
+/// `stopAll(keepingTrigger: true)` (a ducked run of clips) stops the mic the
+/// same way but leaves the earbud trigger armed, so the remote-command
+/// target isn't dropped and re-added per run: a press meanwhile starts
+/// nothing (the mic may not run) — it is remembered once, reported through
+/// `onPressWhileSuspended`, and handled as a normal press after `resume()`.
+/// A plain `stopAll()`, a loop or toggle turned off, or a rebuild drops it.
 ///
 /// **Echo.** Our own audio (`isOwnAudioPlaying`: a clip or a preset read
 /// out, an earcon) is stamped on the mic's audio clock by the engine, which
@@ -70,6 +76,10 @@ public final class HandsFree {
     @ObservationIgnored public var onWindowOpened: (() -> Void)?
     /// A command window closed.
     @ObservationIgnored public var onResult: ((CommandResult) -> Void)?
+    /// An earbud press arrived while `stopAll(keepingTrigger: true)` holds the
+    /// mic off (once per suspension): end the suspension so the press can
+    /// open its window. The press itself is handled after `resume()`.
+    @ObservationIgnored public var onPressWhileSuspended: (() -> Void)?
     /// An earbud press is about to open a window; false refuses it (no members).
     @ObservationIgnored public var shouldOpenWindow: (() -> Bool)?
     /// Our own audio is sounding (see the type's doc on echo).
@@ -96,6 +106,11 @@ public final class HandsFree {
     @ObservationIgnored private var pausedForPTT = false
     /// `stopAll()` ran and `resume()` hasn't: nothing may start.
     @ObservationIgnored private var suspended = false
+    /// The suspension is a `stopAll(keepingTrigger: true)` (and no plain
+    /// `stopAll()` since): the earbud trigger stays armed through it.
+    @ObservationIgnored private var keepingTrigger = false
+    /// A press came in during a kept-trigger suspension; `resume()` handles it.
+    @ObservationIgnored private var pendingPress = false
     /// Permissions were asked (or found granted) on this run.
     @ObservationIgnored private var prepared = false
     @ObservationIgnored private var chain: Task<Void, Never>?
@@ -150,6 +165,7 @@ public final class HandsFree {
     public func rebuild(labels: [String]) {
         let old = backend
         prepared = false
+        pendingPress = false
         let new = makeBackend(labels)
         if let new { wire(new) }
         backend = new
@@ -177,6 +193,7 @@ public final class HandsFree {
         earbudOn = earbud
         wakeOn = wake
         standbyOn = standby
+        if !active || !earbud { pendingPress = false }
         enqueue { [weak self] in await self?.reconcile() }
     }
 
@@ -212,10 +229,16 @@ public final class HandsFree {
 
     /// Stops all listening before the session category changes, and keeps
     /// it stopped until `resume()`: runs on `chain` behind any start in
-    /// flight there, so none can restart the mic afterwards.
-    public func stopAll() async {
+    /// flight there, so none can restart the mic afterwards. `keepingTrigger`:
+    /// the earbud trigger stays armed (see the type's doc on ordering); once
+    /// a plain `stopAll()` has run in the same suspension it stays disarmed.
+    public func stopAll(keepingTrigger keep: Bool = false) async {
+        keepingTrigger = suspended ? keepingTrigger && keep : keep
         suspended = true
-        trigger.stop()
+        if !keepingTrigger {
+            pendingPress = false
+            trigger.stop()
+        }
         await enqueue { [weak self] in
             guard let self else { return }
             await self.waitForStarts()
@@ -227,7 +250,16 @@ public final class HandsFree {
     public func resume() {
         guard suspended else { return }
         suspended = false
-        enqueue { [weak self] in await self?.reconcile() }
+        keepingTrigger = false
+        enqueue { [weak self] in
+            guard let self else { return }
+            await self.reconcile()
+            // Behind the reconcile, so the engine is back before the window.
+            if self.pendingPress {
+                self.pendingPress = false
+                self.openWindowFromPress()
+            }
+        }
     }
 
     /// Media services were reset: every session hold is void
@@ -303,10 +335,11 @@ public final class HandsFree {
         }
         let ready = prepared && backend.modelStatus == .installed
         // Not `mayRun`: through PTT the gesture stays claimed (presses ignored).
-        if active, !suspended, earbudOn, ready, wakeOn || standbyOn {
+        if active, !suspended || keepingTrigger, earbudOn, ready, wakeOn || standbyOn {
             if !trigger.isArmed { trigger.start { [weak self] in self?.earbudPressed() } }
-        } else if trigger.isArmed {
-            trigger.stop()
+        } else {
+            pendingPress = false
+            if trigger.isArmed { trigger.stop() }
         }
         let wantWake = mayRun(backend) && wakeOn && ready
         if !active || suspended {
@@ -349,6 +382,20 @@ public final class HandsFree {
 
     /// Earbud semantics: press opens a window, press while listening cancels.
     private func earbudPressed() {
+        guard backend != nil else { return }
+        if suspended, keepingTrigger {
+            // The mic may not run: remember the press once (not while PTT has
+            // the mic: ignored as ever) and let the app end the suspension.
+            guard active, !pausedForPTT, !pendingPress else { return }
+            pendingPress = true
+            onPressWhileSuspended?()
+            return
+        }
+        pendingPress = false // this press is the one that counts
+        openWindowFromPress()
+    }
+
+    private func openWindowFromPress() {
         guard let backend, mayRun(backend) else { return }
         if isListening { return backend.cancelCommandWindow() }
         guard shouldOpenWindow?() ?? true else { return }
